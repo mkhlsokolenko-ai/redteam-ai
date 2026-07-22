@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""
+Red Team AI — GitHub candidate sourcing tool.
+
+Реализует воронку из docs/Red-Team-AI_Data-Sourcing-Strategy.md:
+  Discover (repo search + code-fingerprint search) -> Filter (метаданные + denylist)
+  -> Score (fit_score /12) -> CSV.
+
+Использует `gh api` как транспорт (аутентификация и прокси берутся из gh CLI).
+Соблюдает rate limits: repo search 30/min, code search 10/min.
+
+Выход:
+  data/candidates/candidates-scored.csv  — отсортированный скоринг
+  data/candidates/raw-repos.jsonl        — сырые метаданные (снимок на момент сбора)
+
+Запуск:  py tools/sourcing/source_candidates.py
+"""
+from __future__ import annotations
+
+import csv
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT_DIR = ROOT / "data" / "candidates"
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+# ---------------------------------------------------------------------------
+# Запросы. Ось даты created:>2024-01-01 — первичный фильтр «эпоха агентов».
+# ---------------------------------------------------------------------------
+
+# Bottom-up: repo search возвращает полные метаданные (звёзды/дата/лицензия/топики).
+REPO_QUERIES = [
+    'supabase language:TypeScript stars:2..500 created:>2024-01-01 fork:false',
+    'firebase language:TypeScript stars:2..500 created:>2024-01-01 fork:false',
+    '"next.js" supabase stars:3..500 created:>2024-06-01 fork:false',
+    'vite react supabase stars:2..500 created:>2024-01-01 fork:false',
+    'lovable supabase stars:2..500 created:>2024-01-01 fork:false',
+    'saas dashboard supabase stars:3..400 created:>2024-06-01 fork:false language:TypeScript',
+]
+
+# Top-down: code search по фингерпринтам/утечкам. Возвращает repo (обогащаем отдельно).
+# Каждый элемент: (query, signal_label, tier)
+CODE_QUERIES = [
+    ('componentTagger filename:vite.config.ts', 'lovable:componentTagger', 'A'),
+    ('lovable-tagger filename:package.json', 'lovable-tagger', 'A'),
+    ('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'C'),
+    ('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'C'),
+]
+
+# ---------------------------------------------------------------------------
+# Denylist (§3.6): шум — шаблоны, тулинг, awesome-списки, репо самих инструментов.
+# ---------------------------------------------------------------------------
+DENY_NAME_RE = re.compile(
+    r'(awesome|template|boilerplate|starter|scaffold|example|examples|demo|tutorial|'
+    r'course|collection|rules|skills|plugins|sdk|cli|framework|component|components|'
+    r'ui-?kit|docs?|documentation|handbook|cheat-?sheet|playground|clone)\b',
+    re.I,
+)
+DENY_TOPICS = {
+    'awesome', 'awesome-list', 'template', 'boilerplate', 'starter', 'starter-kit',
+    'tutorial', 'example', 'examples', 'sdk', 'cli', 'framework', 'documentation',
+    'component-library', 'ui-kit', 'design-system',
+}
+# Владельцы/репо самих инструментов и заведомо зрелых платформ.
+DENY_OWNER = {
+    'vercel', 'shadcn-ui', 'cline', 'elizaos', 'run-llama', 'microsoft', 'supabase',
+    'firebase', 'kortix-ai', 'langchain-ai',
+}
+
+STACK_KEYWORDS = {
+    'supabase': re.compile(r'supabase', re.I),
+    'firebase': re.compile(r'firebase', re.I),
+    'next': re.compile(r'next\.?js|nextjs', re.I),
+    'vite-react': re.compile(r'\bvite\b|\breact\b', re.I),
+}
+
+MIN_STARS, MAX_STARS = 2, 500
+
+
+def gh_api(path: str, params: list[str] | None = None) -> dict:
+    cmd = ['gh', 'api', '-X', 'GET', path]
+    for p in (params or []):
+        cmd += ['-f', p]
+    res = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8')
+    if res.returncode != 0:
+        raise RuntimeError(f'gh api failed ({path}): {res.stderr.strip()[:300]}')
+    return json.loads(res.stdout)
+
+
+def search_repos(query: str, pages: int = 2, per_page: int = 100) -> list[dict]:
+    items: list[dict] = []
+    for page in range(1, pages + 1):
+        try:
+            data = gh_api('search/repositories', [
+                f'q={query}', f'per_page={per_page}', f'page={page}', 'sort=updated',
+            ])
+        except RuntimeError as e:
+            print(f'  ! repo search error: {e}', file=sys.stderr)
+            break
+        batch = data.get('items', [])
+        items += batch
+        print(f'  repo-search p{page}: +{len(batch)} (total_count={data.get("total_count")})')
+        if len(batch) < per_page:
+            break
+        time.sleep(2.2)  # 30/min repo search
+    return items
+
+
+def search_code(query: str, pages: int = 1, per_page: int = 100) -> list[str]:
+    """Возвращает список full_name репозиториев из code search."""
+    repos: list[str] = []
+    for page in range(1, pages + 1):
+        try:
+            data = gh_api('search/code', [
+                f'q={query}', f'per_page={per_page}', f'page={page}',
+            ])
+        except RuntimeError as e:
+            print(f'  ! code search error: {e}', file=sys.stderr)
+            break
+        batch = data.get('items', [])
+        for it in batch:
+            fn = it.get('repository', {}).get('full_name')
+            if fn:
+                repos.append(fn)
+        print(f'  code-search p{page}: +{len(batch)} (total_count={data.get("total_count")})')
+        if len(batch) < per_page:
+            break
+        time.sleep(6.5)  # 10/min code search
+    return repos
+
+
+def enrich_repo(full_name: str) -> dict | None:
+    try:
+        return gh_api(f'repos/{full_name}')
+    except RuntimeError as e:
+        print(f'  ! enrich error {full_name}: {e}', file=sys.stderr)
+        return None
+
+
+def norm_repo(r: dict, signal: str = '', tier: str = '') -> dict:
+    lic = (r.get('license') or {})
+    return {
+        'full_name': r.get('full_name', ''),
+        'html_url': r.get('html_url', ''),
+        'description': (r.get('description') or '').replace('\n', ' ').strip(),
+        'stars': r.get('stargazers_count', 0),
+        'language': r.get('language') or '',
+        'created_at': r.get('created_at', ''),
+        'pushed_at': r.get('pushed_at', ''),
+        'size': r.get('size', 0),
+        'fork': bool(r.get('fork')),
+        'archived': bool(r.get('archived')),
+        'license': lic.get('spdx_id') or 'NOASSERTION',
+        'topics': ','.join(r.get('topics', []) or []),
+        'signal': signal,
+        'tier': tier,
+    }
+
+
+def detect_stack(row: dict) -> list[str]:
+    hay = f"{row['full_name']} {row['description']} {row['topics']} {row['signal']}"
+    return [name for name, rx in STACK_KEYWORDS.items() if rx.search(hay)]
+
+
+def is_denied(row: dict) -> str | None:
+    owner = row['full_name'].split('/')[0].lower()
+    name = row['full_name'].split('/')[-1].lower()
+    if owner in DENY_OWNER:
+        return f'deny-owner:{owner}'
+    if DENY_NAME_RE.search(name):
+        return 'deny-name'
+    topics = set(t.strip() for t in row['topics'].split(',') if t.strip())
+    if topics & DENY_TOPICS:
+        return f'deny-topic:{",".join(sorted(topics & DENY_TOPICS))}'
+    return None
+
+
+def score(row: dict, stack: list[str]) -> tuple[int, str, str]:
+    """fit_score /12 + verdict + reason."""
+    # Gate-условия (жёсткий REJECT).
+    if row['fork']:
+        return 0, 'REJECT', 'fork'
+    if row['archived']:
+        return 0, 'REJECT', 'archived'
+    if not (MIN_STARS <= row['stars'] <= MAX_STARS):
+        return 0, 'REJECT', f'stars out of window ({row["stars"]})'
+    if row['size'] <= 1:
+        return 0, 'REJECT', 'empty repo'
+    if row['created_at'] and row['created_at'] < '2024-01-01':
+        return 0, 'REJECT', 'created<2024'
+    deny = is_denied(row)
+    if deny:
+        return 0, 'REJECT', deny
+
+    s = 0
+    reasons = []
+    # Tier сигнала.
+    if row['tier'] == 'A':
+        s += 3; reasons.append('tierA-fingerprint')
+    elif row['tier'] == 'C':
+        s += 2; reasons.append('tierC-leak-signal')
+    # Утечка service_role — самый ценный признак.
+    if 'SERVICE_ROLE' in row['signal'].upper():
+        s += 1; reasons.append('service_role-surface')
+    # Стек.
+    if 'supabase' in stack:
+        s += 3; reasons.append('supabase')
+    elif 'firebase' in stack:
+        s += 2; reasons.append('firebase')
+    if 'next' in stack or 'vite-react' in stack:
+        s += 1; reasons.append('web-frontend')
+    # Sweet-spot звёзд (solo-SaaS): 5..200.
+    if 5 <= row['stars'] <= 200:
+        s += 2; reasons.append('star-sweetspot')
+    elif row['stars'] < 5:
+        s += 1; reasons.append('low-star')
+    # Свежесть.
+    if row['created_at'] >= '2024-06-01':
+        s += 1; reasons.append('recent')
+    # Пермиссивная лицензия (для переиспользуемого датасета).
+    if row['license'] in {'MIT', 'Apache-2.0', 'BSD-3-Clause', 'BSD-2-Clause', 'ISC'}:
+        s += 1; reasons.append(f'permissive:{row["license"]}')
+
+    s = min(s, 12)
+    if s >= 9:
+        verdict = 'TARGET'
+    elif s >= 6:
+        verdict = 'MARGINAL'
+    else:
+        verdict = 'WEAK'
+    return s, verdict, '; '.join(reasons)
+
+
+def main() -> None:
+    print('== Phase 1: repo search (bottom-up) ==')
+    collected: dict[str, dict] = {}
+    for q in REPO_QUERIES:
+        print(f'[repo] {q}')
+        for r in search_repos(q, pages=2):
+            row = norm_repo(r)
+            if row['full_name'] and row['full_name'] not in collected:
+                collected[row['full_name']] = row
+        time.sleep(2.2)
+
+    print('\n== Phase 2: code search (top-down fingerprints) ==')
+    code_hits: dict[str, tuple[str, str]] = {}  # full_name -> (signal, tier)
+    for q, sig, tier in CODE_QUERIES:
+        print(f'[code] {sig}')
+        for fn in search_code(q, pages=1):
+            # Приоритет более сильного tier/сигнала.
+            if fn not in code_hits or tier < code_hits[fn][1]:
+                code_hits[fn] = (sig, tier)
+        time.sleep(6.5)
+
+    print(f'\n== Phase 3: enrich {len(code_hits)} code-search repos ==')
+    for fn, (sig, tier) in code_hits.items():
+        if fn in collected:
+            # Уже есть метаданные — просто проставим сигнал, если пусто.
+            if not collected[fn]['signal']:
+                collected[fn]['signal'] = sig
+                collected[fn]['tier'] = tier
+            continue
+        r = enrich_repo(fn)
+        if r:
+            collected[fn] = norm_repo(r, signal=sig, tier=tier)
+        time.sleep(0.35)
+
+    print(f'\n== Phase 4: score {len(collected)} unique repos ==')
+    rows = []
+    for row in collected.values():
+        stack = detect_stack(row)
+        fit, verdict, reason = score(row, stack)
+        rows.append({**row, 'stack': ';'.join(stack) or 'unknown',
+                     'fit_score_/12': fit, 'verdict': verdict, 'reason': reason})
+
+    # Сортировка: verdict-приоритет затем score затем звёзды.
+    order = {'TARGET': 0, 'MARGINAL': 1, 'WEAK': 2, 'REJECT': 3}
+    rows.sort(key=lambda x: (order[x['verdict']], -x['fit_score_/12'], -x['stars']))
+
+    # Запись raw JSONL.
+    raw_path = OUT_DIR / 'raw-repos.jsonl'
+    with raw_path.open('w', encoding='utf-8') as f:
+        for row in collected.values():
+            f.write(json.dumps(row, ensure_ascii=False) + '\n')
+
+    # Запись CSV.
+    csv_path = OUT_DIR / 'candidates-scored.csv'
+    fields = ['full_name', 'html_url', 'signal', 'tier', 'stars', 'stack', 'language',
+              'created_at', 'pushed_at', 'license', 'size', 'fit_score_/12', 'verdict',
+              'reason', 'description', 'topics', 'label_placeholder']
+    with csv_path.open('w', encoding='utf-8', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=fields, extrasaction='ignore')
+        w.writeheader()
+        for row in rows:
+            row['label_placeholder'] = ''
+            w.writerow(row)
+
+    # Сводка.
+    from collections import Counter
+    c = Counter(r['verdict'] for r in rows)
+    print('\n== DONE ==')
+    print(f'unique repos: {len(rows)}')
+    print(f'verdicts: {dict(c)}')
+    print(f'CSV : {csv_path}')
+    print(f'raw : {raw_path}')
+    print('\nTop 15 candidates:')
+    for r in rows[:15]:
+        print(f"  [{r['verdict']:8} {r['fit_score_/12']:>2}] {r['full_name']:45} "
+              f"*{r['stars']:<5} {r['stack']:20} {r['signal']}")
+
+
+if __name__ == '__main__':
+    main()

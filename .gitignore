@@ -1,0 +1,43 @@
+# === Secrets / credentials (НИКОГДА не коммитить) ===
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa*
+*_token*
+*.secret
+secrets/
+credentials*.json
+
+# === Вредоносный/битый payload (см. Skills-Overview §Уборка) ===
+Skiils red team/prompt-injection-test.zip
+Skiils red team/web-app-pentest.zip
+
+# === Данные скрапинга (тяжёлое/сырое, не в git) ===
+data/scraped/
+data/raw/
+*.parquet
+data/candidates/raw-repos.jsonl
+
+# === Python ===
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# === Node ===
+node_modules/
+dist/
+.next/
+build/
+
+# === OS / IDE ===
+.DS_Store
+Thumbs.db
+.idea/
+*.log
