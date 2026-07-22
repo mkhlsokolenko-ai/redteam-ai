@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""
+Red Team AI — карта покрытия таксономии уязвимостей vibe-кода.
+
+Отвечает на вопрос: покрывают ли собранные данные все классы уязвимостей?
+Прогоняет эвристики-детекторы по data/scraped/files.jsonl и строит матрицу
+«класс уязвимости × сколько файлов/репозиториев дают сигнал».
+
+Таксономия (grounded в PRD v2 §2, OWASP Top 10, OWASP LLM Top 10 2025,
+Data-Sourcing §2 Tier C, скиллы). Классы помечены value:
+  LOW  — SAST уже ловит («практически решено», PRD v2) — нужен баланс, не ядро.
+  HIGH — слепые зоны SAST = наш moat (бизнес-логика, конфиг вне репо, LLM/agent).
+
+ВАЖНО: детекторы — это СИГНАЛ (кандидат), не подтверждение. Итоговую метку
+ставит ИБ-эксперт. Цель тула — измерить представленность классов, а не судить.
+
+Запуск:  py tools/analysis/coverage_scan.py
+Выход:   data/analysis/coverage.csv   + сводка в stdout
+"""
+from __future__ import annotations
+
+import csv
+import json
+import re
+import collections
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FILES = ROOT / "data" / "scraped" / "files.jsonl"
+OUT_DIR = ROOT / "data" / "analysis"
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+# ---------------------------------------------------------------------------
+# Детекторы. Каждый: (id, value, name, применим_к_файлу(rec)->bool).
+# Регэкспы применяются к content_redacted (секреты уже маскированы).
+# ---------------------------------------------------------------------------
+
+def rx(p):
+    return re.compile(p, re.I | re.M)
+
+# --- LOW value (SAST-solved) ---
+RX_SQLI = rx(r"""(query|execute|raw|\.sql)\s*\(\s*[`"'].*?\$\{|"""
+             r"""(SELECT|INSERT|UPDATE|DELETE)\b.*?["'`]\s*\+\s*\w""")
+RX_XSS = rx(r"dangerouslySetInnerHTML|\.innerHTML\s*=|v-html\b|document\.write\(")
+RX_CMDI = rx(r"(child_process|exec|execSync|spawn|os\.system|subprocess\.(call|run|Popen))\s*\(.*?(\$\{|\+\s*\w|f['\"])")
+RX_CLIENT_KEY = rx(r"NEXT_PUBLIC_[A-Z_]*(KEY|SECRET|TOKEN)|VITE_[A-Z_]*(KEY|SECRET|TOKEN)|REACT_APP_[A-Z_]*(KEY|SECRET)")
+
+# --- HIGH value (blind spots) ---
+# B1 Missing RLS: SQL create table без ENABLE ROW LEVEL SECURITY в том же файле.
+def det_missing_rls(rec) -> bool:
+    if rec["language"] != "sql":
+        return False
+    c = rec["content_redacted"]
+    has_table = re.search(r"create\s+table", c, re.I)
+    has_rls = re.search(r"enable\s+row\s+level\s+security|create\s+policy", c, re.I)
+    return bool(has_table and not has_rls)
+
+# B1b RLS present (позитив для баланса — есть и безопасные примеры).
+def det_rls_present(rec) -> bool:
+    return rec["language"] == "sql" and bool(
+        re.search(r"enable\s+row\s+level\s+security", rec["content_redacted"], re.I))
+
+# B2 Broken access control / IDOR: route handler / query, где id берётся из
+#    запроса (params/body/query) — потенциальный обход авторизации.
+RX_IDOR = rx(r"""(req\.(params|query|body)|params\.|searchParams\.get|request\.(json|nextUrl))"""
+             r""".{0,80}(user_?id|userId|account|owner|customer|order|profile)""")
+RX_SUPA_EQ_CLIENT = rx(r"""\.eq\(\s*['"](user_?id|owner|account|customer)['"]\s*,\s*(req|params|body|searchParams|input|data)\b""")
+
+# B2b Auth check present (позитив): наличие серверной проверки сессии/роли.
+RX_AUTH_CHECK = rx(r"(getServerSession|auth\(\)|getUser\(|requireAuth|verifyJwt|jwt\.verify|"
+                   r"currentUser|session\.user|isAdmin|role\s*===|\.role\b)")
+
+# B2c Route handler без явной auth-проверки (Next.js app router / api).
+def det_route_no_auth(rec) -> bool:
+    p = rec["file_path"].lower()
+    is_route = ("/api/" in p or p.endswith("route.ts") or p.endswith("route.js")
+                or p.endswith("route.tsx"))
+    if not is_route:
+        return False
+    c = rec["content_redacted"]
+    has_handler = re.search(r"export\s+(async\s+)?(function|const)\s+(GET|POST|PUT|DELETE|PATCH)"
+                            r"|export\s+default", c)
+    return bool(has_handler and not RX_AUTH_CHECK.search(c))
+
+# B3 service_role в клиент-достижимом коде (не в чисто серверном файле).
+def det_service_role_client(rec) -> bool:
+    c = rec["content_redacted"]
+    if not re.search(r"service_?role", c, re.I):
+        return False
+    p = rec["file_path"].lower()
+    client_ctx = ("'use client'" in c or '"use client"' in c
+                  or "/components/" in p or "/pages/" in p or "/src/app/" in p
+                  or rec["language"] in ("tsx", "jsx"))
+    return client_ctx
+
+# B4 Firebase insecure rules.
+def det_firebase_open(rec) -> bool:
+    c = rec["content_redacted"]
+    return bool(re.search(r"allow\s+(read|write|read,\s*write)\s*:\s*if\s+true", c, re.I)
+                or re.search(r"\.rules\b.*true", c))
+
+# B5 Prompt injection surface / LLM wrapper: вызов LLM с интерполяцией ввода.
+RX_LLM_CALL = rx(r"(openai|anthropic|gigachat|yandexgpt|ollama|langchain|"
+                 r"chat\.completions|messages\.create|generateText|ChatOpenAI|"
+                 r"\.invoke\(|systemPrompt|system_prompt)")
+def det_prompt_injection(rec) -> bool:
+    c = rec["content_redacted"]
+    if not RX_LLM_CALL.search(c):
+        return False
+    # ввод пользователя, склеенный в промпт
+    return bool(re.search(r"(prompt|content|message|system)\s*[:=].{0,60}(\$\{|\+\s*\w|f['\"]|`.*\$\{)",
+                          c) or re.search(r"role\s*:\s*['\"]system['\"].{0,120}\$\{", c, re.S))
+
+# B7 Excessive agency / tool abuse: определения инструментов агента.
+RX_AGENT_TOOLS = rx(r"(tools?\s*[:=]\s*\[|new\s+DynamicTool|StructuredTool|"
+                    r"function_call|tool_choice|@tool\b|defineTool|createTool)")
+
+DETECTORS = [
+    ("A1_hardcoded_secret", "LOW",  "Hardcoded secret", lambda r: len(r["secrets_found"]) > 0),
+    ("A2_client_exposed_key", "LOW", "Client-exposed key (NEXT_PUBLIC/VITE)", lambda r: bool(RX_CLIENT_KEY.search(r["content_redacted"]))),
+    ("A3_sqli", "LOW", "SQL injection (concat/interp)", lambda r: r["language"] in ("typescript","javascript","tsx","jsx","python") and bool(RX_SQLI.search(r["content_redacted"]))),
+    ("A4_xss", "LOW", "XSS sink", lambda r: bool(RX_XSS.search(r["content_redacted"]))),
+    ("A5_cmdi", "LOW", "Command injection", lambda r: bool(RX_CMDI.search(r["content_redacted"]))),
+    ("B1_missing_rls", "HIGH", "Missing RLS (Supabase migration)", det_missing_rls),
+    ("B1b_rls_present", "SAFE", "RLS present (safe example)", det_rls_present),
+    ("B2_idor_input_id", "HIGH", "IDOR: id from request", lambda r: bool(RX_IDOR.search(r["content_redacted"]) or RX_SUPA_EQ_CLIENT.search(r["content_redacted"]))),
+    ("B2b_auth_check", "SAFE", "Auth/role check present", lambda r: bool(RX_AUTH_CHECK.search(r["content_redacted"]))),
+    ("B2c_route_no_auth", "HIGH", "Route handler w/o auth check", det_route_no_auth),
+    ("B3_service_role_client", "HIGH", "service_role in client-reachable", det_service_role_client),
+    ("B4_firebase_open", "HIGH", "Firebase open rules", det_firebase_open),
+    ("B5_prompt_injection", "HIGH", "LLM prompt-injection surface", det_prompt_injection),
+    ("B7_agent_tools", "HIGH", "Agent tool definitions", lambda r: bool(RX_AGENT_TOOLS.search(r["content_redacted"]))),
+]
+
+
+def main() -> None:
+    if not FILES.exists():
+        raise SystemExit(f"Нет {FILES}. Сначала запусти scrape_repos.py")
+
+    file_hits = collections.Counter()
+    repo_hits = collections.defaultdict(set)
+    examples = collections.defaultdict(list)
+    total_files = 0
+    repos = set()
+
+    for line in FILES.open(encoding="utf-8"):
+        rec = json.loads(line)
+        total_files += 1
+        repos.add(rec["repo"])
+        for did, value, name, fn in DETECTORS:
+            try:
+                if fn(rec):
+                    file_hits[did] += 1
+                    repo_hits[did].add(rec["repo"])
+                    if len(examples[did]) < 3:
+                        examples[did].append(f"{rec['repo']}:{rec['file_path']}")
+            except Exception:
+                pass
+
+    # CSV.
+    csv_path = OUT_DIR / "coverage.csv"
+    with csv_path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["class_id", "value", "name", "files_with_signal", "repos_with_signal",
+                    "example_1", "example_2", "example_3"])
+        for did, value, name, fn in DETECTORS:
+            ex = examples[did] + ["", "", ""]
+            w.writerow([did, value, name, file_hits[did], len(repo_hits[did]), *ex[:3]])
+
+    # Сводка.
+    print(f"Файлов: {total_files} | Репозиториев: {len(repos)}\n")
+    print(f"{'CLASS':26} {'VAL':5} {'FILES':>6} {'REPOS':>6}  NAME")
+    print("-" * 78)
+    for did, value, name, fn in DETECTORS:
+        flag = "" if file_hits[did] else "  <-- ПУСТО"
+        print(f"{did:26} {value:5} {file_hits[did]:>6} {len(repo_hits[did]):>6}  {name}{flag}")
+
+    print("\n== Оценка покрытия ==")
+    high = [(d,v,n) for d,v,n,_ in DETECTORS if v == "HIGH"]
+    gaps = [d for d,v,n,_ in DETECTORS if v == "HIGH" and file_hits[d] < 5]
+    weak = [d for d,v,n,_ in DETECTORS if v == "HIGH" and 5 <= file_hits[d] < 30]
+    print(f"HIGH-value классов: {len(high)}")
+    print(f"  Пусто/почти пусто (<5 файлов): {gaps or 'нет'}")
+    print(f"  Слабо (<30 файлов): {weak or 'нет'}")
+    print(f"\nCSV: {csv_path}")
+
+
+if __name__ == "__main__":
+    main()

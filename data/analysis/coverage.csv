@@ -1,0 +1,15 @@
+class_id,value,name,files_with_signal,repos_with_signal,example_1,example_2,example_3
+A1_hardcoded_secret,LOW,Hardcoded secret,290,23,tdavidson/reporting:supabase/config.toml,crackle2k/vantage:frontend/src/pages/SignUpPage.tsx,Suydev/isotope-code:.env.example
+A2_client_exposed_key,LOW,Client-exposed key (NEXT_PUBLIC/VITE),231,34,tdavidson/reporting:.env.example,tdavidson/reporting:middleware.ts,tdavidson/reporting:app/(public)/layout.tsx
+A3_sqli,LOW,SQL injection (concat/interp),3,3,nclamvn/inboxai-public:src/hooks/use-media-query.ts,junnnnnw00/athens:app/web/drift_worker.js,melgarafael/DeskcommCRM:scripts/seed-e2e-credentials.ts
+A4_xss,LOW,XSS sink,65,25,tdavidson/reporting:app/(app)/layout.tsx,tdavidson/reporting:app/(app)/letters/[id]/page.tsx,tdavidson/reporting:app/portal/layout.tsx
+A5_cmdi,LOW,Command injection,1,1,Suydev/isotope-code:scripts/capture-screenshots.mjs,,
+B1_missing_rls,HIGH,Missing RLS (Supabase migration),47,12,nclamvn/inboxai-public:supabase/migrations/20241217_imap_smtp_support.sql,improdead/mangafusion:backend/prisma/migrations/20250117000000_init/migration.sql,improdead/mangafusion:backend/prisma/migrations/20251117_add_canvas_and_refinement_models/migration.sql
+B1b_rls_present,SAFE,RLS present (safe example),267,28,tdavidson/reporting:supabase/migrations/20260227000001_app_settings.sql,tdavidson/reporting:supabase/migrations/20260227000002_funds.sql,tdavidson/reporting:supabase/migrations/20260227000003_companies.sql
+B2_idor_input_id,HIGH,IDOR: id from request,84,18,tdavidson/reporting:app/(app)/funds/[id]/capital-accounts/[lpEntityId]/page.tsx,tdavidson/reporting:app/api/diligence/[id]/agent/qa/next-batch/route.ts,tdavidson/reporting:lib/affinity/credentials.ts
+B2b_auth_check,SAFE,Auth/role check present,1468,36,tdavidson/reporting:middleware.ts,tdavidson/reporting:app/(app)/layout.tsx,tdavidson/reporting:app/(app)/companies/[id]/company-notes.tsx
+B2c_route_no_auth,HIGH,Route handler w/o auth check,600,29,tdavidson/reporting:app/api/accounting/mcp/route.ts,tdavidson/reporting:app/api/agent/route.ts,tdavidson/reporting:app/api/auth/branding/route.ts
+B3_service_role_client,HIGH,service_role in client-reachable,6,4,tdavidson/reporting:app/setup/page.tsx,junnnnnw00/athens:web/app/admin/stats.ts,junnnnnw00/athens:web/app/admin/[gate]/page.tsx
+B4_firebase_open,HIGH,Firebase open rules,0,0,,,
+B5_prompt_injection,HIGH,LLM prompt-injection surface,43,12,tdavidson/reporting:app/api/analyst/route.ts,imgompanda/drsaju-opensource:src/app/api/saju/chat/route.ts,imgompanda/drsaju-opensource:src/app/api/saju/suggestions/route.ts
+B7_agent_tools,HIGH,Agent tool definitions,53,12,tdavidson/reporting:app/api/analyst/route.ts,tdavidson/reporting:app/api/portal/analyst/route.ts,tdavidson/reporting:lib/ai/analyst-tools.ts
