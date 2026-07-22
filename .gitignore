@@ -21,6 +21,7 @@ data/scraped/
 data/raw/
 *.parquet
 data/candidates/raw-repos*.jsonl
+data/analysis/b2c_sample.jsonl
 
 # === Python ===
 __pycache__/

@@ -68,8 +68,11 @@ RX_IDOR = rx(r"""(req\.(params|query|body)|params\.|searchParams\.get|request\.(
 RX_SUPA_EQ_CLIENT = rx(r"""\.eq\(\s*['"](user_?id|owner|account|customer)['"]\s*,\s*(req|params|body|searchParams|input|data)\b""")
 
 # B2b Auth check present (позитив): наличие серверной проверки сессии/роли.
-RX_AUTH_CHECK = rx(r"(getServerSession|auth\(\)|getUser\(|requireAuth|verifyJwt|jwt\.verify|"
-                   r"currentUser|session\.user|isAdmin|role\s*===|\.role\b)")
+# Расширено по итогам триажа B2c (ловим requireAdmin/getSessionUser и т.п. — были FP).
+RX_AUTH_CHECK = rx(r"(getServerSession|auth\(\)|getUser\(|requireAuth|requireAdmin|requireUser|"
+                   r"getSessionUser|getSession\(|ensureAuth|withAuth|verifyJwt|jwt\.verify|"
+                   r"currentUser|session\.user|isAdmin|role\s*===|\.role\b|"
+                   r"clerkClient|auth\.protect|getToken\()")
 
 # B2c Route handler без явной auth-проверки (Next.js app router / api).
 def det_route_no_auth(rec) -> bool:
