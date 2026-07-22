@@ -27,7 +27,9 @@
 
 ---
 
-## 2. Карта покрытия (99 репо / 23 166 файлов: Supabase + Firebase + B3-трек)
+## 2. Карта покрытия (134 репо / 31 551 файл: Supabase + Firebase + B3 + RAG)
+
+> HIGH-строки ниже обновлены пост-RAG; A/B-строки — снимок 99-репо (порядок величин тот же).
 
 | Класс | Value | Файлов | Репо | Статус |
 |---|---|---:|---:|---|
@@ -45,14 +47,17 @@
 | **B4 Firebase open rules** | HIGH | 4 | 3 | ✅ заякорен (был 0), тонко → синтетика |
 | **B5 prompt-injection surface** | HIGH | 73 | 23 | ✅ есть |
 | **B7 agent tool defs** | HIGH | 82 | 19 | ✅ есть |
-| **C1 embedding egress** | HIGH | 7 | 4 | ⚠️ заякорен, тонко → RAG-трек |
-| C1b local embeddings (safe) | SAFE | 5 | 4 | тонко |
-| **C2 vector-DB egress** | HIGH | 4 | 3 | ❌ почти пусто → RAG-трек |
-| **C3 cloud misconfig** | HIGH | 2 | 2 | ❌ почти пусто → RAG-трек |
-| C4 cloud/LLM key in code | LOW | 187 | 26 | обильно (table stakes) |
+| **C1 embedding egress** | HIGH | 433 | 23 | ✅ заякорен (RAG-трек) |
+| C1b local embeddings (safe) | SAFE | 76 | 13 | ✅ баланс |
+| **C2 vector-DB egress** | HIGH | 231 | 17 | ✅ заякорен (RAG-трек) |
+| **C3 cloud misconfig** | HIGH | 3 | 3 | ❌ пусто → синтетика (RAG не содержит S3/IAM) |
+| C4 cloud/LLM key in code | LOW | 547 | 52 | обильно (table stakes) |
 
-> Снимок живой (растёт с каждым треком сорсинга). B3-трек: +31 репо с клиентски-выставленным
-> service_role (`NEXT_PUBLIC/VITE/REACT_APP_SUPABASE_SERVICE_ROLE`) → B3 6/4 → 19/8.
+> Снимок живой. B3-трек: +31 репо (`NEXT_PUBLIC/VITE service_role`) → B3 6/4 → 19/8.
+> **RAG-трек (+40 репо, langchain/pinecone/voyage):** C1 7→**433**, C2 4→**231**,
+> B5 73→**261**, B7 82→**615** — egress-ядро суверенного moat заякорено живьём.
+> Остаётся C3 (S3/IAM-misconfig) — RAG-репо его не содержат → закрываем синтетикой (§4.6).
+> Полный датасет: **134 репо / 31 551 файл** (Supabase 40 + Firebase 32 + B3 31 + RAG 40).
 
 > Детекторы = СИГНАЛ (кандидат), не подтверждение. Итоговую метку ставит ИБ-эксперт.
 
