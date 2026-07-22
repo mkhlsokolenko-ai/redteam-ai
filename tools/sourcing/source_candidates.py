@@ -91,6 +91,29 @@ RAG_CODE_QUERIES = [
     ('similaritySearch pageContent', 'rag-retrieval', 'C'),
 ]
 
+# --- Большой сорсинг (--partition): обход потолка 1000/запрос через date×stars-срезы. ---
+# Каждый срез (квартал × бакет звёзд) почти всегда <1000 → суммарно вычерпываем пул.
+STAR_BUCKETS = [(2, 5), (6, 15), (16, 50), (51, 150), (151, 500)]
+BIG_BASE_QUERIES = [
+    'supabase language:TypeScript fork:false',
+    'supabase language:JavaScript fork:false',
+    'firebase language:TypeScript fork:false',
+]
+
+
+def quarter_windows(start_year=2024, end='2026-09'):
+    """Список (YYYY-MM-01, YYYY-MM-last) по кварталам до end включительно."""
+    ends = {1: '03-31', 4: '06-30', 7: '09-30', 10: '12-31'}
+    out = []
+    ey, em = int(end[:4]), int(end[5:7])
+    for y in range(start_year, ey + 1):
+        for m in (1, 4, 7, 10):
+            if (y, m) > (ey, em):
+                break
+            out.append((f'{y}-{m:02d}-01', f'{y}-{ends[m]}'))
+    return out
+
+
 # Реестр треков сорсинга.
 TRACKS = {
     'supabase': (REPO_QUERIES, CODE_QUERIES, 'candidates-scored.csv', 'raw-repos.jsonl'),
@@ -305,45 +328,67 @@ def main() -> None:
     ap.add_argument('--firebase', action='store_true',
                     help='(deprecated alias) эквивалент --track firebase')
     ap.add_argument('--out', default=None, help='переопределить имя CSV в data/candidates/')
+    ap.add_argument('--partition', action='store_true',
+                    help='большой сорсинг: date×stars-срезы (обход потолка 1000/запрос)')
     args = ap.parse_args()
 
-    track = 'firebase' if args.firebase else args.track
-    repo_queries, code_queries, default_csv, raw_name = TRACKS[track]
-    out_name = args.out or default_csv
-    print(f'== TRACK: {track} ==')
-
-    print('== Phase 1: repo search (bottom-up) ==')
     collected: dict[str, dict] = {}
-    for q in repo_queries:
-        print(f'[repo] {q}')
-        for r in search_repos(q, pages=2):
-            row = norm_repo(r)
-            if row['full_name'] and row['full_name'] not in collected:
-                collected[row['full_name']] = row
-        time.sleep(2.2)
+    code_hits: dict[str, tuple[str, str]] = {}
 
-    print('\n== Phase 2: code search (top-down fingerprints) ==')
-    code_hits: dict[str, tuple[str, str]] = {}  # full_name -> (signal, tier)
-    for q, sig, tier in code_queries:
-        print(f'[code] {sig}')
-        for fn in search_code(q, pages=1):
-            # Приоритет более сильного tier/сигнала.
-            if fn not in code_hits or tier < code_hits[fn][1]:
-                code_hits[fn] = (sig, tier)
-        time.sleep(6.5)
+    if args.partition:
+        out_name = args.out or 'candidates-big-scored.csv'
+        raw_name = 'raw-repos-big.jsonl'
+        windows = quarter_windows()
+        total_q = len(BIG_BASE_QUERIES) * len(windows) * len(STAR_BUCKETS)
+        print(f'== BIG SOURCING (partition): {total_q} срезов ==')
+        qi = 0
+        for base in BIG_BASE_QUERIES:
+            for (d0, d1) in windows:
+                for (lo, hi) in STAR_BUCKETS:
+                    qi += 1
+                    q = f'{base} created:{d0}..{d1} stars:{lo}..{hi}'
+                    n0 = len(collected)
+                    for r in search_repos(q, pages=2):
+                        row = norm_repo(r)
+                        if row['full_name'] and row['full_name'] not in collected:
+                            collected[row['full_name']] = row
+                    print(f'[{qi}/{total_q}] +{len(collected)-n0} (total {len(collected)}) '
+                          f'{d0[:7]} *{lo}-{hi}')
+                    time.sleep(1.3)
+    else:
+        track = 'firebase' if args.firebase else args.track
+        repo_queries, code_queries, default_csv, raw_name = TRACKS[track]
+        out_name = args.out or default_csv
+        print(f'== TRACK: {track} ==')
 
-    print(f'\n== Phase 3: enrich {len(code_hits)} code-search repos ==')
-    for fn, (sig, tier) in code_hits.items():
-        if fn in collected:
-            # Уже есть метаданные — просто проставим сигнал, если пусто.
-            if not collected[fn]['signal']:
-                collected[fn]['signal'] = sig
-                collected[fn]['tier'] = tier
-            continue
-        r = enrich_repo(fn)
-        if r:
-            collected[fn] = norm_repo(r, signal=sig, tier=tier)
-        time.sleep(0.35)
+        print('== Phase 1: repo search (bottom-up) ==')
+        for q in repo_queries:
+            print(f'[repo] {q}')
+            for r in search_repos(q, pages=2):
+                row = norm_repo(r)
+                if row['full_name'] and row['full_name'] not in collected:
+                    collected[row['full_name']] = row
+            time.sleep(2.2)
+
+        print('\n== Phase 2: code search (top-down fingerprints) ==')
+        for q, sig, tier in code_queries:
+            print(f'[code] {sig}')
+            for fn in search_code(q, pages=1):
+                if fn not in code_hits or tier < code_hits[fn][1]:
+                    code_hits[fn] = (sig, tier)
+            time.sleep(6.5)
+
+        print(f'\n== Phase 3: enrich {len(code_hits)} code-search repos ==')
+        for fn, (sig, tier) in code_hits.items():
+            if fn in collected:
+                if not collected[fn]['signal']:
+                    collected[fn]['signal'] = sig
+                    collected[fn]['tier'] = tier
+                continue
+            r = enrich_repo(fn)
+            if r:
+                collected[fn] = norm_repo(r, signal=sig, tier=tier)
+            time.sleep(0.35)
 
     print(f'\n== Phase 4: score {len(collected)} unique repos ==')
     rows = []
