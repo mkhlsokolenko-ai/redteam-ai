@@ -47,3 +47,5 @@ Thumbs.db
 
 # Скан приватных репо владельца — не версионируем
 data/candidates/candidates-myrepos.csv
+
+data/candidates/candidates-big-new.csv
