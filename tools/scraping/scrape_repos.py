@@ -50,8 +50,10 @@ INCLUDE_NAMES = {
     ".env.production", "vite.config.ts", "vite.config.js", "next.config.js",
     "next.config.mjs", "next.config.ts", "firebase.json", ".firebaserc",
     "config.toml",  # supabase/config.toml
+    # Firebase security rules (конфиг вне репо, класс B4).
+    "firestore.rules", "storage.rules", "database.rules.json", "realtime.rules.json",
 }
-INCLUDE_PATH_RE = re.compile(r"supabase/(migrations|.*\.sql)|prisma/schema", re.I)
+INCLUDE_PATH_RE = re.compile(r"supabase/(migrations|.*\.sql)|prisma/schema|\.rules$", re.I)
 EXCLUDE_DIRS = {
     "node_modules", ".next", "dist", "build", ".git", "vendor", ".venv", "venv",
     "coverage", "out", ".turbo", ".cache", "__pycache__", ".vercel", "public",
@@ -63,7 +65,7 @@ LANG_BY_EXT = {
     ".ts": "typescript", ".tsx": "tsx", ".js": "javascript", ".jsx": "jsx",
     ".mjs": "javascript", ".cjs": "javascript", ".py": "python", ".sql": "sql",
     ".prisma": "prisma", ".svelte": "svelte", ".vue": "vue", ".astro": "astro",
-    ".env": "dotenv", ".json": "json",
+    ".env": "dotenv", ".json": "json", ".rules": "firebase-rules",
 }
 
 # ---------------------------------------------------------------------------
@@ -139,7 +141,9 @@ def select_files(repo_dir: Path):
 
 
 def shallow_clone(url: str, dest: Path) -> bool:
-    cmd = ["git", "clone", "--depth", "1", "--filter=blob:none",
+    # --depth 1 без --filter=blob:none: мы читаем ВСЕ файлы, поэтому ленивая
+    # подкачка блобов только вредит (пофайловые сетевые фетчи → зависания).
+    cmd = ["git", "clone", "--depth", "1", "--single-branch",
            "--no-tags", "--quiet", url, str(dest)]
     res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     if res.returncode != 0:
@@ -148,8 +152,8 @@ def shallow_clone(url: str, dest: Path) -> bool:
     return True
 
 
-def load_candidates(verdicts: set[str], limit: int) -> list[dict]:
-    rows = list(csv.DictReader(CAND_CSV.open(encoding="utf-8")))
+def load_candidates(csv_path: Path, verdicts: set[str], limit: int) -> list[dict]:
+    rows = list(csv.DictReader(csv_path.open(encoding="utf-8")))
     rows = [r for r in rows if r["verdict"] in verdicts]
     rows.sort(key=lambda r: -int(r["fit_score_/12"]))
     return rows[:limit]
@@ -160,15 +164,23 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=40)
     ap.add_argument("--verdicts", default="TARGET,MARGINAL",
                     help="через запятую: TARGET,MARGINAL,WEAK")
+    ap.add_argument("--candidates", default=str(CAND_CSV),
+                    help="путь к CSV кандидатов (по умолчанию candidates-scored.csv)")
     ap.add_argument("--keep-clones", action="store_true")
+    ap.add_argument("--label", default="",
+                    help="суффикс выходных файлов (напр. firebase → files-firebase.jsonl)")
     args = ap.parse_args()
 
+    # Нормализация: 'firebase' и '-firebase' → суффикс '-firebase' (без footgun argparse).
+    label = args.label.lstrip("-")
+    suffix = f"-{label}" if label else ""
+
     verdicts = {v.strip() for v in args.verdicts.split(",") if v.strip()}
-    cands = load_candidates(verdicts, args.limit)
+    cands = load_candidates(Path(args.candidates), verdicts, args.limit)
     print(f"Кандидатов к скрапингу: {len(cands)} (verdicts={verdicts}, limit={args.limit})")
 
-    files_path = OUT_DIR / "files.jsonl"
-    manifest_path = OUT_DIR / "manifest.jsonl"
+    files_path = OUT_DIR / f"files{suffix}.jsonl"
+    manifest_path = OUT_DIR / f"manifest{suffix}.jsonl"
     clones_root = OUT_DIR / "_clones"
     clones_root.mkdir(exist_ok=True)
 

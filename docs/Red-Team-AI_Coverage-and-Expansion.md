@@ -27,26 +27,32 @@
 
 ---
 
-## 2. Карта покрытия (пилот: 40 репо / 12 945 файлов)
+## 2. Карта покрытия (72 репо / 17 167 файлов: Supabase-пилот + Firebase-трек)
 
 | Класс | Value | Файлов | Репо | Статус |
 |---|---|---:|---:|---|
-| A1 hardcoded secret | LOW | 290 | 23 | перепредставлен |
-| A2 client-exposed key | LOW | 231 | 34 | перепредставлен |
-| A3 SQLi (concat) | LOW | 3 | 3 | почти пусто (ORM) |
-| A4 XSS sink | LOW | 65 | 25 | ок |
-| A5 command injection | LOW | 1 | 1 | почти пусто |
-| **B1 missing RLS** | HIGH | 47 | 12 | ✅ есть |
-| B1b RLS present (safe) | SAFE | 267 | 28 | ✅ баланс |
-| **B2 IDOR (id из запроса)** | HIGH | 84 | 18 | ✅ есть |
-| B2b auth-check present (safe) | SAFE | 1468 | 36 | ✅ баланс |
-| **B2c route без auth** | HIGH | 600 | 29 | ✅ много (шумно → триаж) |
-| **B3 service_role в клиенте** | HIGH | 6 | 4 | ⚠️ тонко |
-| **B4 Firebase open rules** | HIGH | 0 | 0 | ❌ пусто |
-| **B5 prompt-injection surface** | HIGH | 43 | 12 | ✅ есть |
-| **B7 agent tool defs** | HIGH | 53 | 12 | ✅ есть |
+| A1 hardcoded secret | LOW | 327 | 39 | перепредставлен |
+| A2 client-exposed key | LOW | 282 | 57 | перепредставлен |
+| A3 SQLi (concat) | LOW | 9 | 5 | почти пусто (ORM) |
+| A4 XSS sink | LOW | 115 | 35 | ок |
+| A5 command injection | LOW | 12 | 5 | тонко |
+| **B1 missing RLS** | HIGH | 52 | 15 | ✅ есть |
+| B1b RLS present (safe) | SAFE | 269 | 29 | ✅ баланс |
+| **B2 IDOR (id из запроса)** | HIGH | 114 | 26 | ✅ есть |
+| B2b auth-check present (safe) | SAFE | 1926 | 63 | ✅ баланс |
+| **B2c route без auth** | HIGH | 684 | 42 | ✅ много (шумно → триаж) |
+| **B3 service_role в клиенте** | HIGH | 6 | 4 | ⚠️ тонко → до-сорсинг |
+| **B4 Firebase open rules** | HIGH | 3 | 2 | ✅ заякорен (был 0), тонко → синтетика |
+| **B5 prompt-injection surface** | HIGH | 48 | 14 | ✅ есть |
+| **B7 agent tool defs** | HIGH | 58 | 15 | ✅ есть |
 
 > Детекторы = СИГНАЛ (кандидат), не подтверждение. Итоговую метку ставит ИБ-эксперт.
+
+**Firebase-трек (закрыл пробел B4).** Отдельный сорсинг (`--firebase`) + скрапинг 32 репо
+дал: 13 `.rules`-файлов (**3 OPEN** `allow: if true` = уязвимый якорь / 5 auth-gated safe /
+5 custom) + **32 файла `firebaseConfig` в клиенте** (контекстный сигнал: config в бандле +
+open rules = дыра, точный аналог `anon_key` + RLS-off). Класс из «пусто» стал заякорен
+живьём; объём (3 open) добираем синтетикой.
 
 ---
 

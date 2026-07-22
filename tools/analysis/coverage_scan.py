@@ -26,7 +26,8 @@ import collections
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-FILES = ROOT / "data" / "scraped" / "files.jsonl"
+SCRAPED = ROOT / "data" / "scraped"
+FILES = sorted(SCRAPED.glob("files*.jsonl"))  # files.jsonl + files-firebase.jsonl + ...
 OUT_DIR = ROOT / "data" / "analysis"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -134,8 +135,9 @@ DETECTORS = [
 
 
 def main() -> None:
-    if not FILES.exists():
-        raise SystemExit(f"Нет {FILES}. Сначала запусти scrape_repos.py")
+    if not FILES:
+        raise SystemExit(f"Нет files*.jsonl в {SCRAPED}. Сначала запусти scrape_repos.py")
+    print(f"Источники: {', '.join(p.name for p in FILES)}\n")
 
     file_hits = collections.Counter()
     repo_hits = collections.defaultdict(set)
@@ -143,7 +145,8 @@ def main() -> None:
     total_files = 0
     repos = set()
 
-    for line in FILES.open(encoding="utf-8"):
+    for path in FILES:
+      for line in path.open(encoding="utf-8"):
         rec = json.loads(line)
         total_files += 1
         repos.add(rec["repo"])

@@ -17,6 +17,7 @@ Red Team AI — GitHub candidate sourcing tool.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import re
@@ -52,6 +53,19 @@ CODE_QUERIES = [
     ('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'C'),
 ]
 
+# --- Firebase-режим (--firebase): закрывает пробел B4 из Coverage-and-Expansion. ---
+FIREBASE_REPO_QUERIES = [
+    'firebase firestore stars:2..500 created:>2024-01-01 fork:false language:TypeScript',
+    'firebase auth react stars:2..500 created:>2024-06-01 fork:false',
+    'firebase nextjs stars:2..500 created:>2024-01-01 fork:false language:TypeScript',
+    'firestore rules app stars:2..400 created:>2024-01-01 fork:false',
+]
+FIREBASE_CODE_QUERIES = [
+    ('cloud.firestore filename:firestore.rules', 'firestore.rules', 'A'),
+    ('"allow read, write: if true"', 'firebase-open-rules', 'C'),
+    ('apiKey authDomain firebaseapp.com', 'firebaseConfig-client', 'C'),
+]
+
 # ---------------------------------------------------------------------------
 # Denylist (§3.6): шум — шаблоны, тулинг, awesome-списки, репо самих инструментов.
 # ---------------------------------------------------------------------------
@@ -74,7 +88,7 @@ DENY_OWNER = {
 
 STACK_KEYWORDS = {
     'supabase': re.compile(r'supabase', re.I),
-    'firebase': re.compile(r'firebase', re.I),
+    'firebase': re.compile(r'firebase|firestore|firebaseapp', re.I),
     'next': re.compile(r'next\.?js|nextjs', re.I),
     'vite-react': re.compile(r'\bvite\b|\breact\b', re.I),
 }
@@ -237,9 +251,25 @@ def score(row: dict, stack: list[str]) -> tuple[int, str, str]:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--firebase', action='store_true',
+                    help='Firebase-режим (закрывает пробел B4): firestore.rules/open-rules/config')
+    ap.add_argument('--out', default=None, help='имя CSV в data/candidates/')
+    args = ap.parse_args()
+
+    if args.firebase:
+        repo_queries, code_queries = FIREBASE_REPO_QUERIES, FIREBASE_CODE_QUERIES
+        out_name = args.out or 'candidates-firebase-scored.csv'
+        raw_name = 'raw-repos-firebase.jsonl'
+        print('== FIREBASE MODE ==')
+    else:
+        repo_queries, code_queries = REPO_QUERIES, CODE_QUERIES
+        out_name = args.out or 'candidates-scored.csv'
+        raw_name = 'raw-repos.jsonl'
+
     print('== Phase 1: repo search (bottom-up) ==')
     collected: dict[str, dict] = {}
-    for q in REPO_QUERIES:
+    for q in repo_queries:
         print(f'[repo] {q}')
         for r in search_repos(q, pages=2):
             row = norm_repo(r)
@@ -249,7 +279,7 @@ def main() -> None:
 
     print('\n== Phase 2: code search (top-down fingerprints) ==')
     code_hits: dict[str, tuple[str, str]] = {}  # full_name -> (signal, tier)
-    for q, sig, tier in CODE_QUERIES:
+    for q, sig, tier in code_queries:
         print(f'[code] {sig}')
         for fn in search_code(q, pages=1):
             # Приоритет более сильного tier/сигнала.
@@ -283,13 +313,13 @@ def main() -> None:
     rows.sort(key=lambda x: (order[x['verdict']], -x['fit_score_/12'], -x['stars']))
 
     # Запись raw JSONL.
-    raw_path = OUT_DIR / 'raw-repos.jsonl'
+    raw_path = OUT_DIR / raw_name
     with raw_path.open('w', encoding='utf-8') as f:
         for row in collected.values():
             f.write(json.dumps(row, ensure_ascii=False) + '\n')
 
     # Запись CSV.
-    csv_path = OUT_DIR / 'candidates-scored.csv'
+    csv_path = OUT_DIR / out_name
     fields = ['full_name', 'html_url', 'signal', 'tier', 'stars', 'stack', 'language',
               'created_at', 'pushed_at', 'license', 'size', 'fit_score_/12', 'verdict',
               'reason', 'description', 'topics', 'label_placeholder']

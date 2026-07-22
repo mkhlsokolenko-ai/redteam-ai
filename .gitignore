@@ -20,7 +20,7 @@ Skiils red team/web-app-pentest.zip
 data/scraped/
 data/raw/
 *.parquet
-data/candidates/raw-repos.jsonl
+data/candidates/raw-repos*.jsonl
 
 # === Python ===
 __pycache__/
