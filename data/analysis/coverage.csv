@@ -1,7 +1,7 @@
 class_id,value,name,files_with_signal,repos_with_signal,example_1,example_2,example_3
 A1_hardcoded_secret,LOW,Hardcoded secret,381,52,GeKaixing/GK:.env.development.local,GeKaixing/GK:.env.example,GeKaixing/GK:.env.production.local
 A2_client_exposed_key,LOW,Client-exposed key (NEXT_PUBLIC/VITE),493,83,lilarin/Educational-Discord-server-dashboard:.env.sample,lilarin/Educational-Discord-server-dashboard:backend/config.py,lilarin/Educational-Discord-server-dashboard:frontend/src/lib/supabaseClient.ts
-A3_sqli,LOW,SQL injection (concat/interp),25,10,GeKaixing/GK:app/gekaixing/user/[...id]/page.tsx,vibeforge1111/vibeship-scanner:scanner/mcp_endpoint.py,vibeforge1111/vibeship-scanner:src/lib/aiFixPrompts.ts
+A3_sqli,LOW,SQL injection (concat/interp),61,15,GeKaixing/GK:app/gekaixing/user/[...id]/page.tsx,growly-foundation/suite-os:apps/infra/api/routes/contract.py,growly-foundation/suite-os:apps/infra/api/routes/etl.py
 A4_xss,LOW,XSS sink,171,51,GeKaixing/GK:app/blog/page.tsx,GeKaixing/GK:app/blog/[slug]/page.tsx,GeKaixing/GK:app/dashboard/page.tsx
 A5_cmdi,LOW,Command injection,19,8,growly-foundation/suite-os:packages/core/scripts/publish-alpha.js,growly-foundation/suite-os:packages/suite/scripts/publish-alpha.js,vibeforge1111/vibeship-scanner:scanner/mcp_endpoint.py
 B1_missing_rls,HIGH,Missing RLS (Supabase migration),116,22,GeKaixing/GK:prisma/migrations/20260213143234/migration.sql,GeKaixing/GK:prisma/migrations/20260213144510/migration.sql,GeKaixing/GK:prisma/migrations/20260217151404/migration.sql

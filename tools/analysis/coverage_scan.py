@@ -41,7 +41,10 @@ def rx(p):
 
 # --- LOW value (SAST-solved) ---
 RX_SQLI = rx(r"""(query|execute|raw|\.sql)\s*\(\s*[`"'].*?\$\{|"""
-             r"""(SELECT|INSERT|UPDATE|DELETE)\b.*?["'`]\s*\+\s*\w""")
+             r"""(SELECT|INSERT|UPDATE|DELETE)\b.*?["'`]\s*\+\s*\w|"""
+             # Python f-string SQLi: f-строка с SQL-ключевиком И интерполяцией {..}
+             # (порядко-независимо; нашёл кросс-чек синтетики, ловит и '{id}' в кавычках).
+             r"""f["'](?=[^\n]{0,300}\b(SELECT|INSERT|UPDATE|DELETE)\b)(?=[^\n]{0,300}\{)""")
 RX_XSS = rx(r"dangerouslySetInnerHTML|\.innerHTML\s*=|v-html\b|document\.write\(")
 RX_CMDI = rx(r"(child_process|exec|execSync|spawn|os\.system|subprocess\.(call|run|Popen))\s*\(.*?(\$\{|\+\s*\w|f['\"])")
 RX_CLIENT_KEY = rx(r"NEXT_PUBLIC_[A-Z_]*(KEY|SECRET|TOKEN)|VITE_[A-Z_]*(KEY|SECRET|TOKEN)|REACT_APP_[A-Z_]*(KEY|SECRET)")

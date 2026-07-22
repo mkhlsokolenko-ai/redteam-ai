@@ -22,6 +22,8 @@ data/raw/
 *.parquet
 data/candidates/raw-repos*.jsonl
 data/analysis/b2c_sample.jsonl
+# Синтетика регенерируется из tools/synthetic/generate_synthetic.py (seeds в туле).
+data/synthetic/
 
 # === Python ===
 __pycache__/
