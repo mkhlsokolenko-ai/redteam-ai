@@ -44,3 +44,6 @@ build/
 Thumbs.db
 .idea/
 *.log
+
+# Скан приватных репо владельца — не версионируем
+data/candidates/candidates-myrepos.csv

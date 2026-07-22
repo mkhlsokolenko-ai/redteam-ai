@@ -77,13 +77,29 @@ B3_CODE_QUERIES = [
     ('service_role "use client"', 'service_role-in-client-component', 'C'),
 ]
 
-# Реестр треков сорсинга. Расширяется новыми ветками (rag → закрыть C1–C3).
+# --- RAG-трек (--track rag): закрыть C1–C3 (egress данных в embedding/vector-DB). ---
+RAG_REPO_QUERIES = [
+    'langchain rag stars:2..500 created:>2024-01-01 fork:false language:TypeScript',
+    'llamaindex chatbot stars:2..500 created:>2024-01-01 fork:false',
+    'rag pinecone stars:2..400 created:>2024-06-01 fork:false',
+    'openai embeddings vector stars:2..400 created:>2024-06-01 fork:false language:Python',
+]
+RAG_CODE_QUERIES = [
+    ('OpenAIEmbeddings embed_documents', 'langchain-openai-embeddings', 'C'),
+    ('PineconeVectorStore', 'pinecone-vectorstore', 'C'),
+    ('VoyageAIEmbeddings', 'voyage-embeddings', 'C'),
+    ('similaritySearch pageContent', 'rag-retrieval', 'C'),
+]
+
+# Реестр треков сорсинга.
 TRACKS = {
     'supabase': (REPO_QUERIES, CODE_QUERIES, 'candidates-scored.csv', 'raw-repos.jsonl'),
     'firebase': (FIREBASE_REPO_QUERIES, FIREBASE_CODE_QUERIES,
                  'candidates-firebase-scored.csv', 'raw-repos-firebase.jsonl'),
     'b3': (B3_REPO_QUERIES, B3_CODE_QUERIES,
            'candidates-b3-scored.csv', 'raw-repos-b3.jsonl'),
+    'rag': (RAG_REPO_QUERIES, RAG_CODE_QUERIES,
+            'candidates-rag-scored.csv', 'raw-repos-rag.jsonl'),
 }
 
 # ---------------------------------------------------------------------------
