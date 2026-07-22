@@ -27,29 +27,32 @@
 
 ---
 
-## 2. Карта покрытия (72 репо / 17 167 файлов: Supabase-пилот + Firebase-трек)
+## 2. Карта покрытия (99 репо / 23 166 файлов: Supabase + Firebase + B3-трек)
 
 | Класс | Value | Файлов | Репо | Статус |
 |---|---|---:|---:|---|
-| A1 hardcoded secret | LOW | 327 | 39 | перепредставлен |
-| A2 client-exposed key | LOW | 282 | 57 | перепредставлен |
-| A3 SQLi (concat) | LOW | 9 | 5 | почти пусто (ORM) |
-| A4 XSS sink | LOW | 115 | 35 | ок |
-| A5 command injection | LOW | 12 | 5 | тонко |
-| **B1 missing RLS** | HIGH | 52 | 15 | ✅ есть |
-| B1b RLS present (safe) | SAFE | 269 | 29 | ✅ баланс |
-| **B2 IDOR (id из запроса)** | HIGH | 114 | 26 | ✅ есть |
-| B2b auth-check present (safe) | SAFE | 1926 | 63 | ✅ баланс |
-| **B2c route без auth** | HIGH | 684 | 42 | ✅ много (шумно → триаж) |
-| **B3 service_role в клиенте** | HIGH | 6 | 4 | ⚠️ тонко → до-сорсинг |
-| **B4 Firebase open rules** | HIGH | 3 | 2 | ✅ заякорен (был 0), тонко → синтетика |
-| **B5 prompt-injection surface** | HIGH | 48 | 14 | ✅ есть |
-| **B7 agent tool defs** | HIGH | 58 | 15 | ✅ есть |
-| **C1 embedding egress** | HIGH | 2 | 1 | ⚠️ заякорен (health-app RAG→OpenAI), почти пусто |
-| C1b local embeddings (safe) | SAFE | 2 | 2 | тонко |
-| **C2 vector-DB egress** | HIGH | 4 | 3 | ❌ почти пусто |
-| **C3 cloud misconfig** | HIGH | 2 | 2 | ❌ почти пусто |
-| C4 cloud/LLM key in code | LOW | 154 | 20 | обильно (table stakes) |
+| A1 hardcoded secret | LOW | 381 | 52 | перепредставлен |
+| A2 client-exposed key | LOW | 493 | 83 | перепредставлен |
+| A3 SQLi (concat) | LOW | 25 | 10 | тонко (ORM) |
+| A4 XSS sink | LOW | 171 | 51 | ок |
+| A5 command injection | LOW | 19 | 8 | тонко |
+| **B1 missing RLS** | HIGH | 116 | 22 | ✅ есть |
+| B1b RLS present (safe) | SAFE | 316 | 41 | ✅ баланс |
+| **B2 IDOR (id из запроса)** | HIGH | 138 | 34 | ✅ есть |
+| B2b auth-check present (safe) | SAFE | 2307 | 86 | ✅ баланс |
+| **B2c route без auth** | HIGH | 938 | 56 | ✅ много (шумно → триаж) |
+| **B3 service_role в клиенте** | HIGH | 19 | 8 | ✅ заякорен (был 6/4), тонко → синтетика |
+| **B4 Firebase open rules** | HIGH | 4 | 3 | ✅ заякорен (был 0), тонко → синтетика |
+| **B5 prompt-injection surface** | HIGH | 73 | 23 | ✅ есть |
+| **B7 agent tool defs** | HIGH | 82 | 19 | ✅ есть |
+| **C1 embedding egress** | HIGH | 7 | 4 | ⚠️ заякорен, тонко → RAG-трек |
+| C1b local embeddings (safe) | SAFE | 5 | 4 | тонко |
+| **C2 vector-DB egress** | HIGH | 4 | 3 | ❌ почти пусто → RAG-трек |
+| **C3 cloud misconfig** | HIGH | 2 | 2 | ❌ почти пусто → RAG-трек |
+| C4 cloud/LLM key in code | LOW | 187 | 26 | обильно (table stakes) |
+
+> Снимок живой (растёт с каждым треком сорсинга). B3-трек: +31 репо с клиентски-выставленным
+> service_role (`NEXT_PUBLIC/VITE/REACT_APP_SUPABASE_SERVICE_ROLE`) → B3 6/4 → 19/8.
 
 > Детекторы = СИГНАЛ (кандидат), не подтверждение. Итоговую метку ставит ИБ-эксперт.
 
