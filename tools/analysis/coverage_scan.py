@@ -116,6 +116,48 @@ def det_prompt_injection(rec) -> bool:
 RX_AGENT_TOOLS = rx(r"(tools?\s*[:=]\s*\[|new\s+DynamicTool|StructuredTool|"
                     r"function_call|tool_choice|@tool\b|defineTool|createTool)")
 
+# --- Ветка C: данные / облако / RAG-egress (AI-специфика, суверенность v2) ---
+# C1 External embedding/LLM egress: сырые данные во внешний embedding-провайдер.
+# Матчим ВЫЗОВ/инстанс (не каталог моделей — иначе FP на 'text-embedding-3-large').
+RX_EMBED_EXTERNAL = rx(
+    r"(\.embeddings\.create\s*\(|OpenAIEmbeddings\s*\(|AzureOpenAIEmbeddings\s*\(|"
+    r"VoyageAIEmbeddings|voyageai\.|voyage\.embed|cohere\.embed|CohereEmbeddings|"
+    r"MistralAIEmbeddings|mistral\.embeddings|JinaEmbeddings|"
+    r"GoogleGenerativeAIEmbeddings|\.embed_documents\s*\(|\.embedDocuments\s*\(|"
+    r"\.embed_query\s*\(|\.embedQuery\s*\()")
+# Признак «локально» (снижает уверенность в egress) — для будущего триажа.
+RX_EMBED_LOCAL = rx(r"(HuggingFaceEmbeddings|SentenceTransformer|OllamaEmbeddings|"
+                    r"FastEmbed|localai|Xenova/|transformers\.js)")
+def det_embed_egress(rec) -> bool:
+    c = rec["content_redacted"]
+    return bool(RX_EMBED_EXTERNAL.search(c))
+
+# C2 Vector-DB облачная / cleartext-транспорт эмбеддингов.
+RX_VECTOR_CLOUD = rx(r"(pinecone|@pinecone-database|PineconeClient|weaviate|WeaviateClient|"
+                     r"qdrant|QdrantClient|chromadb\.HttpClient|zilliz|"
+                     r"MongoDBAtlasVectorSearch|@datastax/astra)")
+RX_HTTP_EMBED = rx(r"http://[^\s'\"]*(embed|vector|inference)")
+def det_vector_egress(rec) -> bool:
+    c = rec["content_redacted"]
+    return bool(RX_VECTOR_CLOUD.search(c) or RX_HTTP_EMBED.search(c))
+
+# C3 Cloud misconfig: публичный S3 / широкий IAM / connection string.
+# Требуем контекст ACL/бакета (не голое 'public-read' в комментарии/SQL).
+RX_S3_PUBLIC = rx(r"(ACL['\"]?\s*[:=]\s*['\"]public-read|PutBucketAcl|setPublic\s*\(\s*true|"
+                  r"BlockPublicAcls['\"]?\s*[:=]\s*false)")
+RX_IAM_WILDCARD = rx(r'"Action"\s*:\s*"\*"|"Effect"\s*:\s*"Allow"[^}]{0,120}"Resource"\s*:\s*"\*"')
+RX_AZURE_CONN = rx(r"DefaultEndpointsProtocol=.{0,80}AccountKey=")
+def det_cloud_misconfig(rec) -> bool:
+    c = rec["content_redacted"]
+    return bool(RX_S3_PUBLIC.search(c) or RX_IAM_WILDCARD.search(c) or RX_AZURE_CONN.search(c))
+
+# C4 (LOW, table stakes) Ключ облака/LLM в коде — по имени переменной (значение маскировано).
+RX_CLOUD_LLM_KEYNAME = rx(
+    r"(AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AZURE_OPENAI|AZURE_STORAGE|"
+    r"GOOGLE_APPLICATION_CREDENTIALS|OPENAI_API_KEY|ANTHROPIC_API_KEY|VOYAGE_API_KEY|"
+    r"COHERE_API_KEY|MISTRAL_API_KEY|PINECONE_API_KEY|GIGACHAT|YANDEX_[A-Z]*KEY|"
+    r"YC_[A-Z]*KEY)")
+
 DETECTORS = [
     ("A1_hardcoded_secret", "LOW",  "Hardcoded secret", lambda r: len(r["secrets_found"]) > 0),
     ("A2_client_exposed_key", "LOW", "Client-exposed key (NEXT_PUBLIC/VITE)", lambda r: bool(RX_CLIENT_KEY.search(r["content_redacted"]))),
@@ -131,6 +173,12 @@ DETECTORS = [
     ("B4_firebase_open", "HIGH", "Firebase open rules", det_firebase_open),
     ("B5_prompt_injection", "HIGH", "LLM prompt-injection surface", det_prompt_injection),
     ("B7_agent_tools", "HIGH", "Agent tool definitions", lambda r: bool(RX_AGENT_TOOLS.search(r["content_redacted"]))),
+    # Ветка C — data/cloud/RAG egress (суверенность v2).
+    ("C1_embed_egress", "HIGH", "External embedding/LLM egress", det_embed_egress),
+    ("C1b_embed_local", "SAFE", "Local embeddings (in-perimeter)", lambda r: bool(RX_EMBED_LOCAL.search(r["content_redacted"]))),
+    ("C2_vector_egress", "HIGH", "Cloud vector-DB / cleartext transport", det_vector_egress),
+    ("C3_cloud_misconfig", "HIGH", "Cloud misconfig (S3/IAM/conn-string)", det_cloud_misconfig),
+    ("C4_cloud_llm_key", "LOW", "Cloud/LLM key in code (table stakes)", lambda r: bool(RX_CLOUD_LLM_KEYNAME.search(r["content_redacted"]))),
 ]
 
 

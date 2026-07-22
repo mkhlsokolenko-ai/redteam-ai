@@ -45,8 +45,23 @@
 | **B4 Firebase open rules** | HIGH | 3 | 2 | ✅ заякорен (был 0), тонко → синтетика |
 | **B5 prompt-injection surface** | HIGH | 48 | 14 | ✅ есть |
 | **B7 agent tool defs** | HIGH | 58 | 15 | ✅ есть |
+| **C1 embedding egress** | HIGH | 2 | 1 | ⚠️ заякорен (health-app RAG→OpenAI), почти пусто |
+| C1b local embeddings (safe) | SAFE | 2 | 2 | тонко |
+| **C2 vector-DB egress** | HIGH | 4 | 3 | ❌ почти пусто |
+| **C3 cloud misconfig** | HIGH | 2 | 2 | ❌ почти пусто |
+| C4 cloud/LLM key in code | LOW | 154 | 20 | обильно (table stakes) |
 
 > Детекторы = СИГНАЛ (кандидат), не подтверждение. Итоговую метку ставит ИБ-эксперт.
+
+**Ветка C (data/cloud/RAG egress) — суверенность v2.** Egress сырых данных/чанков во
+внешние embedding/LLM-API и облачные vector-DB — главный AI-специфичный дифференциатор
+для РФ («данные не покидают периметр»). Замер на текущем пуле: **почти не покрыта**
+(C1=2, C2=4, C3=2) — Supabase/Firebase-сорсинг не ловит RAG-тяжёлые приложения. Реальный
+якорь есть (`SymptomSync/agentic_ai`: `OpenAIEmbeddings(...)` над медданными — учебниковый
+egress). **Нужен отдельный трек сорсинга RAG-стека** (LangChain/LlamaIndex + Pinecone/
+Weaviate/Qdrant + embedding-провайдеры) — тот же паттерн, что закрыл Firebase (B4).
+FP-источники в детекторах C убраны (каталог моделей `text-embedding-*`, `public-read`
+в комментариях) — ужесточены до вызовов/ACL-контекста.
 
 **Firebase-трек (закрыл пробел B4).** Отдельный сорсинг (`--firebase`) + скрапинг 32 репо
 дал: 13 `.rules`-файлов (**3 OPEN** `allow: if true` = уязвимый якорь / 5 auth-gated safe /
@@ -85,8 +100,14 @@ prompt-injection, agent-tools + сбалансированные SAFE-негат
 3. **Синтетика для баланса** — SQLi/cmdi (полнота), edge-cases IDOR/RLS,
    prompt-injection по матрице Arcanum PI (скилл `prompt-injection-test(1)`).
    Контролируемые метки; реальные якоря уже есть.
-4. **LLM-триаж шумного B2c** (600 route-без-auth) — отделить реальные от FP;
+4. **LLM-триаж шумного B2c** (684 route-без-auth) — отделить реальные от FP;
    заодно первый кирпич MVP-скана (PRD v2 §11 Фаза 1).
+5. **RAG-трек сорсинга (ветка C).** Отдельный заход по RAG-стеку (LangChain/LlamaIndex +
+   Pinecone/Weaviate/Qdrant + OpenAI/Voyage/Cohere embeddings) — закрыть пробел C1–C3
+   (egress данных за периметр). Аналогично Firebase-треку. Топ-demo под РФ-суверенность.
+
+**Порядок исполнения (согласовано):** ветка C на текущих репо (✅ сделано, показало
+пробел) → до-сорсинг B3 → LLM-триаж B2c → синтетик-генератор. RAG-трек (п.5) — следом.
 
 ---
 
