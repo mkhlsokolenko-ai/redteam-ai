@@ -164,6 +164,38 @@ RX_CLOUD_LLM_KEYNAME = rx(
     r"COHERE_API_KEY|MISTRAL_API_KEY|PINECONE_API_KEY|GIGACHAT|YANDEX_[A-Z]*KEY|"
     r"YC_[A-Z]*KEY)")
 
+# --- Ветка D: новые классы из CAPEC/ATT&CK/ATLAS-маппинга (AI-агенты + RAG). ---
+# D2 SSRF: URL из пользовательского ввода уходит в исходящий запрос.
+RX_HTTP_FETCH = rx(r"(fetch|axios\.(get|post|request)|requests\.(get|post)|httpx\.(get|post)|"
+                   r"urllib\.request\.urlopen|got\()")
+RX_USER_URL = rx(r"(req\.(body|query|params)|request\.(json|args)|searchParams\.get|"
+                 r"params\.|input\.|\.url\b|`https?://[^`]*\$\{|f['\"]https?://)")
+def det_ssrf(rec) -> bool:
+    c = rec["content_redacted"]
+    return bool(RX_HTTP_FETCH.search(c) and RX_USER_URL.search(c))
+
+# D3 RAG data poisoning: вызовы ingest в vector-store (поверхность отравления корпуса).
+RX_RAG_INGEST = rx(r"(addDocuments|add_texts|add_documents|\.upsert\(|fromDocuments|"
+                   r"from_texts|from_documents|vectorStore\.add|index\.upsert)")
+def det_rag_ingest(rec) -> bool:
+    return bool(RX_RAG_INGEST.search(rec["content_redacted"]))
+
+# D4 insecure LLM output handling: вывод LLM в опасный sink в том же файле.
+RX_LLM_RESP = rx(r"(chat\.completions\.create|\.invoke\(|generateText|messages\.create|"
+                 r"ChatOpenAI|\.predict\(|llm\()")
+RX_DANGER_SINK = rx(r"(\beval\(|\bexec\(|dangerouslySetInnerHTML|\.innerHTML\s*=|"
+                    r"child_process|os\.system|\.query\(|res\.send\()")
+def det_insecure_output(rec) -> bool:
+    c = rec["content_redacted"]
+    return bool(RX_LLM_RESP.search(c) and RX_DANGER_SINK.search(c))
+
+# D5 system-prompt leak: секрет/env в system-промпте (утечка через промпт).
+RX_SYSPROMPT_SECRET = rx(r"role['\"]?\s*[:=]\s*['\"]system['\"][\s\S]{0,300}?"
+                         r"(process\.env|API_KEY|SECRET|password|token)")
+def det_sysprompt_leak(rec) -> bool:
+    return bool(RX_SYSPROMPT_SECRET.search(rec["content_redacted"]))
+
+
 DETECTORS = [
     ("A1_hardcoded_secret", "LOW",  "Hardcoded secret", lambda r: len(r["secrets_found"]) > 0),
     ("A2_client_exposed_key", "LOW", "Client-exposed key (NEXT_PUBLIC/VITE)", lambda r: bool(RX_CLIENT_KEY.search(r["content_redacted"]))),
@@ -185,6 +217,11 @@ DETECTORS = [
     ("C2_vector_egress", "HIGH", "Cloud vector-DB / cleartext transport", det_vector_egress),
     ("C3_cloud_misconfig", "HIGH", "Cloud misconfig (S3/IAM/conn-string)", det_cloud_misconfig),
     ("C4_cloud_llm_key", "LOW", "Cloud/LLM key in code (table stakes)", lambda r: bool(RX_CLOUD_LLM_KEYNAME.search(r["content_redacted"]))),
+    # Ветка D — из CAPEC/ATT&CK/ATLAS-маппинга.
+    ("D2_ssrf", "HIGH", "SSRF (URL from user input)", det_ssrf),
+    ("D3_rag_ingest", "HIGH", "RAG ingest surface (poisoning)", det_rag_ingest),
+    ("D4_insecure_output", "HIGH", "Insecure LLM output -> sink", det_insecure_output),
+    ("D5_sysprompt_leak", "HIGH", "Secret in system prompt", det_sysprompt_leak),
 ]
 
 
