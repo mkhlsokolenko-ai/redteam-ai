@@ -18,8 +18,10 @@ docs/                              # PRD, стратегии, обзор ски�
   Red-Team-AI_Data-Sourcing-Strategy.md   # стратегия сбора датасета
 tools/
   sourcing/source_candidates.py    # сорсинг кандидатов через GitHub Search API
+  scraping/scrape_repos.py         # скрапинг репо (shallow clone + отбор + редакция)
 data/
   candidates/candidates-scored.csv # результат сорсинга (скоринг репо-кандидатов)
+  scraped/                         # (gitignored) файлы репо для датасета
 Skiils red team/                   # методологические скиллы (zip-пакеты)
 ```
 
@@ -42,6 +44,23 @@ py tools/sourcing/source_candidates.py
 `created:>2024-01-01` — первичный фильтр «эпоха кодинг-агентов».
 
 Отчёт по последнему прогону: [`data/candidates/README.md`](data/candidates/README.md).
+
+## Скрапинг репозиториев
+
+[`tools/scraping/scrape_repos.py`](tools/scraping/scrape_repos.py) — этап Scrape +
+Normalize: `git clone --depth 1 --filter=blob:none` → отбор релевантных файлов
+(`.ts/.tsx/.js/.py/.sql`, конфиги, миграции; игнор `node_modules/.next/dist`) →
+дедуп по content-hash → JSONL.
+
+```bash
+py tools/scraping/scrape_repos.py --limit 40                # TARGET+MARGINAL
+py tools/scraping/scrape_repos.py --verdicts TARGET --limit 10
+```
+
+> 🔒 **Редакция секретов (Data-Sourcing-Strategy §7).** Найденные значения ключей —
+> боевые утечки. Скрапер НЕ сохраняет их в сыром виде: значение заменяется на
+> `[REDACTED:<type>:<sha8>]`, но факт утечки фиксируется (`secrets_found`: тип+строка
+> +хеш) — это и есть сигнал уязвимости. Вывод (`data/scraped/`) в git не попадает.
 
 ## Разработка
 
