@@ -54,11 +54,13 @@ def main() -> None:
     ap.add_argument("--class", dest="cls", required=True, choices=sorted(CLASSES))
     ap.add_argument("--sample", type=int, default=12)
     ap.add_argument("--max-per-repo", type=int, default=1)
+    ap.add_argument("--offset", type=int, default=0,
+                    help="пропустить первые N диверсифицированных кандидатов (свежий батч)")
     args = ap.parse_args()
 
     det, name = CLASSES[args.cls]
     per_repo: dict[str, int] = {}
-    picked, total = [], 0
+    picked, total, skipped = [], 0, 0
     for f in stable_files():
         for line in open(f, encoding="utf-8"):
             try:
@@ -71,8 +73,11 @@ def main() -> None:
             r = rec["repo"]
             if per_repo.get(r, 0) >= args.max_per_repo:
                 continue
+            per_repo[r] = per_repo.get(r, 0) + 1
+            if skipped < args.offset:      # пропуск для свежего батча
+                skipped += 1
+                continue
             if len(picked) < args.sample:
-                per_repo[r] = per_repo.get(r, 0) + 1
                 picked.append(rec)
 
     out = OUT_DIR / f"triage_batch_{args.cls}.jsonl"
