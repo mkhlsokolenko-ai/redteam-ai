@@ -66,6 +66,26 @@ FIREBASE_CODE_QUERIES = [
     ('apiKey authDomain firebaseapp.com', 'firebaseConfig-client', 'C'),
 ]
 
+# --- B3-трек (--track b3): service_role, выставленный в клиент = critical. ---
+B3_REPO_QUERIES = [
+    'supabase service role stars:2..500 created:>2024-01-01 fork:false language:TypeScript',
+]
+B3_CODE_QUERIES = [
+    ('NEXT_PUBLIC_SUPABASE_SERVICE_ROLE', 'NEXT_PUBLIC-service_role', 'C'),
+    ('VITE_SUPABASE_SERVICE_ROLE', 'VITE-service_role', 'C'),
+    ('REACT_APP_SUPABASE_SERVICE_ROLE', 'REACT_APP-service_role', 'C'),
+    ('service_role "use client"', 'service_role-in-client-component', 'C'),
+]
+
+# Реестр треков сорсинга. Расширяется новыми ветками (rag → закрыть C1–C3).
+TRACKS = {
+    'supabase': (REPO_QUERIES, CODE_QUERIES, 'candidates-scored.csv', 'raw-repos.jsonl'),
+    'firebase': (FIREBASE_REPO_QUERIES, FIREBASE_CODE_QUERIES,
+                 'candidates-firebase-scored.csv', 'raw-repos-firebase.jsonl'),
+    'b3': (B3_REPO_QUERIES, B3_CODE_QUERIES,
+           'candidates-b3-scored.csv', 'raw-repos-b3.jsonl'),
+}
+
 # ---------------------------------------------------------------------------
 # Denylist (§3.6): шум — шаблоны, тулинг, awesome-списки, репо самих инструментов.
 # ---------------------------------------------------------------------------
@@ -96,14 +116,26 @@ STACK_KEYWORDS = {
 MIN_STARS, MAX_STARS = 2, 500
 
 
-def gh_api(path: str, params: list[str] | None = None) -> dict:
+def gh_api(path: str, params: list[str] | None = None,
+           timeout: int = 45, retries: int = 2) -> dict:
     cmd = ['gh', 'api', '-X', 'GET', path]
     for p in (params or []):
         cmd += ['-f', p]
-    res = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8')
-    if res.returncode != 0:
-        raise RuntimeError(f'gh api failed ({path}): {res.stderr.strip()[:300]}')
-    return json.loads(res.stdout)
+    last = ''
+    for attempt in range(retries + 1):
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True,
+                                 encoding='utf-8', timeout=timeout)
+        except subprocess.TimeoutExpired:
+            last = f'timeout {timeout}s'  # процесс уже убит subprocess'ом
+            time.sleep(1.5)
+            continue
+        if res.returncode != 0:
+            last = res.stderr.strip()[:300]
+            time.sleep(1.5)
+            continue
+        return json.loads(res.stdout)
+    raise RuntimeError(f'gh api failed ({path}): {last}')
 
 
 def search_repos(query: str, pages: int = 2, per_page: int = 100) -> list[dict]:
@@ -252,20 +284,17 @@ def score(row: dict, stack: list[str]) -> tuple[int, str, str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument('--track', default='supabase', choices=sorted(TRACKS),
+                    help='трек сорсинга (supabase|firebase|b3)')
     ap.add_argument('--firebase', action='store_true',
-                    help='Firebase-режим (закрывает пробел B4): firestore.rules/open-rules/config')
-    ap.add_argument('--out', default=None, help='имя CSV в data/candidates/')
+                    help='(deprecated alias) эквивалент --track firebase')
+    ap.add_argument('--out', default=None, help='переопределить имя CSV в data/candidates/')
     args = ap.parse_args()
 
-    if args.firebase:
-        repo_queries, code_queries = FIREBASE_REPO_QUERIES, FIREBASE_CODE_QUERIES
-        out_name = args.out or 'candidates-firebase-scored.csv'
-        raw_name = 'raw-repos-firebase.jsonl'
-        print('== FIREBASE MODE ==')
-    else:
-        repo_queries, code_queries = REPO_QUERIES, CODE_QUERIES
-        out_name = args.out or 'candidates-scored.csv'
-        raw_name = 'raw-repos.jsonl'
+    track = 'firebase' if args.firebase else args.track
+    repo_queries, code_queries, default_csv, raw_name = TRACKS[track]
+    out_name = args.out or default_csv
+    print(f'== TRACK: {track} ==')
 
     print('== Phase 1: repo search (bottom-up) ==')
     collected: dict[str, dict] = {}
