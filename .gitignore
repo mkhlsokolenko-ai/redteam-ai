@@ -50,3 +50,6 @@ data/candidates/candidates-myrepos.csv
 
 data/candidates/candidates-big-new.csv
 data/candidates/candidates-sweep*.csv
+
+# Размеченные примеры (растут, содержат код) — не версионируем
+data/labeled/

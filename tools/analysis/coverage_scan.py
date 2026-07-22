@@ -165,14 +165,17 @@ RX_CLOUD_LLM_KEYNAME = rx(
     r"YC_[A-Z]*KEY)")
 
 # --- Ветка D: новые классы из CAPEC/ATT&CK/ATLAS-маппинга (AI-агенты + RAG). ---
-# D2 SSRF: URL из пользовательского ввода уходит в исходящий запрос.
-RX_HTTP_FETCH = rx(r"(fetch|axios\.(get|post|request)|requests\.(get|post)|httpx\.(get|post)|"
-                   r"urllib\.request\.urlopen|got\()")
-RX_USER_URL = rx(r"(req\.(body|query|params)|request\.(json|args)|searchParams\.get|"
-                 r"params\.|input\.|\.url\b|`https?://[^`]*\$\{|f['\"]https?://)")
+# D2 SSRF: ввод течёт ИМЕННО в URL-аргумент исходящего запроса (не co-occurrence).
+# Ужесточено по итогам триажа (co-occur fetch+ввод давал ~100% FP: UI/тесты/хардкод-URL).
+RX_SSRF = rx(
+    r"(fetch|axios\.(get|post|put|request)|requests\.(get|post)|httpx\.(get|post)|"
+    r"urllib\.request\.urlopen|http\.get|got)\s*\(\s*"
+    # URL-аргумент ссылается ИМЕННО на ввод (req/param/input/search/query/body/user).
+    r"(`[^`]*\$\{[^}]*(req|param|input|search|query|body|user)|"
+    r"f['\"][^'\"]*\{[^}]*(req|param|input|search|query|body)|"
+    r"req\.(query|body|params)|request\.(args|json)|searchParams\.get\()")
 def det_ssrf(rec) -> bool:
-    c = rec["content_redacted"]
-    return bool(RX_HTTP_FETCH.search(c) and RX_USER_URL.search(c))
+    return bool(RX_SSRF.search(rec["content_redacted"]))
 
 # D3 RAG data poisoning: вызовы ingest в vector-store (поверхность отравления корпуса).
 RX_RAG_INGEST = rx(r"(addDocuments|add_texts|add_documents|\.upsert\(|fromDocuments|"
