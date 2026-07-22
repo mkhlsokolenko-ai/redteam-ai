@@ -70,7 +70,10 @@ LANG_BY_EXT = {
 # Редакция секретов (§7). Каждый паттерн: (тип, regex, группа-значение).
 # ---------------------------------------------------------------------------
 SECRET_PATTERNS = [
+    # Полный блок BEGIN...END.
     ("private-key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S), 0),
+    # Fallback: обрезанный/без-END маркер (тест-фикстуры, split-ключи) — маскируем сам маркер.
+    ("private-key-marker", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), 0),
     ("jwt-supabase", re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b"), 0),
     ("openai-key", re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}\b"), 0),
     ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"), 0),
