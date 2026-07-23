@@ -56,3 +56,6 @@ data/labeled/
 
 # Публичный счётчик — регенерируется из tools/stats/public_counter.py
 data/stats/
+
+# Обучающий сет — регенерируется из tools/training/build_dataset.py (содержит код)
+data/training/
