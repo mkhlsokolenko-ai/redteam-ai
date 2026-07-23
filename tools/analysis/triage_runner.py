@@ -83,6 +83,12 @@ CLASS_DESC = {
            "REAL — таблица с пользовательскими/чувствительными данными доступна мимо авторизации "
            "(с anon-ключом на клиенте). FP — служебная/справочная/публичная таблица, либо RLS "
            "включён отдельным statement/файлом."),
+    "a3": ("SQL injection: пользовательский ввод попадает в SQL-запрос без параметризации "
+           "(конкатенация/f-string/шаблон). REAL — ввод из запроса/параметра склеивается в SQL. "
+           "FP — параметризованный запрос ($1/?/prepared), константы, ORM."),
+    "a5": ("Command injection: пользовательский ввод в shell-команду (exec/system/subprocess "
+           "shell=True с интерполяцией). REAL — ввод интерполируется в команду. FP — execFile/"
+           "subprocess со списком аргументов (shell=False), валидация, константы."),
 }
 
 
@@ -105,7 +111,7 @@ def candidates(cls: str, limit: int, max_per_repo: int, seen: set):
                   "c1": "c1_embed_egress", "c2": "c2_vector_egress",
                   "c3": "c3_cloud_misconfig", "d5": "d5_sysprompt_leak",
                   "b5": "b5_prompt_injection", "b7": "b7_agent_tools",
-                  "b1": "b1_missing_rls"}[cls]
+                  "b1": "b1_missing_rls", "a3": "a3_sqli", "a5": "a5_cmdi"}[cls]
     per_repo, out = {}, []
     for f in stable_files():
         for line in open(f, encoding="utf-8"):

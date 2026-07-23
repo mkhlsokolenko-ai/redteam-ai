@@ -91,6 +91,25 @@ RAG_CODE_QUERIES = [
     ('similaritySearch pageContent', 'rag-retrieval', 'C'),
 ]
 
+# --- WEAK-трек (--track weak): фингерпринты слабых классов a3/a5/d2/c2/d4/d5. ---
+WEAK_REPO_QUERIES = [
+    'python flask fastapi stars:2..500 created:>2024-01-01 fork:false language:Python',
+    'openai chatbot node stars:2..400 created:>2024-06-01 fork:false language:TypeScript',
+    'langchain pinecone stars:2..400 created:>2024-01-01 fork:false',
+]
+WEAK_CODE_QUERIES = [
+    ('"execute(f\\"SELECT"', 'py-fstring-sqli', 'C'),            # a3 SQLi
+    ('"cursor.execute(f"', 'py-cursor-fstring', 'C'),           # a3
+    ('"os.system(f"', 'py-ossystem-fstring', 'C'),              # a5 cmdi
+    ('"subprocess.run" "shell=True"', 'py-shell-true', 'C'),    # a5
+    ('"requests.get(request', 'py-ssrf-reqarg', 'C'),           # d2 SSRF
+    ('"fetch(req.query', 'js-ssrf-reqquery', 'C'),              # d2
+    ('"PineconeStore.fromDocuments"', 'pinecone-fromdocs', 'C'),# c2 vector-egress
+    ('"new Pinecone(" upsert', 'pinecone-upsert', 'C'),         # c2
+    ('"dangerouslySetInnerHTML" completions', 'llm-html-sink', 'C'),  # d4 insecure-output
+    ('"role: \\"system\\"" "process.env"', 'sysprompt-env', 'C'),     # d5 sysprompt-leak
+]
+
 # --- Большой сорсинг (--partition): обход потолка 1000/запрос через date×stars-срезы. ---
 # Каждый срез (квартал × бакет звёзд) почти всегда <1000 → суммарно вычерпываем пул.
 STAR_BUCKETS = [(2, 5), (6, 15), (16, 50), (51, 150), (151, 500)]
@@ -123,6 +142,8 @@ TRACKS = {
            'candidates-b3-scored.csv', 'raw-repos-b3.jsonl'),
     'rag': (RAG_REPO_QUERIES, RAG_CODE_QUERIES,
             'candidates-rag-scored.csv', 'raw-repos-rag.jsonl'),
+    'weak': (WEAK_REPO_QUERIES, WEAK_CODE_QUERIES,
+             'candidates-weak-scored.csv', 'raw-repos-weak.jsonl'),
 }
 
 # ---------------------------------------------------------------------------
