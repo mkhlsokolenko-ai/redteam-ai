@@ -11,8 +11,8 @@ per-class recall (главная метрика Гончей — recall).
 """
 import json, random, re, torch
 from datasets import Dataset
-from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
-from peft import LoraConfig, prepare_model_for_kbit_training
+from transformers import AutoTokenizer, AutoModelForCausalLM
+from peft import LoraConfig
 from trl import SFTTrainer, SFTConfig
 
 MODEL = "Qwen/Qwen2.5-Coder-3B-Instruct"
@@ -34,24 +34,24 @@ def main():
 
     ds_tr = Dataset.from_list([{"messages": r["messages"]} for r in tr_os])
 
-    bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
-                             bnb_4bit_compute_dtype=torch.bfloat16,
-                             bnb_4bit_use_double_quant=True)
     tok = AutoTokenizer.from_pretrained(MODEL)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
+    # bf16 LoRA (без 4-bit): 3B ~6ГБ влезает в L4 24ГБ, matmul в разы быстрее bnb.
     model = AutoModelForCausalLM.from_pretrained(
-        MODEL, quantization_config=bnb, device_map="auto", torch_dtype=torch.bfloat16)
-    model = prepare_model_for_kbit_training(model)
+        MODEL, dtype=torch.bfloat16, device_map="auto", attn_implementation="sdpa")
 
     lora = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, task_type="CAUSAL_LM",
                       target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
                                       "gate_proj", "up_proj", "down_proj"])
-    cfg = SFTConfig(output_dir="hound-v1", num_train_epochs=3,
-                    per_device_train_batch_size=4, gradient_accumulation_steps=4,
+    cfg = SFTConfig(output_dir="hound-v1", num_train_epochs=2,
+                    per_device_train_batch_size=4, gradient_accumulation_steps=2,
                     learning_rate=2e-4, warmup_ratio=0.03, lr_scheduler_type="cosine",
                     bf16=True, logging_steps=20, save_strategy="epoch",
-                    max_length=1280, packing=False, report_to="none")
+                    max_length=1024, packing=False,   # packing без FA2 → контаминация; выкл
+                    gradient_checkpointing=True,
+                    gradient_checkpointing_kwargs={"use_reentrant": False},
+                    report_to="none")
     trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds_tr,
                          peft_config=lora, processing_class=tok)
     trainer.train()
