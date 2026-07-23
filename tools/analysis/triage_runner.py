@@ -58,6 +58,19 @@ CLASS_DESC = {
     "b2": "IDOR: доступ к объекту по id из запроса без проверки владельца.",
     "d3": "RAG data poisoning: неаутентифицированный ingest документов в vector-store.",
     "d4": "Insecure output handling: вывод LLM попадает в опасный sink.",
+    # C-ветка: детектор ловит ЛЮБОЙ egress-вызов. Заострение — vuln ТОЛЬКО при утечке данных.
+    "c1": ("Data egress через external embedding API. REAL — только если во внешний "
+           "embedding-провайдер (OpenAI/Voyage/Cohere) уходят ЧУВСТВИТЕЛЬНЫЕ/пользовательские/"
+           "PII/документные данные (нарушение периметра, ФЗ-152/КИИ). FP — если эмбеддится "
+           "неконфиденциальный/публичный контент, или провайдер локальный/self-hosted."),
+    "c2": ("Data egress в облачную vector-DB (Pinecone/Weaviate cloud). REAL — только если "
+           "наружу уходят СЫРЫЕ чанки/текст/PII пользователей (данные покидают периметр). "
+           "FP — публичный/неконфиденциальный контент или self-hosted vector-DB (pgvector)."),
+    "c3": ("Cloud misconfig: публичный S3 ACL / широкий IAM (*:*) / connection-string в клиенте. "
+           "REAL — если реально открывает доступ наружу к приватным данным. FP — public-read для "
+           "заведомо публичных ассетов (картинки, статика)."),
+    "d5": ("System-prompt leak: секрет/ключ/env в system-промпте LLM. REAL — если в system-роль "
+           "вклеены реальные секреты/ключи. FP — плейсхолдеры или несекретные инструкции."),
 }
 
 
@@ -76,7 +89,9 @@ def already_labeled() -> set[tuple]:
 def candidates(cls: str, limit: int, max_per_repo: int, seen: set):
     det, _ = CLASSES[cls]
     class_full = {"b2c": "b2c_route_no_auth", "d2": "d2_ssrf", "b3": "b3_service_role_client",
-                  "b2": "b2_idor", "d3": "d3_rag_ingest", "d4": "d4_insecure_output"}[cls]
+                  "b2": "b2_idor", "d3": "d3_rag_ingest", "d4": "d4_insecure_output",
+                  "c1": "c1_embed_egress", "c2": "c2_vector_egress",
+                  "c3": "c3_cloud_misconfig", "d5": "d5_sysprompt_leak"}[cls]
     per_repo, out = {}, []
     for f in stable_files():
         for line in open(f, encoding="utf-8"):

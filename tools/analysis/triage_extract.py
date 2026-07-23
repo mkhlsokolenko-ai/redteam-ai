@@ -37,6 +37,11 @@ CLASSES = {
                           cs.RX_SUPA_EQ_CLIENT.search(r["content_redacted"])), "IDOR"),
     "d3": (cs.det_rag_ingest, "RAG ingest (poisoning surface)"),
     "d4": (cs.det_insecure_output, "Insecure LLM output -> sink"),
+    # C-ветка (egress) — детектор ловит ИСПОЛЬЗОВАНИЕ; vuln решает LLM по чувствительности данных.
+    "c1": (cs.det_embed_egress, "External embedding egress"),
+    "c2": (cs.det_vector_egress, "Cloud vector-DB egress"),
+    "c3": (cs.det_cloud_misconfig, "Cloud misconfig"),
+    "d5": (cs.det_sysprompt_leak, "Secret in system prompt"),
 }
 
 
