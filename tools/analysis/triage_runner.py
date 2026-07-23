@@ -71,6 +71,18 @@ CLASS_DESC = {
            "заведомо публичных ассетов (картинки, статика)."),
     "d5": ("System-prompt leak: секрет/ключ/env в system-промпте LLM. REAL — если в system-роль "
            "вклеены реальные секреты/ключи. FP — плейсхолдеры или несекретные инструкции."),
+    "b5": ("Prompt injection: недоверенный ввод вклеивается в промпт LLM. REAL — если "
+           "пользовательский ввод попадает в system-промпт или склеивается с инструкциями без "
+           "разделения/санитизации (перехват инструкций, кража system-промпта). FP — фиксированный "
+           "system-промпт, ввод только в user-роли, или есть явное разделение/фильтрация."),
+    "b7": ("Excessive agency / tool abuse: определения инструментов LLM-агента. REAL — если "
+           "инструмент даёт опасную способность (выполнение кода/shell, произвольный HTTP/SSRF, "
+           "доступ к файлам/БД) без allowlist/подтверждения/ограничений. FP — read-only или "
+           "узко-ограниченные инструменты, безопасные утилиты."),
+    "b1": ("Missing RLS: Supabase-миграция создаёт таблицу без ENABLE ROW LEVEL SECURITY / политик. "
+           "REAL — таблица с пользовательскими/чувствительными данными доступна мимо авторизации "
+           "(с anon-ключом на клиенте). FP — служебная/справочная/публичная таблица, либо RLS "
+           "включён отдельным statement/файлом."),
 }
 
 
@@ -91,7 +103,9 @@ def candidates(cls: str, limit: int, max_per_repo: int, seen: set):
     class_full = {"b2c": "b2c_route_no_auth", "d2": "d2_ssrf", "b3": "b3_service_role_client",
                   "b2": "b2_idor", "d3": "d3_rag_ingest", "d4": "d4_insecure_output",
                   "c1": "c1_embed_egress", "c2": "c2_vector_egress",
-                  "c3": "c3_cloud_misconfig", "d5": "d5_sysprompt_leak"}[cls]
+                  "c3": "c3_cloud_misconfig", "d5": "d5_sysprompt_leak",
+                  "b5": "b5_prompt_injection", "b7": "b7_agent_tools",
+                  "b1": "b1_missing_rls"}[cls]
     per_repo, out = {}, []
     for f in stable_files():
         for line in open(f, encoding="utf-8"):

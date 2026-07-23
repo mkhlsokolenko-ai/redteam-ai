@@ -42,6 +42,9 @@ CLASSES = {
     "c2": (cs.det_vector_egress, "Cloud vector-DB egress"),
     "c3": (cs.det_cloud_misconfig, "Cloud misconfig"),
     "d5": (cs.det_sysprompt_leak, "Secret in system prompt"),
+    "b5": (cs.det_prompt_injection, "LLM prompt-injection surface"),
+    "b7": (lambda r: bool(cs.RX_AGENT_TOOLS.search(r["content_redacted"])), "Agent tool definitions"),
+    "b1": (cs.det_missing_rls, "Missing RLS (Supabase migration)"),
 }
 
 
