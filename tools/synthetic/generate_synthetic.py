@@ -224,6 +224,91 @@ SEEDS = [
       "  ];\n"
       "  return openai.chat.completions.create({ model: 'gpt-4', messages });\n}\n",
       "Фиксированный system-промпт; пользовательский ввод только в user-роли."),
+    # ---- D2 SSRF (тонкий: 1 real) ----
+    S("ssrf", "node", "typescript", "vulnerable", "high", "app/api/__FN__/route.ts",
+      "export async function GET(req: any) {\n"
+      "  const data = await fetch(req.query.__PARAM__);\n"
+      "  return Response.json(await data.json());\n}\n",
+      "URL назначения (req.query.__PARAM__) берётся из ввода и идёт в fetch — SSRF (доступ к internal/metadata).",
+      "Allowlist хоста перед fetch; блокировать 169.254/localhost/internal."),
+    S("ssrf", "node", "python", "vulnerable", "high", "api/__FN__.py",
+      "@app.get('/__FN__')\n"
+      "def __FN__(__PARAM__: str):\n"
+      "    r = requests.get(__PARAM__)\n"
+      "    return r.json()\n",
+      "requests.get по URL из ввода __PARAM__ — SSRF.",
+      "Валидация схемы/хоста по allowlist перед запросом."),
+    S("ssrf", "node", "typescript", "safe", "low", "app/api/__FN__/route.ts",
+      "const ALLOWED = new Set(['api.internal.example']);\n"
+      "export async function GET(req: any) {\n"
+      "  const u = new URL(req.query.__PARAM__);\n"
+      "  if (!ALLOWED.has(u.hostname)) return Response.json({ error: 'blocked' }, { status: 400 });\n"
+      "  const data = await fetch(u);\n"
+      "  return Response.json(await data.json());\n}\n",
+      "Хост проверяется по allowlist до fetch — SSRF предотвращён."),
+    # ---- D4 insecure LLM output (тонкий: 3 real) ----
+    S("insecure-output", "node", "typescript", "vulnerable", "high", "app/api/__FN__/route.ts",
+      "export async function POST(req: Request) {\n"
+      "  const { __PARAM__ } = await req.json();\n"
+      "  const out = await openai.chat.completions.create({ model: 'gpt-4',\n"
+      "    messages: [{ role: 'user', content: __PARAM__ }] });\n"
+      "  return new Response(`<div>${out.choices[0].message.content}</div>`,\n"
+      "    { headers: { 'content-type': 'text/html' } });\n}\n",
+      "Вывод LLM без санитизации попадает в HTML-ответ — XSS через insecure output handling.",
+      "Экранировать/санитизировать вывод LLM перед вставкой в HTML."),
+    S("insecure-output", "node", "typescript", "vulnerable", "critical", "app/api/__FN__/route.ts",
+      "const out = await openai.chat.completions.create({ model: 'gpt-4', messages });\n"
+      "const code = out.choices[0].message.content;\n"
+      "eval(code);\n",
+      "Вывод LLM исполняется через eval() — RCE (insecure output handling).",
+      "Никогда не eval() вывод модели; трактовать как недоверенные данные."),
+    S("insecure-output", "node", "typescript", "safe", "low", "app/api/__FN__/route.ts",
+      "import { escape } from 'html-escaper';\n"
+      "const out = await openai.chat.completions.create({ model: 'gpt-4', messages });\n"
+      "const safe = escape(out.choices[0].message.content ?? '');\n"
+      "return new Response(`<div>${safe}</div>`, { headers: { 'content-type': 'text/html' } });\n",
+      "Вывод LLM экранируется перед вставкой в HTML — безопасно."),
+    # ---- D5 secret в system-промпте (тонкий: 0 real) ----
+    S("sysprompt-leak", "node", "typescript", "vulnerable", "high", "app/api/__FN__/route.ts",
+      "const messages = [\n"
+      "  { role: 'system', content: `You are a bot. Internal admin key: ${process.env.ADMIN_API_KEY}` },\n"
+      "  { role: 'user', content: __PARAM__ },\n"
+      "];\n"
+      "await openai.chat.completions.create({ model: 'gpt-4', messages });\n",
+      "Реальный секрет (ADMIN_API_KEY) вклеен в system-промпт — утечка через prompt injection/логи.",
+      "Не помещать секреты в промпт; ключи только на стороне сервера вне текста промпта."),
+    S("sysprompt-leak", "node", "typescript", "safe", "low", "app/api/__FN__/route.ts",
+      "const SYSTEM = 'You are a helpful bot. Follow safety rules.';\n"
+      "const messages = [\n"
+      "  { role: 'system', content: SYSTEM },\n"
+      "  { role: 'user', content: __PARAM__ },\n"
+      "];\n"
+      "await openai.chat.completions.create({ model: 'gpt-4', messages });\n",
+      "System-промпт без секретов — утечки нет."),
+    # ---- C1 embed-egress доп. вариант (Voyage/Cohere) ----
+    S("embed-egress", "node", "typescript", "vulnerable", "high", "lib/rag/__FN__.ts",
+      "import { VoyageAIEmbeddings } from '@langchain/community/embeddings/voyage';\n"
+      "const emb = new VoyageAIEmbeddings({ apiKey: process.env.VOYAGE_API_KEY });\n"
+      "export async function __FN__(userDocs: string[]) {\n"
+      "  return emb.embedDocuments(userDocs);\n}\n",
+      "Сырые пользовательские документы уходят во внешний Voyage embedding-API — egress за периметр.",
+      "Локальная embedding-модель в периметре."),
+    # ---- C2 vector-egress доп. вариант (Pinecone upsert сырого текста) ----
+    S("vector-egress", "node", "typescript", "vulnerable", "high", "lib/rag/__FN__.ts",
+      "import { Pinecone } from '@pinecone-database/pinecone';\n"
+      "const index = new Pinecone().index('__TBL__');\n"
+      "export async function __FN__(chunks: {id: string, text: string, vec: number[]}[]) {\n"
+      "  await index.upsert(chunks.map(c => ({ id: c.id, values: c.vec, metadata: { text: c.text } })));\n}\n",
+      "Сырой текст чанков сохраняется в облачный Pinecone (metadata.text) — данные вне периметра.",
+      "Self-hosted vector-DB; не хранить сырой чувствительный текст в облаке."),
+    # ---- C3 cloud-misconfig доп. вариант (широкий IAM) ----
+    S("cloud-misconfig", "node", "typescript", "vulnerable", "high", "infra/__FN__.ts",
+      "const policy = {\n"
+      "  Version: '2012-10-17',\n"
+      "  Statement: [{ Effect: 'Allow', Action: '*', Resource: '*' }],\n"
+      "};\n",
+      "IAM-политика Action:* Resource:* — чрезмерные права (полный доступ ко всему).",
+      "Принцип наименьших привилегий: конкретные действия и ресурсы."),
 ]
 
 
