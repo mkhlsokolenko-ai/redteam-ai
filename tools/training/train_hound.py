@@ -9,7 +9,7 @@ per-class recall (главная метрика Гончей — recall).
 Запуск (на сервере, в venv):  ~/rt/bin/python train_hound.py
 Выход: ~/hound-v1-adapter/ (LoRA-адаптер, ~десятки МБ) + metrics в stdout/eval.json
 """
-import json, random, re, torch
+import json, random, re, collections, torch
 from datasets import Dataset
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from peft import LoraConfig
@@ -26,11 +26,22 @@ def load(path):
 def main():
     tr = load("data/train.jsonl")
     va = load("data/val.jsonl")
-    # Оверсэмплинг vulnerable (дисбаланс ~1:6 → ~1:2)
-    vuln = [r for r in tr if r["meta"]["label"] == "vulnerable"]
-    tr_os = tr + vuln * 2
+    # v2: ПЕР-КЛАССОВЫЙ ребаланс — каждый vuln-класс до ~TARGET (cap CAP× против
+    # мемоизации тонких классов). safe оставляем как есть.
+    TARGET, CAP = 90, 6
+    safe = [r for r in tr if r["meta"]["label"] == "safe"]
+    by_cls = collections.defaultdict(list)
+    for r in tr:
+        if r["meta"]["label"] == "vulnerable":
+            by_cls[r["meta"]["class"]].append(r)
+    os_vuln = []
+    for c, rows in by_cls.items():
+        reps = min(CAP, max(2, -(-TARGET // len(rows))))  # ceil, ≥2×
+        os_vuln += rows * reps
+    tr_os = safe + os_vuln
     random.shuffle(tr_os)
-    print(f"train={len(tr)} (+oversample vuln x2 → {len(tr_os)}) | val={len(va)}")
+    print(f"train={len(tr)} → per-class rebalance (TARGET={TARGET},CAP={CAP}): "
+          f"safe={len(safe)} vuln={len(os_vuln)} итого={len(tr_os)} | val={len(va)}")
 
     ds_tr = Dataset.from_list([{"messages": r["messages"]} for r in tr_os])
 
@@ -44,7 +55,7 @@ def main():
     lora = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, task_type="CAUSAL_LM",
                       target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
                                       "gate_proj", "up_proj", "down_proj"])
-    cfg = SFTConfig(output_dir="hound-v1", num_train_epochs=2,
+    cfg = SFTConfig(output_dir="hound-v2", num_train_epochs=3,
                     per_device_train_batch_size=4, gradient_accumulation_steps=2,
                     learning_rate=2e-4, warmup_ratio=0.03, lr_scheduler_type="cosine",
                     bf16=True, logging_steps=20, save_strategy="epoch",
@@ -55,12 +66,11 @@ def main():
     trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds_tr,
                          peft_config=lora, processing_class=tok)
     trainer.train()
-    trainer.save_model("hound-v1-adapter")
-    print("=== адаптер сохранён: hound-v1-adapter ===")
+    trainer.save_model("hound-v2-adapter")
+    print("=== адаптер сохранён: hound-v2-adapter ===")
 
     # ---- EVAL на val: генерируем, парсим JSON, per-class recall ----
     model.eval()
-    import collections
     tp = collections.Counter()   # реальные vuln пойманы (по классу)
     real = collections.Counter()
     bin_tp = bin_fp = bin_fn = bin_tn = 0
@@ -104,8 +114,8 @@ def main():
         print(f"  {c:24} {tp[c]}/{real[c]}  recall={tp[c]/real[c]:.2f}")
     json.dump({"precision": prec, "recall": rec, "f1": f1,
                "per_class": {c: [tp[c], real[c]] for c in real}},
-              open("eval.json", "w"), ensure_ascii=False, indent=2)
-    print("\nметрики → eval.json")
+              open("eval-v2.json", "w"), ensure_ascii=False, indent=2)
+    print("\nметрики → eval-v2.json")
 
 
 if __name__ == "__main__":
