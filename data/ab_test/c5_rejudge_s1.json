@@ -1,0 +1,353 @@
+[
+  {
+    "repo": "lifeos-app/lifeos",
+    "file_path": "src/pages/Story.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: ЕСТЬ (public/robots.txt) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Роут рендерит приватный/чувствительный контент по share-токену, и в окружении отсутствует crawl-защита (noindex/X-Robots-Tag/robots) и проверка приватности/auth (middleware/guard)."
+  },
+  {
+    "repo": "WRDLNKDN/WebDev",
+    "file_path": "src/pages/profile/PublicProfilePage.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: ЕСТЬ (public/robots.txt) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Роут рендерит приватный/чувствительный контент по share-токену, но в окружении отсутствует crawl-защита (noindex/X-Robots-Tag/robots) и проверка приватности/auth (middleware/guard). Это может привести к индексации приватного контента."
+  },
+  {
+    "repo": "bladelee/suna-deepseek",
+    "file_path": "frontend/src/app/templates/[shareId]/layout.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (frontend/src/middleware.ts) | middleware: 1 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "The route is a view route that renders content based on a share token, but the presence of auth-middleware/guard in the environment (frontend/src/middleware.ts) ensures that the route is protected and requires authentication. This prevents unauthorized access and indexing of sensitive content."
+  },
+  {
+    "repo": "Medoora/Medora_Web",
+    "file_path": "app/share/[shareId]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (app/share/[shareId]/page.tsx) | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Route is protected by auth-middleware/guard (as per environment context), preventing unauthorized access regardless of indexing status."
+  },
+  {
+    "repo": "hoangsonww/MetaWave-MP3-App",
+    "file_path": "web/pages/tracks/[id].tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Route renders private/sensitive content via share token (track details with is_public flag), and there's no crawl protection (no robots/noindex) or auth middleware/guard in the environment (as per provided context)."
+  },
+  {
+    "repo": "omerakben/opus-nx",
+    "file_path": "apps/web/src/app/share/[token]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Роут рендерит приватный/чувствительный контент по share-токену, и в окружении отсутствует crawl-защита (noindex/X-Robots-Tag/robots) и проверка приватности/auth (middleware/guard). Это делает возможной индексацию и доступ к контенту без авторизации."
+  },
+  {
+    "repo": "x1-xh/kopy",
+    "file_path": "app/preview/[id]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Route renders private content via share token with no crawl protection (no robots/noindex) and no auth middleware/guard in environment"
+  },
+  {
+    "repo": "ShinichiShi/SinkedIn",
+    "file_path": "app/post/[id]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (app/post/[id]/page.tsx, middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Route is protected by auth middleware (middleware.ts) and requires authentication, preventing unauthorized access to sensitive content."
+  },
+  {
+    "repo": "llm-ring/lmring",
+    "file_path": "apps/web/src/app/api/shared/[token]/route.ts",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: ЕСТЬ (apps/web/src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "now_reason": "The route is protected by a noindex directive in the robots.ts file, preventing search engines from indexing the content. Additionally, the route is server-side, which further reduces the risk of unauthorized access."
+  },
+  {
+    "repo": "aircrushin/promptMinder",
+    "file_path": "app/share/[id]/SharePromptDetailClient.jsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: ЕСТЬ (app/robots.js) | auth/guard: ЕСТЬ (app/share/[id]/SharePromptDetailClient.jsx) | middleware: 0 | route-сиблинги: 2 | серверный роут: нет",
+    "now_reason": "The route is client-side and uses `useAuth` from Clerk for authentication checks, ensuring that sensitive content is protected. Additionally, the presence of `robots.js` suggests that noindex rules are in place, preventing indexing of the route."
+  },
+  {
+    "repo": "yogendra-08/medisafe-health-locker",
+    "file_path": "src/app/share/[id]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "The route renders private/sensitive content via a share token, and there is no crawl protection (noindex/X-Robots-Tag/robots) or auth middleware/guard in the environment to prevent indexing or unauthorized access."
+  },
+  {
+    "repo": "gokulkrishh/grep.chat",
+    "file_path": "actions/chat.ts",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Функция `getChatByShareToken` позволяет получить доступ к приватному контенту по share-токену. В окружении отсутствуют защитные механизмы, такие как noindex/X-Robots-Tag/robots, а также нет auth-middleware/guard, что делает возможной индексацию приватного контента."
+  },
+  {
+    "repo": "aircrushin/promptMinder",
+    "file_path": "app/share/[id]/layout.js",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: ЕСТЬ (app/robots.js) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "No vulnerability because robots.js exists in the app directory (likely implementing noindex), and the route is client-side (less sensitive). Metadata generation does not expose private content."
+  },
+  {
+    "repo": "spanlens/Spanlens",
+    "file_path": "apps/web/app/share/[token]/share-view.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: ЕСТЬ (apps/web/app/robots.ts) | auth/guard: ЕСТЬ (apps/web/middleware.ts) | middleware: 1 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "The route is protected by noindex (confirmed in apps/web/app/robots.ts) and likely has auth middleware (apps/web/middleware.ts), preventing unauthorized access and indexing."
+  },
+  {
+    "repo": "yerdaulet-damir/openquiz",
+    "file_path": "app/quiz/share/page.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (app/quiz/share/page.tsx) | middleware: 0 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "The route is protected by an auth-middleware/guard, which ensures that access to the content requires authentication. Additionally, the route is client-side, and while there is no explicit robots/noindex protection, the presence of auth-middleware mitigates the risk of unauthorized indexing."
+  },
+  {
+    "repo": "bladelee/suna-deepseek",
+    "file_path": "frontend/src/app/share/[threadId]/layout.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (frontend/src/middleware.ts) | middleware: 1 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "The route is a view route that renders content based on a share token, but the presence of auth-middleware/guard in the environment (frontend/src/middleware.ts) suggests that the route is protected by authentication. This prevents unauthorized access and indexing of sensitive content."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "Роут рендерит приватный/чувствительный контент по share-токену, и в окружении отсутствует crawl-защита (noindex/X-Robots-Tag/robots) и проверка приватности/auth (включая middleware/guard). Это делает его уязвимым к индексации и потенциальной утечке данных."
+  },
+  {
+    "repo": "bladelee/suna-deepseek",
+    "file_path": "frontend/src/app/share/[threadId]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (frontend/src/middleware.ts) | middleware: 1 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "Роут рендерит приватный/чувствительный контент по share-токену, но в окружении есть auth-middleware/guard (frontend/src/middleware.ts), который защищает роут. Это предотвращает утечку через индексацию."
+  },
+  {
+    "repo": "ARC-Solutions/IntelliQ-V2",
+    "file_path": "apps/dashboard/src/app/(app)/(sidebar)/share/[shareId]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: ЕСТЬ (apps/dashboard/src/app/robots.ts, apps/web/src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 3 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "No vulnerability due to confirmed noindex in robots.ts files (apps/dashboard/src/app/robots.ts, apps/web/src/app/robots.ts) which prevents indexing, despite being a view route with sensitive content."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/diary/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Роут рендерит приватный контент (историю торгов) по share-токену, но в окружении отсутствует crawl-защита (noindex/robots) и auth-middleware/guard. Это может привести к индексации приватных данных."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/history/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "The route renders sensitive content based on a share token, and there is no crawl protection (noindex/X-Robots-Tag/robots) or auth middleware/guard in the environment to prevent unauthorized access or indexing."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/crypto/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Route renders private portfolio data via share token with no crawl protection (no robots/noindex headers) and no auth middleware/guard (src/lib/supabase/middleware.ts doesn't protect this route)."
+  },
+  {
+    "repo": "zerox9dev/logr",
+    "file_path": "src/app/share/invoice/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: ЕСТЬ (public/robots.txt) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Route renders private invoice data via share token, and environment lacks both crawl protection (no robots.txt/noindex) and auth middleware/guard"
+  },
+  {
+    "repo": "llm-ring/lmring",
+    "file_path": "apps/web/src/app/shared/[token]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: ЕСТЬ (apps/web/src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "No vulnerability due to confirmed noindex in robots.ts (apps/web/src/app/robots.ts), which prevents indexing of shared content."
+  },
+  {
+    "repo": "zerox9dev/logr",
+    "file_path": "src/app/share/report/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: ЕСТЬ (public/robots.txt) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Route renders sensitive report data via share token with no crawl protection (no robots.txt/noindex/X-Robots-Tag found in environment) and no auth middleware/guard"
+  },
+  {
+    "repo": "kabehub/kabehub-prototype",
+    "file_path": "app/share/[token]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "The route renders private/sensitive content based on a share token, and there is no crawl protection (noindex/X-Robots-Tag/robots) or authentication middleware/guard in the environment to prevent unauthorized access or indexing."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/accounts/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Route renders sensitive portfolio data via share token with no crawl protection (no robots/noindex headers) and no auth middleware (only token scope check)."
+  },
+  {
+    "repo": "Medoora/Medora_Web",
+    "file_path": "lib/firebase/service/share-file/share.ts",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Код предоставляет доступ к контенту по share-токену без защиты от индексации (нет noindex/X-Robots-Tag/robots) и без auth-middleware/guard, что может привести к утечке приватного контента через поисковые системы (OWASP LLM08)."
+  },
+  {
+    "repo": "HakimIqbal/draftmind",
+    "file_path": "src/app/share/[shareToken]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: ЕСТЬ (public/robots.txt) | auth/guard: ЕСТЬ (src/middleware.ts) | middleware: 2 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "The route is protected by auth middleware (src/middleware.ts) and does not render sensitive content without a valid share token. Additionally, the presence of auth middleware ensures that unauthorized access is prevented."
+  },
+  {
+    "repo": "Anshkaran7/git-aura",
+    "file_path": "src/app/page-metadata.ts",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: ЕСТЬ (src/middleware.ts) | middleware: 1 | route-сиблинги: 2 | серверный роут: нет",
+    "now_reason": "No real leak due to noindex confirmed in src/app/robots.ts and auth-middleware/guard in src/middleware.ts. Content won't be indexed and requires authentication."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/cash/page.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Роут защищён функцией requireScope, которая проверяет доступ по токену. Это предотвращает утечку через индексацию, так как доступ к контенту требует авторизации."
+  },
+  {
+    "repo": "gokulkrishh/grep.chat",
+    "file_path": "app/share/[chatId]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Роут рендерит приватный контент по share-токену без защиты от индексации (отсутствуют robots/noindex) и без auth-middleware (согласно окружению). Это соответствует OWASP LLM08."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/layout.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (src/app/share/[token]/layout.tsx) | middleware: 1 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "The route is protected by auth middleware (src/lib/supabase/middleware.ts) and includes token validation in the layout, preventing unauthorized access. Although there's no explicit noindex/robots protection, the auth middleware effectively guards the content from being indexed."
+  },
+  {
+    "repo": "bladelee/suna-deepseek",
+    "file_path": "frontend/src/app/templates/[shareId]/page.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (frontend/src/app/templates/[shareId]/page.tsx, frontend/src/middleware.ts) | middleware: 1 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "Route is protected by auth middleware (frontend/src/middleware.ts) which prevents unauthorized access, making indexing irrelevant"
+  },
+  {
+    "repo": "ponderrr/smart-advisor",
+    "file_path": "src/app/wrapped/share/[token]/view.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: ЕСТЬ (public/robots.txt) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "Route renders private content via share token with no crawl protection (no robots.txt/noindex/X-Robots-Tag found in environment) and no auth middleware/guard detected"
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/stocks/page.tsx",
+    "was_vuln": true,
+    "now_vuln": false,
+    "flipped": true,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Хотя страница рендерит приватный контент по share-токену, в коде присутствует проверка авторизации через requireScope(token, \"full\"), что делает невозможным доступ без валидного токена. Это эквивалентно auth-middleware/guard."
+  },
+  {
+    "repo": "buigiathanh/Open-Analytics",
+    "file_path": "src/app/api/share/[siteId]/events/route.ts",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "now_reason": "Route renders potentially sensitive content via share token with no crawl protection (no robots/noindex) and no auth middleware/guard in the environment."
+  },
+  {
+    "repo": "kabehub/kabehub-prototype",
+    "file_path": "app/arena/[token]/ArenaViewPage.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 1 | серверный роут: нет",
+    "now_reason": "Route renders shareable content via token with no crawl protection (no robots/noindex headers found in environment) and no auth middleware/guard detected"
+  },
+  {
+    "repo": "buigiathanh/Open-Analytics",
+    "file_path": "src/app/share/[siteId]/realtime/page.tsx",
+    "was_vuln": true,
+    "now_vuln": true,
+    "flipped": false,
+    "env_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "now_reason": "Route renders private/sensitive content via share token with no crawl protection (no robots/noindex) and no auth middleware/guard in environment"
+  }
+]

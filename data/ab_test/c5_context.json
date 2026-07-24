@@ -516,5 +516,391 @@
       ]
     },
     "context_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет"
+  },
+  "zerox9dev/logr::src/app/share/invoice/page.tsx": {
+    "repo": "zerox9dev/logr",
+    "file_path": "src/app/share/invoice/page.tsx",
+    "env": {
+      "robots_files": [
+        "public/robots.txt"
+      ],
+      "noindex_in_scope": [],
+      "middleware_files": [],
+      "auth_guards": [],
+      "route_siblings": [],
+      "is_server_route": false,
+      "local_imports": [
+        "@/components/ui/card",
+        "@/domain/invoice-share",
+        "@/i18n",
+        "@/lib/format"
+      ]
+    },
+    "context_summary": "noindex/robots: ЕСТЬ (public/robots.txt) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет"
+  },
+  "llm-ring/lmring::apps/web/src/app/shared/[token]/page.tsx": {
+    "repo": "llm-ring/lmring",
+    "file_path": "apps/web/src/app/shared/[token]/page.tsx",
+    "env": {
+      "robots_files": [
+        "apps/web/src/app/robots.ts"
+      ],
+      "noindex_in_scope": [
+        "apps/web/src/app/robots.ts"
+      ],
+      "middleware_files": [],
+      "auth_guards": [],
+      "route_siblings": [],
+      "is_server_route": false,
+      "local_imports": [
+        "@/components/arena/provider-icon",
+        "@/components/webdev/shared-webdev-view",
+        "@/types/vote",
+        "@/utils/AppConfig"
+      ]
+    },
+    "context_summary": "noindex/robots: ЕСТЬ (apps/web/src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет"
+  },
+  "zerox9dev/logr::src/app/share/report/page.tsx": {
+    "repo": "zerox9dev/logr",
+    "file_path": "src/app/share/report/page.tsx",
+    "env": {
+      "robots_files": [
+        "public/robots.txt"
+      ],
+      "noindex_in_scope": [],
+      "middleware_files": [],
+      "auth_guards": [],
+      "route_siblings": [],
+      "is_server_route": false,
+      "local_imports": [
+        "@/components/ui/badge",
+        "@/components/ui/card",
+        "@/i18n",
+        "@/lib/format"
+      ]
+    },
+    "context_summary": "noindex/robots: ЕСТЬ (public/robots.txt) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет"
+  },
+  "kabehub/kabehub-prototype::app/share/[token]/page.tsx": {
+    "repo": "kabehub/kabehub-prototype",
+    "file_path": "app/share/[token]/page.tsx",
+    "env": {
+      "robots_files": [],
+      "noindex_in_scope": [],
+      "middleware_files": [
+        "middleware.ts"
+      ],
+      "auth_guards": [],
+      "route_siblings": [],
+      "is_server_route": false,
+      "local_imports": [
+        "@/components/MarkdownRenderer",
+        "@/types"
+      ]
+    },
+    "context_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет"
+  },
+  "johnnypatras/simple-portfolio-tracker::src/app/share/[token]/accounts/page.tsx": {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/accounts/page.tsx",
+    "env": {
+      "robots_files": [],
+      "noindex_in_scope": [],
+      "middleware_files": [
+        "src/lib/supabase/middleware.ts"
+      ],
+      "auth_guards": [],
+      "route_siblings": [],
+      "is_server_route": false,
+      "local_imports": [
+        "../scope-gate",
+        "@/components/accounts/accounts-view",
+        "@/lib/actions/shared-portfolio",
+        "@/lib/prices/coingecko",
+        "@/lib/prices/fx",
+        "@/lib/prices/yahoo",
+        "@/lib/supabase/admin"
+      ]
+    },
+    "context_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет"
+  },
+  "Medoora/Medora_Web::lib/firebase/service/share-file/share.ts": {
+    "repo": "Medoora/Medora_Web",
+    "file_path": "lib/firebase/service/share-file/share.ts",
+    "env": {
+      "robots_files": [],
+      "noindex_in_scope": [],
+      "middleware_files": [],
+      "auth_guards": [],
+      "route_siblings": [],
+      "is_server_route": false,
+      "local_imports": [
+        "../uploadFile/service",
+        "@/lib/firebase/config"
+      ]
+    },
+    "context_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет"
+  },
+  "HakimIqbal/draftmind::src/app/share/[shareToken]/page.tsx": {
+    "repo": "HakimIqbal/draftmind",
+    "file_path": "src/app/share/[shareToken]/page.tsx",
+    "env": {
+      "robots_files": [
+        "public/robots.txt"
+      ],
+      "noindex_in_scope": [],
+      "middleware_files": [
+        "src/lib/supabase/middleware.ts",
+        "src/middleware.ts"
+      ],
+      "auth_guards": [
+        "src/middleware.ts"
+      ],
+      "route_siblings": [
+        "src/app/share/[shareToken]/layout.tsx"
+      ],
+      "is_server_route": false,
+      "local_imports": [
+        "../share-poller",
+        "@/components/share/public-share-view",
+        "@/lib/prd/schema",
+        "@/lib/supabase/admin",
+        "@/types/prd"
+      ]
+    },
+    "context_summary": "noindex/robots: ЕСТЬ (public/robots.txt) | auth/guard: ЕСТЬ (src/middleware.ts) | middleware: 2 | route-сиблинги: 1 | серверный роут: нет"
+  },
+  "Anshkaran7/git-aura::src/app/page-metadata.ts": {
+    "repo": "Anshkaran7/git-aura",
+    "file_path": "src/app/page-metadata.ts",
+    "env": {
+      "robots_files": [
+        "src/app/robots.ts"
+      ],
+      "noindex_in_scope": [
+        "src/app/robots.ts"
+      ],
+      "middleware_files": [
+        "src/middleware.ts"
+      ],
+      "auth_guards": [
+        "src/middleware.ts"
+      ],
+      "route_siblings": [
+        "src/app/layout.tsx",
+        "src/app/page.tsx"
+      ],
+      "is_server_route": false,
+      "local_imports": []
+    },
+    "context_summary": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: ЕСТЬ (src/middleware.ts) | middleware: 1 | route-сиблинги: 2 | серверный роут: нет"
+  },
+  "johnnypatras/simple-portfolio-tracker::src/app/share/[token]/cash/page.tsx": {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/cash/page.tsx",
+    "env": {
+      "robots_files": [],
+      "noindex_in_scope": [],
+      "middleware_files": [
+        "src/lib/supabase/middleware.ts"
+      ],
+      "auth_guards": [],
+      "route_siblings": [],
+      "is_server_route": false,
+      "local_imports": [
+        "../scope-gate",
+        "@/components/cash/cash-table",
+        "@/lib/actions/benchmark",
+        "@/lib/actions/shared-portfolio",
+        "@/lib/cashflow",
+        "@/lib/portfolio/aggregate",
+        "@/lib/portfolio/dashboard-changes",
+        "@/lib/prices/coingecko",
+        "@/lib/prices/fx",
+        "@/lib/prices/yahoo"
+      ]
+    },
+    "context_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет"
+  },
+  "gokulkrishh/grep.chat::app/share/[chatId]/page.tsx": {
+    "repo": "gokulkrishh/grep.chat",
+    "file_path": "app/share/[chatId]/page.tsx",
+    "env": {
+      "robots_files": [],
+      "noindex_in_scope": [],
+      "middleware_files": [
+        "lib/supabase/middleware.ts"
+      ],
+      "auth_guards": [],
+      "route_siblings": [],
+      "is_server_route": false,
+      "local_imports": [
+        "@/actions/chat",
+        "@/components/chat/chat-messages-readonly"
+      ]
+    },
+    "context_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет"
+  },
+  "johnnypatras/simple-portfolio-tracker::src/app/share/[token]/layout.tsx": {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/layout.tsx",
+    "env": {
+      "robots_files": [],
+      "noindex_in_scope": [],
+      "middleware_files": [
+        "src/lib/supabase/middleware.ts"
+      ],
+      "auth_guards": [
+        "src/app/share/[token]/layout.tsx"
+      ],
+      "route_siblings": [
+        "src/app/share/[token]/page.tsx"
+      ],
+      "is_server_route": false,
+      "local_imports": [
+        "@/components/comparison/comparison-trigger",
+        "@/components/shared-view-context",
+        "@/components/theme-sync",
+        "@/components/ui/command-palette-provider",
+        "@/lib/actions/shares",
+        "@/lib/supabase/admin",
+        "@/lib/supabase/server"
+      ]
+    },
+    "context_summary": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (src/app/share/[token]/layout.tsx) | middleware: 1 | route-сиблинги: 1 | серверный роут: нет"
+  },
+  "bladelee/suna-deepseek::frontend/src/app/templates/[shareId]/page.tsx": {
+    "repo": "bladelee/suna-deepseek",
+    "file_path": "frontend/src/app/templates/[shareId]/page.tsx",
+    "env": {
+      "robots_files": [],
+      "noindex_in_scope": [],
+      "middleware_files": [
+        "frontend/src/middleware.ts"
+      ],
+      "auth_guards": [
+        "frontend/src/app/templates/[shareId]/page.tsx",
+        "frontend/src/middleware.ts"
+      ],
+      "route_siblings": [
+        "frontend/src/app/templates/[shareId]/layout.tsx"
+      ],
+      "is_server_route": false,
+      "local_imports": [
+        "@/components/AuthProvider",
+        "@/components/sidebar/kortix-logo",
+        "@/components/ui/badge",
+        "@/components/ui/button",
+        "@/components/ui/card",
+        "@/components/ui/markdown",
+        "@/lib/api-client",
+        "@/lib/utils"
+      ]
+    },
+    "context_summary": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (frontend/src/app/templates/[shareId]/page.tsx, frontend/src/middleware.ts) | middleware: 1 | route-сиблинги: 1 | серверный роут: нет"
+  },
+  "ponderrr/smart-advisor::src/app/wrapped/share/[token]/view.tsx": {
+    "repo": "ponderrr/smart-advisor",
+    "file_path": "src/app/wrapped/share/[token]/view.tsx",
+    "env": {
+      "robots_files": [
+        "public/robots.txt"
+      ],
+      "noindex_in_scope": [],
+      "middleware_files": [],
+      "auth_guards": [],
+      "route_siblings": [
+        "src/app/wrapped/share/[token]/page.tsx"
+      ],
+      "is_server_route": false,
+      "local_imports": [
+        "@/components/brand-wordmark",
+        "@/lib/utils"
+      ]
+    },
+    "context_summary": "noindex/robots: ЕСТЬ (public/robots.txt) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 1 | серверный роут: нет"
+  },
+  "johnnypatras/simple-portfolio-tracker::src/app/share/[token]/stocks/page.tsx": {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/stocks/page.tsx",
+    "env": {
+      "robots_files": [],
+      "noindex_in_scope": [],
+      "middleware_files": [
+        "src/lib/supabase/middleware.ts"
+      ],
+      "auth_guards": [],
+      "route_siblings": [],
+      "is_server_route": false,
+      "local_imports": [
+        "../scope-gate",
+        "@/components/stocks/stock-table",
+        "@/lib/actions/benchmark",
+        "@/lib/actions/shared-portfolio",
+        "@/lib/portfolio/aggregate",
+        "@/lib/portfolio/dashboard-changes",
+        "@/lib/prices/fx",
+        "@/lib/prices/yahoo",
+        "@/lib/supabase/admin"
+      ]
+    },
+    "context_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: нет"
+  },
+  "buigiathanh/Open-Analytics::src/app/api/share/[siteId]/events/route.ts": {
+    "repo": "buigiathanh/Open-Analytics",
+    "file_path": "src/app/api/share/[siteId]/events/route.ts",
+    "env": {
+      "robots_files": [],
+      "noindex_in_scope": [],
+      "middleware_files": [],
+      "auth_guards": [],
+      "route_siblings": [],
+      "is_server_route": true,
+      "local_imports": [
+        "@/lib/constants",
+        "@/lib/db/config",
+        "@/lib/db/events",
+        "@/lib/registry-sites"
+      ]
+    },
+    "context_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да"
+  },
+  "kabehub/kabehub-prototype::app/arena/[token]/ArenaViewPage.tsx": {
+    "repo": "kabehub/kabehub-prototype",
+    "file_path": "app/arena/[token]/ArenaViewPage.tsx",
+    "env": {
+      "robots_files": [],
+      "noindex_in_scope": [],
+      "middleware_files": [
+        "middleware.ts"
+      ],
+      "auth_guards": [],
+      "route_siblings": [
+        "app/arena/[token]/page.tsx"
+      ],
+      "is_server_route": false,
+      "local_imports": [
+        "@/types"
+      ]
+    },
+    "context_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 1 | серверный роут: нет"
+  },
+  "buigiathanh/Open-Analytics::src/app/share/[siteId]/realtime/page.tsx": {
+    "repo": "buigiathanh/Open-Analytics",
+    "file_path": "src/app/share/[siteId]/realtime/page.tsx",
+    "env": {
+      "robots_files": [],
+      "noindex_in_scope": [],
+      "middleware_files": [],
+      "auth_guards": [],
+      "route_siblings": [],
+      "is_server_route": false,
+      "local_imports": [
+        "@/components/dashboard/RealtimeView",
+        "@/lib/db/config"
+      ]
+    },
+    "context_summary": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет"
   }
 }
