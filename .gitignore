@@ -59,3 +59,9 @@ data/stats/
 
 # Обучающий сет — регенерируется из tools/training/build_dataset.py (содержит код)
 data/training/
+
+# Скачанные адаптеры (тяжёлые) — не в git
+data/models/
+
+# Кэш Контекст-слоя (K1) — деревья/блобы репо из gh api, регенерируется
+data/context_cache/

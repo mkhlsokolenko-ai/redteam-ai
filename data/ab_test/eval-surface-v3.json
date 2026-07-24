@@ -1,0 +1,62 @@
+{
+  "exact": 0.5119565217391304,
+  "n_eval": 920,
+  "per_class": {
+    "b3_service_role_client": [
+      2,
+      21
+    ],
+    "b2_idor": [
+      12,
+      64
+    ],
+    "b2c_route_no_auth": [
+      96,
+      128
+    ],
+    "d2_ssrf": [
+      15,
+      57
+    ],
+    "a3_sqli": [
+      15,
+      63
+    ],
+    "d3_rag_ingest": [
+      38,
+      113
+    ],
+    "b5_prompt_injection": [
+      13,
+      71
+    ],
+    "c1_embed_egress": [
+      27,
+      37
+    ],
+    "d4_insecure_output": [
+      0,
+      11
+    ],
+    "b7_agent_tools": [
+      37,
+      95
+    ],
+    "d5_sysprompt_leak": [
+      2,
+      16
+    ],
+    "c2_vector_egress": [
+      13,
+      31
+    ],
+    "a5_cmdi": [
+      2,
+      16
+    ],
+    "b1_missing_rls": [
+      65,
+      76
+    ]
+  }
+}
