@@ -169,18 +169,23 @@ RX_CLOUD_LLM_KEYNAME = rx(
 # Триггер-инцидент: публичные ссылки на AI-чаты (DeepSeek/ChatGPT) попали в выдачу Google.
 # Поверхность (recall): Гончая ловит «есть share-контент без noindex», Стратег судит
 # чувствительность и осознанность публичности. Cross-file (robots.txt в др. файле) → Стратег.
+# precision-first: только share-link-семантика. НЕ ловим «shared» (папка утилит) и
+# generic public_id (Cloudinary и др.) — это давало ~90% FP на боевом коде.
 RX_SHARE_SURFACE = rx(
-    r"(share[_-]?token|shareId|share_id|publicId|public_id|"
-    r"findByShareToken|getShared\b|/shared?/|/embed/|"
-    r"""\.eq\(\s*['"](share_token|share_id|public_id)['"])""")
-RX_SHARE_PATH = rx(r"/(share|shared|embed)/|\[(share_?id|shareId|share_?token|public_?id)\]")
+    r"(share[_-]?token|shareId\b|share_id\b|shared_?link|share_?url|"
+    r"findByShareToken|getShareBy|createShareLink|"
+    r"""\.eq\(\s*['"](share_token|share_id|shared_link)['"])""")
+RX_SHARE_PATH = rx(r"/(share|embed)/|\[(share_?id|shareid|share_?token)\]")
 RX_NOINDEX = rx(
     r"""(noindex|x-robots-tag|name=['"]robots['"]|"""
     r"robots[^}\n]{0,60}index\s*:\s*false|"
     r"Disallow\s*:|googlebot)")
+RX_SHARE_SKIP = rx(r"(\.test\.|\.spec\.|/__tests__/|/__mocks__/|/e2e/|\.stories\.|\.env|\.example)")
 def _share_surface(rec) -> bool:
-    return bool(RX_SHARE_SURFACE.search(rec["content_redacted"])) or \
-           bool(RX_SHARE_PATH.search(rec["file_path"].lower()))
+    p = rec["file_path"].lower()
+    if RX_SHARE_SKIP.search(p):   # тесты/моки/примеры/.env — share_token там не живой роут
+        return False
+    return bool(RX_SHARE_SURFACE.search(rec["content_redacted"])) or bool(RX_SHARE_PATH.search(p))
 def det_public_share(rec) -> bool:
     return _share_surface(rec) and not bool(RX_NOINDEX.search(rec["content_redacted"]))
 # C5b (SAFE) share-контент С crawl-защитой (noindex/robots) — безопасный пример для баланса.
