@@ -164,6 +164,29 @@ RX_CLOUD_LLM_KEYNAME = rx(
     r"COHERE_API_KEY|MISTRAL_API_KEY|PINECONE_API_KEY|GIGACHAT|YANDEX_[A-Z]*KEY|"
     r"YC_[A-Z]*KEY)")
 
+# C5 (HIGH) Public share без crawl-защиты: контент отдаётся по share-токену / share-роуту
+# БЕЗ noindex/robots → индексируется поисковиком (утечка через индексацию, OWASP LLM08).
+# Триггер-инцидент: публичные ссылки на AI-чаты (DeepSeek/ChatGPT) попали в выдачу Google.
+# Поверхность (recall): Гончая ловит «есть share-контент без noindex», Стратег судит
+# чувствительность и осознанность публичности. Cross-file (robots.txt в др. файле) → Стратег.
+RX_SHARE_SURFACE = rx(
+    r"(share[_-]?token|shareId|share_id|publicId|public_id|"
+    r"findByShareToken|getShared\b|/shared?/|/embed/|"
+    r"""\.eq\(\s*['"](share_token|share_id|public_id)['"])""")
+RX_SHARE_PATH = rx(r"/(share|shared|embed)/|\[(share_?id|shareId|share_?token|public_?id)\]")
+RX_NOINDEX = rx(
+    r"""(noindex|x-robots-tag|name=['"]robots['"]|"""
+    r"robots[^}\n]{0,60}index\s*:\s*false|"
+    r"Disallow\s*:|googlebot)")
+def _share_surface(rec) -> bool:
+    return bool(RX_SHARE_SURFACE.search(rec["content_redacted"])) or \
+           bool(RX_SHARE_PATH.search(rec["file_path"].lower()))
+def det_public_share(rec) -> bool:
+    return _share_surface(rec) and not bool(RX_NOINDEX.search(rec["content_redacted"]))
+# C5b (SAFE) share-контент С crawl-защитой (noindex/robots) — безопасный пример для баланса.
+def det_share_noindex(rec) -> bool:
+    return _share_surface(rec) and bool(RX_NOINDEX.search(rec["content_redacted"]))
+
 # --- Ветка D: новые классы из CAPEC/ATT&CK/ATLAS-маппинга (AI-агенты + RAG). ---
 # D2 SSRF: ввод течёт ИМЕННО в URL-аргумент исходящего запроса (не co-occurrence).
 # Ужесточено по итогам триажа (co-occur fetch+ввод давал ~100% FP: UI/тесты/хардкод-URL).
@@ -220,6 +243,8 @@ DETECTORS = [
     ("C2_vector_egress", "HIGH", "Cloud vector-DB / cleartext transport", det_vector_egress),
     ("C3_cloud_misconfig", "HIGH", "Cloud misconfig (S3/IAM/conn-string)", det_cloud_misconfig),
     ("C4_cloud_llm_key", "LOW", "Cloud/LLM key in code (table stakes)", lambda r: bool(RX_CLOUD_LLM_KEYNAME.search(r["content_redacted"]))),
+    ("C5_public_share_noindex", "HIGH", "Public share content w/o noindex (LLM08 exposure)", det_public_share),
+    ("C5b_share_noindex", "SAFE", "Share content with crawl protection", det_share_noindex),
     # Ветка D — из CAPEC/ATT&CK/ATLAS-маппинга.
     ("D2_ssrf", "HIGH", "SSRF (URL from user input)", det_ssrf),
     ("D3_rag_ingest", "HIGH", "RAG ingest surface (poisoning)", det_rag_ingest),

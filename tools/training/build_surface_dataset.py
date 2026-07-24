@@ -48,6 +48,7 @@ SURFACE = {
     "c1_embed_egress": cs.det_embed_egress,
     "c2_vector_egress": cs.det_vector_egress,
     "c3_cloud_misconfig": cs.det_cloud_misconfig,
+    "c5_public_share": cs.det_public_share,
     "d2_ssrf": cs.det_ssrf,
     "d3_rag_ingest": cs.det_rag_ingest,
     "d4_insecure_output": cs.det_insecure_output,

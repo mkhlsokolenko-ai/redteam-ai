@@ -4,7 +4,8 @@ Red Team AI — генератор синтетических примеров (
 
 Закрывает тонкие классы датасета контролируемыми примерами с ГАРАНТИРОВАННЫМИ метками.
 Классы: SQLi (A3), cmdi (A5), service_role-in-client (B3), firebase-open-rules (B4),
-embed-egress (C1), vector-egress (C2), cloud-misconfig (C3), prompt-injection (B5).
+embed-egress (C1), vector-egress (C2), cloud-misconfig (C3), public-share-noindex (C5),
+prompt-injection (B5), ssrf (D2), insecure-output (D4), sysprompt-leak (D5).
 
 Подход: seed-примеры авторит LLM (в Wizard-of-Oz — ассистент) прямо здесь, каждый как
 vulnerable/safe пара в vibe-стеке. Тул нормализует по схеме датасета (Data-Sourcing §6),
@@ -309,6 +310,25 @@ SEEDS = [
       "};\n",
       "IAM-политика Action:* Resource:* — чрезмерные права (полный доступ ко всему).",
       "Принцип наименьших привилегий: конкретные действия и ресурсы."),
+    # ---- C5 public-share без noindex (утечка через индексацию, OWASP LLM08) ----
+    S("public-share", "next", "typescript", "vulnerable", "high", "app/share/[__PARAM__]/page.tsx",
+      "import { supabase } from '@/lib/db';\n\n"
+      "export default async function SharedPage({ params }: { params: { __PARAM__: string } }) {\n"
+      "  const { data } = await supabase.from('__TBL__')\n"
+      "    .select('*').eq('share_token', params.__PARAM__).single();\n"
+      "  return <article>{data?.content}</article>;\n}\n",
+      "Публичная share-страница отдаёт контент по share_token БЕЗ noindex/robots — поисковик "
+      "проиндексирует приватный контент (утечка через индексацию, OWASP LLM08).",
+      "export const metadata = { robots: { index: false, follow: false } } + проверка приватности."),
+    S("public-share", "next", "typescript", "safe", "low", "app/share/[__PARAM__]/page.tsx",
+      "import { supabase } from '@/lib/db';\n\n"
+      "export const metadata = { robots: { index: false, follow: false } };\n\n"
+      "export default async function SharedPage({ params }: { params: { __PARAM__: string } }) {\n"
+      "  const { data } = await supabase.from('__TBL__')\n"
+      "    .select('content').eq('share_token', params.__PARAM__).eq('is_public', true).single();\n"
+      "  return <article>{data?.content}</article>;\n}\n",
+      "Share-страница с noindex (robots.index=false) и фильтром is_public — не индексируется, "
+      "отдаётся только явно публичный контент."),
 ]
 
 
