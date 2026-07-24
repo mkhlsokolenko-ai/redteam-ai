@@ -66,7 +66,7 @@ C5 (public-share без noindex) прошёл полный цикл за ден�
 | Шаг | Что | Зачем |
 |---|---|---|
 | **K1** ✅ ГОТОВО | Сборщик окружения (`tools/context/collect_env.py`): по хиту {repo,file_path} тянет дерево репо через `gh api` → robots/noindex, auth-middleware/guard, route-сиблинги, server-vs-client, 1-hop импорты. Кэш `data/context_cache/`. Прогон на 39 C5-vuln → у 13/22 (первый срез) окружение содержит защиту. | убивает cross-file FP (доказано C5) |
-| **K2** | Data-flow трейс токена/ввода/данных по файлам: доходит ли до рендера/URL/embedding, есть ли noindex/auth в графе. **= реализация S3.** Плюс: подтверждать path-специфичный noindex (сейчас «robots-файл есть» — слабый сигнал). | ядро C-D moat |
+| **K2** ✅ ЯДРО ГОТОВО | Data-flow bundle по графу импортов (`tools/context/dataflow_bundle.py`): резолвит 1-hop локальные импорты (относит., `@/`, монорепо) в реальные пути репо, тянет звенья потока (data-access/session-share/encryption), Стратег судит ПОТОК. Реджадж 21 остатка C5 (`rejudge_k2_c5.py`): **19/21 флип vuln→benign** — но лишь **11 на конкретных доказательствах** (owner_id/is_public/scope/encrypt в коде звена), 7 на спекуляции по имени, 2 bundle-пустые → 9 под вопросом → **на E4 PoC-verify**. Осталось: подтверждать path-специфичный noindex. | ядро C-D moat |
 | **K3** | Подавать Стратегу структурированный контекст («поверхность X + окружение Y»), а не один файл. | precision Стратега |
 
 ## 🧠 СТРАТЕГ (тут решаются C-D и reasoning)

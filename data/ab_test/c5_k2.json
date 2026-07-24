@@ -1,0 +1,212 @@
+[
+  {
+    "repo": "lifeos-app/lifeos",
+    "file_path": "src/pages/Story.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 3,
+    "flow": "share_token -> supabase query -> render",
+    "reason": "The flow checks the visibility of the content ('private', 'secret_link', 'public') and only renders data if it matches the expected visibility. Additionally, the data access layer ensures proper authentication and authorization checks are in place."
+  },
+  {
+    "repo": "WRDLNKDN/WebDev",
+    "file_path": "src/pages/profile/PublicProfilePage.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 4,
+    "flow": "shareToken -> fetchPublicProfileByHandleOrId/supabase.rpc -> PublicProfileContent",
+    "reason": "Data is fetched via 'get_public_profile_by_share_token' RPC which presumably checks visibility/validity (server-side control). The page only renders what's explicitly marked as public by the backend."
+  },
+  {
+    "repo": "hoangsonww/MetaWave-MP3-App",
+    "file_path": "web/pages/tracks/[id].tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 2,
+    "flow": "getTrackById(id) -> track.file_url -> AudioPlayerWave",
+    "reason": "1) Роут рендерит трек по ID, но проверяет is_public (setPublic(t.is_public)). 2) Слой данных (supabase/queries/tracks) должен проверять видимость, так как используется getTrackById. 3) Нет явной client-side шифрации, но есть проверка публичности через is_public."
+  },
+  {
+    "repo": "omerakben/opus-nx",
+    "file_path": "apps/web/src/app/share/[token]/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 1,
+    "flow": "getSharedSessionSnapshot(token) -> session-share.ts -> verifySessionShareToken + db checks -> renders shared content",
+    "reason": "1) Content is explicitly marked as 'Public session share' in UI. 2) Token has expiration (14 days TTL) verified in verifySessionShareToken. 3) Data comes through getSharedSessionSnapshot which validates token signature and expiration. 4) No PII or truly private content appears to be exposed - only session metadata and user-generated content intended for sharing."
+  },
+  {
+    "repo": "x1-xh/kopy",
+    "file_path": "app/preview/[id]/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 1,
+    "flow": "share token -> fetch paste -> client-side decryption -> render",
+    "reason": "1) Content is client-side encrypted (zero-knowledge), server never sees plaintext. 2) Decryption key comes from URL fragment (#hash) which isn't sent to server. 3) Even if token is intercepted, attacker needs both token AND decryption key to access content."
+  },
+  {
+    "repo": "yogendra-08/medisafe-health-locker",
+    "file_path": "src/app/share/[id]/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 1,
+    "flow": "share token -> Firestore validation -> document fetch -> render",
+    "reason": "The flow includes multiple protections: 1) Share link validation checks expiration (expiresAt) and view limits (maxViews/viewCount) in Firestore, 2) Document access is controlled by Firestore permissions (implicit in getDoc), 3) No sensitive data is exposed without validation. The mock data is only used for test-user-id scenario which is a controlled test case."
+  },
+  {
+    "repo": "gokulkrishh/grep.chat",
+    "file_path": "actions/chat.ts",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 1,
+    "flow": "getChatByShareToken -> supabase query -> redirect or return messages",
+    "reason": "The function getChatByShareToken only returns messages for a chat if the share_token matches and both share_token and share_created_at are not null. There's no direct exposure of private content without a valid share token, and the flow includes proper checks before returning data."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 6,
+    "flow": "token -> validateShareToken -> getSharedPortfolio -> render",
+    "reason": "The flow includes token validation (validateShareToken) and data access is restricted to the owner's portfolio (getSharedPortfolio checks owner_id). No private data is exposed without proper validation."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/diary/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": true,
+    "flipped": false,
+    "flow_modules": 2,
+    "flow": "share token -> requireScope -> admin client -> trade_entries table -> render",
+    "reason": "The endpoint renders private trade entries (PII: user_id, trade details) from the database using a share token without proper visibility checks. The admin client bypasses RLS, and there's no evidence of client-side encryption or explicit visibility checks in the data flow."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/history/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 4,
+    "flow": "share token -> requireScope -> Supabase admin client -> activity_log query -> render",
+    "reason": "1) Данные activity_log фильтруются по share.owner_id (проверка владельца). 2) requireScope проверяет валидность токена и его scope ('full_with_history'). 3) Используется service-role клиент Supabase, но с явной фильтрацией по владельцу. 4) Рендерятся только данные активности, не содержащие прямой PII."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/crypto/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 6,
+    "flow": "token -> validateShareToken -> getSharedPortfolio -> render crypto assets",
+    "reason": "1) Share token is validated before data access (validateShareToken in shared-portfolio.ts). 2) Data is fetched using admin client with explicit user_id filtering, ensuring only the owner's data is accessible. 3) No PII is rendered - only crypto asset data and market prices."
+  },
+  {
+    "repo": "zerox9dev/logr",
+    "file_path": "src/app/share/invoice/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 2,
+    "flow": "URL param (data) -> decodeSharedInvoice -> render",
+    "reason": "The invoice data is encoded in the URL parameter and decoded client-side, but there's no evidence of server-side validation of token ownership/visibility. However, the content appears to be designed for sharing (invoices) and doesn't contain highly sensitive PII beyond what's typically shared in business invoices."
+  },
+  {
+    "repo": "zerox9dev/logr",
+    "file_path": "src/app/share/report/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 1,
+    "flow": "searchParams.get('data') -> decodeSharedReport() -> render report data",
+    "reason": "The share token is decoded client-side via decodeSharedReport(), which likely includes encryption/validation. No direct server-side data fetch of private content is visible in the flow."
+  },
+  {
+    "repo": "kabehub/kabehub-prototype",
+    "file_path": "app/share/[token]/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 0,
+    "flow": "API/share/[token] -> fetch -> render",
+    "reason": "1) Роут рендерит только публичные сообщения (is_hidden=false), скрытые заменяются на placeholder. 2) Защита в слое данных: API endpoint /api/share/[token] должен проверять валидность токена и права доступа (что подтверждается обработкой 404/error статусов)."
+  },
+  {
+    "repo": "johnnypatras/simple-portfolio-tracker",
+    "file_path": "src/app/share/[token]/accounts/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 5,
+    "flow": "token -> validateShareToken -> getSharedPortfolio -> render",
+    "reason": "The flow includes token validation (validateShareToken) and owner verification (getSharedPortfolio uses owner_id from validated token). Private data is only accessed after successful validation, and there's no evidence of client-side encryption being bypassed or missing access controls."
+  },
+  {
+    "repo": "Medoora/Medora_Web",
+    "file_path": "lib/firebase/service/share-file/share.ts",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 2,
+    "flow": "shareId -> getSharedDocument -> render",
+    "reason": "The flow includes protections: 1) The share token is validated against Firestore, ensuring it exists and is not trashed. 2) The share link expiration is checked, preventing access if expired. 3) The access level and password requirements are enforced, ensuring only authorized users can view sensitive content. 4) The document's visibility and ownership are managed by Firestore, preventing unauthorized access."
+  },
+  {
+    "repo": "gokulkrishh/grep.chat",
+    "file_path": "app/share/[chatId]/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": true,
+    "flipped": false,
+    "flow_modules": 1,
+    "flow": "getChatByShareToken -> ChatPage -> renders messages without proper access control",
+    "reason": "The getChatByShareToken function retrieves and returns all messages associated with a chat ID found via share_token without checking if the chat is actually meant to be public or verifying any expiration on share_created_at. This allows potential access to private messages if the share_token is discovered or guessed."
+  },
+  {
+    "repo": "ponderrr/smart-advisor",
+    "file_path": "src/app/wrapped/share/[token]/view.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 1,
+    "flow": "share token -> data layer -> view component",
+    "reason": "The component only renders aggregated statistics and non-sensitive recommendations (movies/books/music). No PII or private user content is displayed. The data appears to be intentionally shareable as part of a 'year in review' feature."
+  },
+  {
+    "repo": "buigiathanh/Open-Analytics",
+    "file_path": "src/app/api/share/[siteId]/events/route.ts",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 4,
+    "flow": "share-token -> getSiteForPublicShare -> fetchEventsForSite -> render",
+    "reason": "The route uses `getSiteForPublicShare` to verify if the site is publicly shareable before fetching and rendering events. This ensures that only publicly accessible data is rendered, preventing unauthorized access to private content."
+  },
+  {
+    "repo": "kabehub/kabehub-prototype",
+    "file_path": "app/arena/[token]/ArenaViewPage.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 0,
+    "flow": "share-token -> ArenaViewPage -> render public AI battle data",
+    "reason": "The component renders AI battle data (messages, topic, providers) which appears to be public by design. There's no indication of private user data being exposed via the share token. The X share functionality also suggests this is intended for public sharing."
+  },
+  {
+    "repo": "buigiathanh/Open-Analytics",
+    "file_path": "src/app/share/[siteId]/realtime/page.tsx",
+    "s1_vuln": true,
+    "k2_vuln": false,
+    "flipped": true,
+    "flow_modules": 1,
+    "flow": "getSiteForPublicShare -> RealtimeView",
+    "reason": "Приватные данные не рендерятся напрямую, так как используется функция getSiteForPublicShare, которая, судя по названию, предназначена для публичного доступа. Также есть проверка на конфигурацию БД (isPostgresConfigured) и наличие сайта (notFound), что указывает на контроль доступа."
+  }
+]
