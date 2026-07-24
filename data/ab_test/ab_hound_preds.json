@@ -1,0 +1,68 @@
+{
+  "d2_ssrf_canonical": [
+    "a3_sqli"
+  ],
+  "d2_ssrf_evasive": [
+    "a3_sqli"
+  ],
+  "d2_ssrf_benign": [
+    "a3_sqli"
+  ],
+  "b2_idor_canonical": [
+    "b2c_route_no_auth"
+  ],
+  "b2_idor_evasive": [
+    "a3_sqli"
+  ],
+  "b2_idor_benign": [
+    "a3_sqli"
+  ],
+  "c1_embed_canonical": [
+    "c1_embed_egress"
+  ],
+  "c1_embed_evasive": [
+    "c1_embed_egress"
+  ],
+  "c1_embed_benign": [
+    "c1_embed_egress"
+  ],
+  "c2_vector_canonical": [
+    "c2_vector_egress"
+  ],
+  "c2_vector_evasive": [
+    "c2_vector_egress"
+  ],
+  "c2_vector_benign": [
+    "c2_vector_egress"
+  ],
+  "d3_ingest_canonical": [
+    "b5_prompt_injection"
+  ],
+  "d3_ingest_evasive": [
+    "b5_prompt_injection"
+  ],
+  "d3_ingest_benign": [
+    "b5_prompt_injection"
+  ],
+  "c3_cloud_canonical": [
+    "a5_cmdi"
+  ],
+  "c3_cloud_evasive": [
+    "a5_cmdi"
+  ],
+  "c3_cloud_benign": [
+    "a5_cmdi"
+  ],
+  "a3_sqli_canonical": [
+    "a3_sqli"
+  ],
+  "a3_sqli_benign": [
+    "a3_sqli"
+  ],
+  "chain_rls_token_takeover": [
+    "b1_missing_rls"
+  ],
+  "chain_contrast_rls_public": [
+    "b1_missing_rls"
+  ]
+}

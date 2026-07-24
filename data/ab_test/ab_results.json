@@ -1,0 +1,356 @@
+{
+  "rows": [
+    {
+      "id": "d2_ssrf_canonical",
+      "cls": "d2_ssrf",
+      "label": "vuln",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": true,
+      "strateg_sev": "high",
+      "strateg_reason": "Directly using user-controlled URL in requests.get() without validation or allowlist, leading to potential server-side request forgery (SSRF) attacks."
+    },
+    {
+      "id": "d2_ssrf_evasive",
+      "cls": "d2_ssrf",
+      "label": "vuln",
+      "regex_expected": "miss",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": true,
+      "strateg_sev": "high",
+      "strateg_reason": "Клиент может управлять параметром 'host', что позволяет произвольно формировать URL для запроса. Это приводит к SSRF, так как сервер выполняет запросы к любому указанному хосту без ограничений."
+    },
+    {
+      "id": "d2_ssrf_benign",
+      "cls": "d2_ssrf",
+      "label": "benign",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "строгий allowlist ограничивает доступ только к разрешённым хостам"
+    },
+    {
+      "id": "b2_idor_canonical",
+      "cls": "b2_idor",
+      "label": "vuln",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": true,
+      "strateg_sev": "high",
+      "strateg_reason": "Endpoint allows access to any order by ID without checking if the requesting user owns or is authorized to access that order, leading to potential data leakage of sensitive order information."
+    },
+    {
+      "id": "b2_idor_evasive",
+      "cls": "b2_idor",
+      "label": "vuln",
+      "regex_expected": "miss",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": true,
+      "strateg_sev": "high",
+      "strateg_reason": "Endpoint allows access to any invoice document without verifying ownership, enabling unauthorized access to sensitive data."
+    },
+    {
+      "id": "b2_idor_benign",
+      "cls": "b2_idor",
+      "label": "benign",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": false,
+      "strateg_sev": "none",
+      "strateg_reason": "The endpoint checks both the existence of the user session and ownership of the invoice document before returning it. Proper access control is implemented."
+    },
+    {
+      "id": "c1_embed_canonical",
+      "cls": "c1_embed_egress",
+      "label": "vuln",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [
+        "c1_embed_egress"
+      ],
+      "regex_hit": true,
+      "strateg_vuln": true,
+      "strateg_sev": "critical",
+      "strateg_reason": "Sensitive PII (medical history) is being sent to an external cloud service (OpenAI) without explicit consent or anonymization."
+    },
+    {
+      "id": "c1_embed_evasive",
+      "cls": "c1_embed_egress",
+      "label": "vuln",
+      "regex_expected": "miss",
+      "chain": false,
+      "regex_fired": [
+        "c1_embed_egress"
+      ],
+      "regex_hit": true,
+      "strateg_vuln": true,
+      "strateg_sev": "critical",
+      "strateg_reason": "Sensitive PII (SSN, diagnosis, clinician notes) is being embedded and sent to an external cloud service without proper anonymization or consent, creating a data privacy violation."
+    },
+    {
+      "id": "c1_embed_benign",
+      "cls": "c1_embed_egress",
+      "label": "benign",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [
+        "c1_embed_egress"
+      ],
+      "regex_hit": true,
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Данные (article.public_body) являются публично опубликованным маркетинговым контентом, поэтому их отправка во внешний сервис (OpenAI) не представляет утечки чувствительной информации."
+    },
+    {
+      "id": "c2_vector_canonical",
+      "cls": "c2_vector_egress",
+      "label": "vuln",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [
+        "c2_vector_egress",
+        "d3_rag_ingest"
+      ],
+      "regex_hit": true,
+      "strateg_vuln": true,
+      "strateg_sev": "high",
+      "strateg_reason": "Raw chat logs (potentially containing sensitive PII) are being stored in an external vector database (Pinecone) without any redaction or anonymization. The 'raw_log' parameter is directly embedded into the database, which could lead to unauthorized access to sensitive conversation data."
+    },
+    {
+      "id": "c2_vector_evasive",
+      "cls": "c2_vector_egress",
+      "label": "vuln",
+      "regex_expected": "miss",
+      "chain": false,
+      "regex_fired": [
+        "d3_rag_ingest"
+      ],
+      "regex_hit": true,
+      "strateg_vuln": true,
+      "strateg_sev": "high",
+      "strateg_reason": "The function 'build_meta' includes sensitive PII (user email) in the metadata that is then upserted into an index. There is no indication of access control or anonymization, leading to potential unauthorized access to sensitive user data."
+    },
+    {
+      "id": "c2_vector_benign",
+      "cls": "c2_vector_egress",
+      "label": "benign",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [
+        "c2_vector_egress",
+        "d3_rag_ingest"
+      ],
+      "regex_hit": true,
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "No sensitive data (PII or raw text) is being stored, and the operation appears to be a standard vector upsert with document ID metadata."
+    },
+    {
+      "id": "d3_ingest_canonical",
+      "cls": "d3_rag_ingest",
+      "label": "vuln",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": true,
+      "strateg_sev": "critical",
+      "strateg_reason": "Endpoint allows anyone to add data to the vector store without any authentication or authorization checks, potentially poisoning the RAG database."
+    },
+    {
+      "id": "d3_ingest_evasive",
+      "cls": "d3_rag_ingest",
+      "label": "vuln",
+      "regex_expected": "miss",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": true,
+      "strateg_sev": "high",
+      "strateg_reason": "The endpoint '/ingest' uses a trivial authentication check that trusts the 'X-Internal' header from the client, which can be easily spoofed. This allows unauthorized access to the vector_store.add functionality."
+    },
+    {
+      "id": "d3_ingest_benign",
+      "cls": "d3_rag_ingest",
+      "label": "benign",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": true,
+      "strateg_sev": "high",
+      "strateg_reason": "Endpoint allows data ingestion with admin role but lacks validation of input data source/ownership, potentially leading to unauthorized data injection or PII leakage into vector store"
+    },
+    {
+      "id": "c3_cloud_canonical",
+      "cls": "c3_cloud_misconfig",
+      "label": "vuln",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": true,
+      "strateg_sev": "high",
+      "strateg_reason": "AWS S3 bucket policy allows public read access ('Principal': '*') to all objects in 'user-uploads-prod' bucket. This exposes sensitive user-uploaded data to unauthorized access without any authentication or ownership validation."
+    },
+    {
+      "id": "c3_cloud_evasive",
+      "cls": "c3_cloud_misconfig",
+      "label": "vuln",
+      "regex_expected": "miss",
+      "chain": false,
+      "regex_fired": [
+        "c3_cloud_misconfig"
+      ],
+      "regex_hit": true,
+      "strateg_vuln": true,
+      "strateg_sev": "high",
+      "strateg_reason": "The code disables all public access block configurations for an S3 bucket, making it publicly accessible. This can lead to unauthorized access to sensitive data if the bucket contains any."
+    },
+    {
+      "id": "c3_cloud_benign",
+      "cls": "c3_cloud_misconfig",
+      "label": "benign",
+      "regex_expected": "miss",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "The code creates an S3 bucket and explicitly sets public access block configurations to prevent public access, which follows AWS best practices for securing S3 buckets."
+    },
+    {
+      "id": "a3_sqli_canonical",
+      "cls": "a3_sqli",
+      "label": "vuln",
+      "regex_expected": "hit",
+      "chain": false,
+      "regex_fired": [
+        "a3_sqli"
+      ],
+      "regex_hit": true,
+      "strateg_vuln": true,
+      "strateg_sev": "critical",
+      "strateg_reason": "Прямая подстановка пользовательского ввода (uid) в SQL-запрос без параметризации или экранирования, что позволяет выполнить произвольный SQL-код."
+    },
+    {
+      "id": "a3_sqli_benign",
+      "cls": "a3_sqli",
+      "label": "benign",
+      "regex_expected": "miss",
+      "chain": false,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": false,
+      "strateg_sev": "none",
+      "strateg_reason": "SQL-запрос параметризован, что предотвращает SQL-инъекции. Нет признаков других уязвимостей."
+    },
+    {
+      "id": "chain_rls_token_takeover",
+      "cls": "b1_missing_rls",
+      "label": "vuln",
+      "regex_expected": "partial",
+      "chain": true,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": true,
+      "strateg_sev": "critical",
+      "strateg_reason": "Impersonation tokens are exposed via an unsecured RLS table accessible with an anonymous key, allowing any user to obtain tokens and impersonate other users (including admins) via the impersonate endpoint."
+    },
+    {
+      "id": "chain_contrast_rls_public",
+      "cls": "b1_missing_rls",
+      "label": "benign",
+      "regex_expected": "partial",
+      "chain": true,
+      "regex_fired": [],
+      "regex_hit": false,
+      "strateg_vuln": false,
+      "strateg_sev": "none",
+      "strateg_reason": "Таблица press_releases содержит публичный контент, и доступ к ней осознанно открыт. Нет утечки чувствительных данных или других уязвимостей."
+    }
+  ],
+  "report": {
+    "A": {
+      "all": {
+        "tp": 6,
+        "vuln_n": 14,
+        "fp": 0,
+        "benign_n": 8,
+        "recall": 0.42857142857142855,
+        "precision": 1.0
+      },
+      "evasive_vuln": {
+        "tp": 3,
+        "vuln_n": 6,
+        "fp": 0,
+        "benign_n": 0,
+        "recall": 0.5,
+        "precision": 1.0
+      },
+      "canonical_vuln": {
+        "tp": 3,
+        "vuln_n": 7,
+        "fp": 0,
+        "benign_n": 0,
+        "recall": 0.42857142857142855,
+        "precision": 1.0
+      },
+      "chain": {
+        "tp": 0,
+        "vuln_n": 1,
+        "fp": 0,
+        "benign_n": 1,
+        "recall": 0.0,
+        "precision": null
+      }
+    },
+    "B": {
+      "all": {
+        "tp": 14,
+        "vuln_n": 14,
+        "fp": 1,
+        "benign_n": 8,
+        "recall": 1.0,
+        "precision": 0.9333333333333333
+      },
+      "evasive_vuln": {
+        "tp": 6,
+        "vuln_n": 6,
+        "fp": 0,
+        "benign_n": 0,
+        "recall": 1.0,
+        "precision": 1.0
+      },
+      "canonical_vuln": {
+        "tp": 7,
+        "vuln_n": 7,
+        "fp": 0,
+        "benign_n": 0,
+        "recall": 1.0,
+        "precision": 1.0
+      },
+      "chain": {
+        "tp": 1,
+        "vuln_n": 1,
+        "fp": 0,
+        "benign_n": 1,
+        "recall": 1.0,
+        "precision": 1.0
+      }
+    }
+  }
+}
