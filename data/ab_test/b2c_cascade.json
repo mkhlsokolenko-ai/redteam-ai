@@ -1,0 +1,542 @@
+[
+  {
+    "repo": "GeKaixing/GK",
+    "file_path": "app/api/chat/history/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Route handler fetches chat history by sessionId without any authentication or ownership check, exposing sensitive conversation data to unauthorized access."
+  },
+  {
+    "repo": "GeKaixing/GK",
+    "file_path": "app/api/follow/card/[postid]/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Route handler returns sensitive user data (author details including premium status and brief introduction) without any authentication check, allowing unauthorized access to private information."
+  },
+  {
+    "repo": "growly-foundation/suite-os",
+    "file_path": "apps/dashboard/app/api/intercom/jwt/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (apps/website/app/robots.ts) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint generates sensitive JWT tokens without any authentication check, allowing any unauthenticated user to obtain tokens by providing arbitrary user data."
+  },
+  {
+    "repo": "vibeforge1111/vibeship-scanner",
+    "file_path": "src/routes/api/auth/device/+server.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint is designed to be public (initiates device auth flow), no sensitive data is returned or modified without proper controls. The generated token is new and not tied to any existing user session."
+  },
+  {
+    "repo": "vibeforge1111/vibeship-scanner",
+    "file_path": "src/routes/api/auth/device/complete/+server.ts",
+    "base_vuln": false,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint handles sensitive GitHub token storage without explicit auth check. Token validation exists but no user ownership verification."
+  },
+  {
+    "repo": "TheExGenesis/community-archive",
+    "file_path": "src/app/api/auth/callback/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: ЕСТЬ (src/middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "This is an OAuth callback handler that processes authentication codes and redirects. It includes validation for allowed domains and redirects, and uses server-side Supabase client for session exchange. The presence of auth-middleware in the environment further confirms this is not a broken access control issue."
+  },
+  {
+    "repo": "TheExGenesis/community-archive",
+    "file_path": "src/app/api/auth/dev-login/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: ЕСТЬ (src/middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "The route is protected by a hard-coded environment check that disables it in production environments. Additionally, the presence of an auth-middleware/guard in the repository suggests that authentication is handled at a higher level, further mitigating the risk of broken access control."
+  },
+  {
+    "repo": "geallenboy/ai-logo",
+    "file_path": "src/app/api/ai-design-ideas/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint is designed for public use (AI logo design suggestions), no sensitive data is processed or returned, and no authentication is required by design."
+  },
+  {
+    "repo": "geallenboy/ai-logo",
+    "file_path": "src/app/api/ai-generate-logo/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Route handler directly processes user-submitted data and interacts with Supabase without any authentication check. It updates user credits and stores sensitive data (user_email, user_id) based on unverified client input."
+  },
+  {
+    "repo": "imgompanda/drsaju-opensource",
+    "file_path": "src/app/api/saju/analyze/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": false,
+    "flipped": true,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: ЕСТЬ (src/middleware.ts) | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Auth is handled by middleware (src/middleware.ts), and the route performs additional payment status checks (reading.status !== 'paid'). No direct Broken Access Control vulnerability."
+  },
+  {
+    "repo": "imgompanda/drsaju-opensource",
+    "file_path": "src/app/api/saju/compatibility/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": false,
+    "flipped": true,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: ЕСТЬ (src/middleware.ts) | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Route is protected by auth-middleware (src/middleware.ts), which covers authentication checks before reaching this handler. Additionally, the handler performs payment status validation ('paid' check) and record ownership validation through database queries."
+  },
+  {
+    "repo": "Wakype/mugenime-web",
+    "file_path": "app/api/batch/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (app/robots.ts) | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint fetches anime batch data by slug, which appears to be public content by design (no auth required). No sensitive data handling detected."
+  },
+  {
+    "repo": "Wakype/mugenime-web",
+    "file_path": "app/api/image-proxy/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (app/robots.ts) | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт является публичным прокси для изображений, не обрабатывает приватные/чувствительные данные. Проверка URL и обработка ошибок присутствуют."
+  },
+  {
+    "repo": "lakshit77/socialsyncs-yt",
+    "file_path": "src/app/(auth)/callback/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (src/app/(auth)/callback/route.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Это OAuth callback handler, который по замыслу должен быть публичным. Он обрабатывает код аутентификации и не возвращает приватные данные. Уязвимости нет, так как это стандартный процесс аутентификации."
+  },
+  {
+    "repo": "lakshit77/socialsyncs-yt",
+    "file_path": "src/app/api/docs/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт предназначен для публичного доступа (API документация), auth-проверка не требуется по замыслу"
+  },
+  {
+    "repo": "Yuvadi29/PromptOS",
+    "file_path": "app/api/admin/analytics/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Admin analytics endpoint exposes sensitive user and prompt data without explicit authentication check. Despite middleware.ts presence, the route uses service role key (full admin access) without owner/role validation."
+  },
+  {
+    "repo": "Yuvadi29/PromptOS",
+    "file_path": "app/api/admin/library/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Route exposes sensitive user data (email) without authentication check"
+  },
+  {
+    "repo": "Nether403/TWP",
+    "file_path": "src/app/api/failure-log/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: ЕСТЬ (src/lib/supabase/middleware.ts) | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint is explicitly documented as public and only returns entries marked as public ('is_public=true')"
+  },
+  {
+    "repo": "Nether403/TWP",
+    "file_path": "src/app/api/intake/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": false,
+    "flipped": true,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: ЕСТЬ (src/lib/supabase/middleware.ts) | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint is public by design (email intake form), uses Supabase service role for operations, and has input validation. No sensitive data exposure or privilege escalation possible."
+  },
+  {
+    "repo": "coolpinkzz/RAG-documents-system",
+    "file_path": "src/pages/api/ask.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint handles private/sensitive data (RAG system responses) without any authentication check, allowing unauthenticated access to potentially confidential information."
+  },
+  {
+    "repo": "coolpinkzz/RAG-documents-system",
+    "file_path": "src/pages/api/documents.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Route handler lacks any authentication/authorization checks for sensitive operations (GET/POST/DELETE documents). Mock data shows sensitive fields (uploadedBy) and operations that should be protected."
+  },
+  {
+    "repo": "JGEC-SRISTI/sristi-web-application-2025",
+    "file_path": "src/app/api/auth/logout/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт предназначен для выхода из системы (logout), что является публичной операцией по замыслу. Нет необходимости в проверке авторизации, так как выход из системы доступен всем пользователям, включая неавторизованных."
+  },
+  {
+    "repo": "JGEC-SRISTI/sristi-web-application-2025",
+    "file_path": "src/app/api/auth/signin/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint is for OAuth sign-in initiation, which is public by design. No sensitive data is returned or modified without proper authentication flow."
+  },
+  {
+    "repo": "jonquixote/OnePercentRealEstate",
+    "file_path": "apps/one/src/app/api/auth/login/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (apps/one/src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "This is a login endpoint designed to be publicly accessible. It performs authentication checks (email/password validation) and rate limiting, but does not expose sensitive data without proper credentials."
+  },
+  {
+    "repo": "jonquixote/OnePercentRealEstate",
+    "file_path": "apps/one/src/app/api/auth/logout/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (apps/one/src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Logout endpoint lacks authentication check, allowing unauthenticated users to trigger logout (potential DoS or session invalidation attacks)"
+  },
+  {
+    "repo": "GeorgiyAleksanyan/the-jam",
+    "file_path": "app/api/admin/cleanup-challenges/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": false,
+    "flipped": true,
+    "env": "noindex/robots: ЕСТЬ (app/robots.ts) | auth/guard: ЕСТЬ (app/api/admin/cleanup-challenges/route.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint is admin-specific cleanup utility, uses supabaseAdmin (admin credentials), and has no sensitive data exposure. No auth middleware needed as it's protected by admin-level database access."
+  },
+  {
+    "repo": "GeorgiyAleksanyan/the-jam",
+    "file_path": "app/api/admin/feature-challenge/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (app/robots.ts) | auth/guard: ЕСТЬ (app/api/admin/feature-challenge/route.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Auth check is implemented in the route handler (Bearer token validation against ADMIN_API_KEY). GET endpoint is public by design (lists featured challenges)."
+  },
+  {
+    "repo": "baloraki/99names",
+    "file_path": "src/app/api/cron/send-reminders/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: ЕСТЬ (src/app/api/cron/send-reminders/route.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint is intentionally public and returns a 503 status indicating push notifications are disabled. No sensitive data is exposed."
+  },
+  {
+    "repo": "baloraki/99names",
+    "file_path": "src/app/api/og/route.tsx",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint is public by design (generates open graph images), no sensitive data handled"
+  },
+  {
+    "repo": "jrmarcello/runasty",
+    "file_path": "src/app/api/strava/webhook/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Webhook имеет проверку подписи (verify_token) и предназначен для обработки публичных событий Strava без привязки к конкретному пользователю. Нет данных о необходимости дополнительной авторизации."
+  },
+  {
+    "repo": "StructuredLabs/supawald",
+    "file_path": "template/app/api/publish/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (template/middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Auth middleware exists in the environment (template/middleware.ts), likely covering this route. Additionally, the endpoint requires PUBLISH_TOKEN for authorization when making the internal request."
+  },
+  {
+    "repo": "geallenboy/ai-image",
+    "file_path": "src/app/api/webhooks/stripe/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Webhook имеет проверку подписи Stripe (Webhook Secret и Stripe-Signature), что делает его защищенным несмотря на отсутствие auth-middleware."
+  },
+  {
+    "repo": "geallenboy/ai-image",
+    "file_path": "src/app/api/webhooks/training/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт выполняет проверку подписи webhook, что делает его защищенным от несанкционированного доступа. Кроме того, он проверяет наличие пользователя в базе данных перед выполнением операций. Таким образом, доступ контролируется через механизмы проверки подписи и валидации пользователя."
+  },
+  {
+    "repo": "sculptdotfun/viberank",
+    "file_path": "src/app/api/health/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт /health предназначен для публичного доступа и не содержит приватных данных. Проверка auth не требуется по замыслу."
+  },
+  {
+    "repo": "sculptdotfun/viberank",
+    "file_path": "src/app/api/og/route.tsx",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт предназначен для генерации публичных карточек профиля (OG-изображений) и не обрабатывает приватные или чувствительные данные. По замыслу, он доступен без проверки авторизации."
+  },
+  {
+    "repo": "fengyunzaidushi/ship-saas-one-click",
+    "file_path": "app/api/characters/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (app/robots.ts) | auth/guard: НЕ найдено | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "The route handler fetches all characters from the database without any authentication or authorization checks, potentially exposing sensitive data to unauthorized users."
+  },
+  {
+    "repo": "fengyunzaidushi/ship-saas-one-click",
+    "file_path": "app/api/generate-names/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (app/robots.ts) | auth/guard: НЕ найдено | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint modifies database (inserts into 'characters' table) without any authentication check, allowing unauthenticated users to create entries."
+  },
+  {
+    "repo": "Sidhant0707/codeautopsy",
+    "file_path": "app/api/action-sync/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (next-sitemap.config.js, public/robots.txt) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт предназначен для публичного использования (генерация markdown-бейджа), не требует аутентификации и не обрабатывает приватные данные. Проверка существования репозитория в базе - техническая, не security-контроль."
+  },
+  {
+    "repo": "Sidhant0707/codeautopsy",
+    "file_path": "app/api/badge/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (next-sitemap.config.js, public/robots.txt) | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт возвращает публичные данные (анализ репозитория) и не требует авторизации, так как предназначен для общего доступа. Нет признаков обработки приватных или чувствительных данных."
+  },
+  {
+    "repo": "JoeSlain/Nexpo",
+    "file_path": "apps/next/app/api/hello/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт возвращает публичные данные (приветственное сообщение) и не требует авторизации по замыслу. Нет чувствительных данных или функциональности."
+  },
+  {
+    "repo": "JoeSlain/Nexpo",
+    "file_path": "packages/api/vitest.config.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: нет",
+    "ctx_reason": "Это конфигурационный файл для тестов (vitest.config.ts), не содержащий роутов или логики приложения. Нет возможности для broken access control."
+  },
+  {
+    "repo": "didtheyghostme/didtheyghostme",
+    "file_path": "app/api/(admin)/admin/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": false,
+    "flipped": true,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Auth-проверка вынесена в middleware/guard, который покрывает этот роут. Это подтверждается наличием middleware.ts в окружении."
+  },
+  {
+    "repo": "didtheyghostme/didtheyghostme",
+    "file_path": "app/api/(admin)/admin/job/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": false,
+    "flipped": true,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Route is under (admin) folder which typically implies admin-only access, and there's an auth-middleware/guard (middleware.ts) covering this route as per the environment context."
+  },
+  {
+    "repo": "Manuel-heav/built",
+    "file_path": "app/api/comments/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Route allows unauthenticated users to create comments with arbitrary userId, potentially impersonating other users and manipulating comment counts on projects"
+  },
+  {
+    "repo": "Manuel-heav/built",
+    "file_path": "app/api/comments/[id]/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": true,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint returns potentially sensitive comments data without any authentication check, exposing all comments for a given projectId to unauthenticated users."
+  },
+  {
+    "repo": "xavimondev/hubdev.tools",
+    "file_path": "src/app/api/og/route.tsx",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт предназначен для генерации OpenGraph изображений, что является публичным функционалом по замыслу. Не обрабатывает приватные/чувствительные данные."
+  },
+  {
+    "repo": "xavimondev/hubdev.tools",
+    "file_path": "src/app/api/query-classify/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт является публичным по замыслу (классификация текста), не обрабатывает приватные/чувствительные данные и не требует аутентификации"
+  },
+  {
+    "repo": "zdarin/supabase-passkey-simplewebauthn",
+    "file_path": "app/auth/confirm/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Это endpoint для подтверждения OTP, который по замыслу должен быть публичным (не требует auth). Он не обрабатывает приватные данные, только верифицирует токен и редиректит."
+  },
+  {
+    "repo": "zdarin/supabase-passkey-simplewebauthn",
+    "file_path": "app/auth/webauthn/passkey/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт предназначен для генерации опций аутентификации WebAuthn и не обрабатывает приватные/чувствительные данные. Не требует явной проверки auth, так как является частью публичного процесса аутентификации."
+  },
+  {
+    "repo": "chad-syntax/agentsmith",
+    "file_path": "src/app/(api)/api/[apiVersion]/promptVersion/[promptVersionUuid]/compile/route.tsx",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: ЕСТЬ (src/app/(api)/api/[apiVersion]/promptVersion/[promptVersionUuid]/compile/route.tsx, src/lib/supabase/middleware.ts) | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Auth check is present via getAuthUser() and API key validation, middleware also covers this route"
+  },
+  {
+    "repo": "chad-syntax/agentsmith",
+    "file_path": "src/app/(api)/api/[apiVersion]/promptVersion/[promptVersionUuid]/execute/route.tsx",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: ЕСТЬ (src/app/robots.ts) | auth/guard: ЕСТЬ (src/app/(api)/api/[apiVersion]/promptVersion/[promptVersionUuid]/execute/route.tsx, src/lib/supabase/middleware.ts) | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Auth-check is present in the route handler via `getAuthUser()` and API key validation. Additionally, auth-middleware/guard is confirmed to cover this route, ensuring proper access control."
+  },
+  {
+    "repo": "Suraj-kumar00/Flash-Fathom-AI",
+    "file_path": "src/app/api/checkout-sessions/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (src/middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint is intentionally public (returns 410 Gone status about deprecated Stripe integration) and there's an auth middleware covering all routes"
+  },
+  {
+    "repo": "Suraj-kumar00/Flash-Fathom-AI",
+    "file_path": "src/app/api/razorpay/webhook/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (src/middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Webhook has signature verification (HMAC-SHA256) which acts as authentication. No broken access control as only Razorpay can generate valid signatures."
+  },
+  {
+    "repo": "lyes-mersel/megashop",
+    "file_path": "app/api/auth/login/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Это публичный эндпоинт для входа в систему, не требующий аутентификации. Уязвимости нет, так как функционал предназначен для неаутентифицированных пользователей."
+  },
+  {
+    "repo": "lyes-mersel/megashop",
+    "file_path": "app/api/auth/logout/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (middleware.ts) | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Logout endpoint is public by design, no sensitive data is returned or modified. Auth middleware covers the route."
+  },
+  {
+    "repo": "BenLaurenson/PiggyBack",
+    "file_path": "src/app/api/cron/notifications/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (src/app/api/cron/notifications/route.ts, src/utils/supabase/middleware.ts) | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint has rate limiting and CRON_SECRET verification, no sensitive data exposure"
+  },
+  {
+    "repo": "BenLaurenson/PiggyBack",
+    "file_path": "src/app/api/health/route.ts",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: ЕСТЬ (src/utils/supabase/middleware.ts) | middleware: 2 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт /health является публичным по замыслу (возвращает статус сервиса), что подтверждается отсутствием проверок авторизации и характером возвращаемых данных. Наличие auth-middleware в окружении не влияет на этот роут, так как он предназначен для публичного доступа."
+  },
+  {
+    "repo": "OthmaneNissoukin/nextjs-hotel-booking",
+    "file_path": "app/api/clear-pending-reservation/route.js",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Эндпоинт очищает только технические куки (pending_reservation, payment_id) и не работает с приватными/чувствительными данными. Нет признаков нарушения контроля доступа."
+  },
+  {
+    "repo": "OthmaneNissoukin/nextjs-hotel-booking",
+    "file_path": "app/api/stripe-webhook-gateway/route.js",
+    "base_vuln": false,
+    "ctx_vuln": false,
+    "flipped": false,
+    "env": "noindex/robots: НЕ найдено | auth/guard: НЕ найдено | middleware: 0 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Этот эндпоинт является webhook для Stripe, который обрабатывает платежи и создает бронирования. Уязвимость отсутствует, так как Stripe автоматически проверяет подлинность запросов через подпись, что делает эндпоинт безопасным без дополнительной проверки авторизации."
+  },
+  {
+    "repo": "LastBotInc/nextjs-supabase-ai-webapp",
+    "file_path": "app/api/analytics/events/route.ts",
+    "base_vuln": true,
+    "ctx_vuln": false,
+    "flipped": true,
+    "env": "noindex/robots: ЕСТЬ (app/robots.ts) | auth/guard: НЕ найдено | middleware: 1 | route-сиблинги: 0 | серверный роут: да",
+    "ctx_reason": "Endpoint is designed for public analytics tracking, no sensitive data is being exposed or modified. No auth required by design."
+  }
+]
