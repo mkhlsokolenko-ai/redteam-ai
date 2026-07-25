@@ -1,0 +1,26 @@
+{
+  "val": {
+    "n": 61,
+    "parsed": 56,
+    "unparsed": 5,
+    "accuracy": 0.804,
+    "precision": 0.767,
+    "recall": 0.852,
+    "tp": 23,
+    "tn": 22,
+    "fp": 7,
+    "fn": 4
+  },
+  "test_heldout_real": {
+    "n": 61,
+    "parsed": 51,
+    "unparsed": 10,
+    "accuracy": 0.745,
+    "precision": 0.8,
+    "recall": 0.714,
+    "tp": 20,
+    "tn": 18,
+    "fp": 5,
+    "fn": 8
+  }
+}
