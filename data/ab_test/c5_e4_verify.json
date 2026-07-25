@@ -147,10 +147,31 @@
   {
     "repo": "johnnypatras/simple-portfolio-tracker",
     "file_path": "src/app/share/[token]/accounts/page.tsx",
-    "verdict": "ERR",
-    "why": "<urlopen error [WinError 10060] Попытка установить соединение была безуспешной, ",
-    "conditions": {},
-    "model_reason": "<urlopen error [WinError 10060] Попытка установить соединение была безуспешной, т.к. от другого компьютера за требуемое время не получен нужный отклик, или было разорвано уже установленное соединение из-за неверного отклика уже подключенного компьютера>"
+    "verdict": "UNCERTAIN",
+    "why": "не хватает улик по части условий (static-предел)",
+    "conditions": {
+      "renders_private_by_token": {
+        "holds": true,
+        "evidence": "page.tsx: const data = await getSharedPortfolio(token); ... <AccountsView institutions={institutions} cryptoAssets={cryptoAssets} ... /> — рендерит портфель/PII владельца по токену"
+      },
+      "no_crawl_protection": {
+        "holds": true,
+        "evidence": "нет в bundle — noindex/X-Robots-Tag не найдено (окружение: noindex/robots НЕ найдено)"
+      },
+      "no_ownership_check": {
+        "holds": "unknown",
+        "evidence": "shared-portfolio.ts: const share = await validateShareToken(token); if (!share) return null; — валидация токена есть, но код validateShareToken (проверка expire/revoke/visibility) не в bundle"
+      },
+      "no_client_encryption": {
+        "holds": true,
+        "evidence": "shared-portfolio.ts: admin.from(\"...\").select(\"*\").eq(\"user_id\", userId) и page.tsx передаёт открытые данные в AccountsView — сервер видит открытый контент, шифрования на клиенте нет"
+      },
+      "publicly_reachable_no_auth": {
+        "holds": true,
+        "evidence": "page.tsx: export default async function SharedAccountsPage({params}) — публичный share-роут без auth/guard (окружение: auth/guard НЕ найдено)"
+      }
+    },
+    "model_reason": "Публичный share-роут рендерит приватный портфель (PII) по токену без индекс-защиты и без клиентского шифрования. Утечка вероятна, но фактическая проверка владельца/срока действия скрыта в validateShareToken, отсутствующем в bundle → no_ownership_check=unknown."
   },
   {
     "repo": "gokulkrishh/grep.chat",

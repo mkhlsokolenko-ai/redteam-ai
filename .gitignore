@@ -53,6 +53,8 @@ data/candidates/candidates-sweep*.csv
 
 # Размеченные примеры (растут, содержат код) — не версионируем
 data/labeled/
+# НО: E4-verified ground-truth метки (невосстановимы, малы) — версионируем
+!data/labeled/verified_e4.jsonl
 
 # Публичный счётчик — регенерируется из tools/stats/public_counter.py
 data/stats/
