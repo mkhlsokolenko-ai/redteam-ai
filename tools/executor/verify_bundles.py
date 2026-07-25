@@ -53,6 +53,7 @@ def main():
     m.eval()
 
     out, conf, ref, bad = [], 0, 0, 0
+    agree = 0  # согласие с teacher-меткой (если есть)
     for i, r in enumerate(rows, 1):
         user = f"// класс-кандидат: {r['class']}\n" + r.get("bundle_text", "")[:8000] + TAIL
         msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
@@ -69,13 +70,18 @@ def main():
         rsn = ""
         mr = re.search(r'"reason"\s*:\s*"([^"]*)"', gen)
         if mr: rsn = mr.group(1)
-        out.append({"repo": r["repo"], "class": r["class"], "verdict": verdict, "reason": rsn})
-        print(f"[{i}/{len(rows)}] {verdict:10} {r['class']:20} {r['repo']}", flush=True)
+        tl = r.get("teacher_label")
+        if pred is not None and tl in ("vulnerable", "safe"):
+            if (pred and tl == "vulnerable") or (not pred and tl == "safe"):
+                agree += 1
+        out.append({"repo": r["repo"], "class": r["class"], "verdict": verdict,
+                    "teacher": tl, "reason": rsn})
+        print(f"[{i}/{len(rows)}] {verdict:10} teacher={str(tl)[:4]:4} {r['class']:20} {r['repo']}", flush=True)
 
     json.dump(out, open("fat_verdicts.json", "w"), ensure_ascii=False, indent=2)
-    print(f"\n=== ИТОГ (дообученный верификатор на 30 жирных confirmed-vuln) ===")
+    print(f"\n=== ИТОГ ===")
     print(f"CONFIRMED {conf} · REFUTED {ref} · UNPARSED {bad}")
-    print(f"(teacher=deepseek считал ВСЕ vuln; наш верификатор — независимая проверка)")
+    print(f"согласие с teacher (deepseek): {agree}/{len(rows)-bad}")
 
 
 if __name__ == "__main__":
