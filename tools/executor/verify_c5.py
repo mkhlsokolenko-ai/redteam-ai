@@ -18,7 +18,8 @@ data-flow PoC (не удар по живому апу).
   E publicly_reachable_no_auth — путь публично достижим без auth
 Любая ЗАЩИТА с цитатой (B/C/D/E = false, или A=false) → REFUTED. Нехватка улик → UNCERTAIN.
 
-Независимый верификатор: VERIFIER_MODEL (default anthropic/claude-opus-4.8), != Стратег(deepseek).
+Независимый верификатор: VERIFIER_MODEL (default deepseek-r1-0528, reasoner) !=
+Стратег (deepseek-chat). Оба deepseek (биллинг), но разные модели -> независимость сохранена.
 
 Вход:  data/ab_test/c5_k2.json (берём СПОРНЫЕ: k2_vuln OR bundle-пуст OR спекулятивный reason)
 Выход: data/ab_test/c5_e4_verify.json + сводка
@@ -38,7 +39,7 @@ K2J = ROOT / "data" / "ab_test" / "c5_k2.json"
 OUT = ROOT / "data" / "ab_test" / "c5_e4_verify.json"
 CACHE = ROOT / "data" / "ab_test" / "e4_verify_cache.json"
 BASE = os.environ.get("ROUTERAI_BASE_URL", "https://routerai.ru/api/v1").rstrip("/")
-MODEL = os.environ.get("VERIFIER_MODEL", "anthropic/claude-opus-4.8")
+MODEL = os.environ.get("VERIFIER_MODEL", "deepseek/deepseek-r1-0528")
 KEY = os.environ.get("ROUTERAI_API_KEY", "")
 
 SPEC = re.compile(r"судя по назв|по названию|likely|appears to|probably|предназначен|"

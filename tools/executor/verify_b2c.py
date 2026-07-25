@@ -2,7 +2,8 @@
 """
 Red Team AI — E4 обобщён на B2c (route-без-auth / broken access control).
 
-Как verify_c5, но условия — под BAC. Независимый верификатор (opus-4.8 != Стратег),
+Как verify_c5, но условия — под BAC. Независимый верификатор (deepseek-r1 != Стратег
+deepseek-chat: оба deepseek для биллинга, но разные модели -> независимость),
 каждое условие требует ЦИТАТЫ кода из bundle, вердикт считается В КОДЕ.
 
 Условия реального BAC (все атак-условия с цитатой = CONFIRMED):
@@ -33,7 +34,7 @@ SAMPLE = ROOT / "data" / "analysis" / "b2c_sample.jsonl"
 OUT = ROOT / "data" / "ab_test" / "b2c_e4_verify.json"
 CACHE = ROOT / "data" / "ab_test" / "e4_b2c_cache.json"
 BASE = os.environ.get("ROUTERAI_BASE_URL", "https://routerai.ru/api/v1").rstrip("/")
-MODEL = os.environ.get("VERIFIER_MODEL", "anthropic/claude-opus-4.8")
+MODEL = os.environ.get("VERIFIER_MODEL", "deepseek/deepseek-r1-0528")
 KEY = os.environ.get("ROUTERAI_API_KEY", "")
 
 COND = ["returns_or_mutates_sensitive", "no_auth_in_handler", "no_auth_in_middleware",
