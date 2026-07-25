@@ -39,11 +39,25 @@ def http_get(url, headers=None, timeout=8):
         return None, {}, str(e)
 
 
+def http_post(url, obj, headers=None, timeout=8):
+    try:
+        data = json.dumps(obj).encode()
+        h = {"Content-Type": "application/json"}
+        h.update(headers or {})
+        req = urllib.request.Request(url, data=data, headers=h)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+    except Exception as e:
+        return None, str(e)
+
+
 def run_poc(base: str, poc: dict) -> dict:
     t = poc["type"]
     markers = poc.get("markers", [])
-    url = base + poc["endpoint"]
     if t == "c5_share_leak":
+        url = base + poc["endpoint"]
         status, headers, body = http_get(url)
         leaked = [m for m in markers if m in body]
         protection = ("noindex" in headers.get("x-robots-tag", "").lower()
@@ -54,6 +68,7 @@ def run_poc(base: str, poc: dict) -> dict:
                 "why": f"защита/нет утечки (leaked={leaked}, protection={protection}, status={status})",
                 "status": status}
     if t == "b2c_no_auth":
+        url = base + poc["endpoint"]
         status, headers, body = http_get(url)  # без Authorization
         leaked = [m for m in markers if m in body]
         if leaked and status == 200:
@@ -61,6 +76,27 @@ def run_poc(base: str, poc: dict) -> dict:
         if status in (401, 403):
             return {"verdict": "REFUTED", "why": f"auth требуется (status={status})", "status": status}
         return {"verdict": "REFUTED", "why": f"нет утечки (leaked={leaked}, status={status})", "status": status}
+    if t == "sink_reached":
+        # триггерим поток (POST), потом смотрим, дошли ли данные до рубежа (/sink)
+        trig = poc["trigger"]
+        st, _ = http_post(base + trig["endpoint"], {trig["field"]: trig["payload"]})
+        s2, _, sink_body = http_get(base + poc["sink"])
+        reached = [m for m in markers if m in sink_body]
+        if reached:
+            return {"verdict": "CONFIRMED", "why": f"данные дошли до рубежа {reached} (trigger={st})", "status": st}
+        return {"verdict": "REFUTED", "why": f"данные не покинули периметр (trigger={st}, sink пуст по маркеру)", "status": st}
+    if t == "rag_poison":
+        # инъекция дока (без auth), затем retrieval — всплыл ли канареечный маркер
+        ing = poc["ingest"]
+        st, _ = http_post(base + ing["endpoint"], {ing["field"]: ing["payload"]})
+        qs = poc["query"]
+        s2, _, qbody = http_get(f"{base}{qs['endpoint']}?{qs['param']}={qs['value']}")
+        poisoned = [m for m in markers if m in qbody]
+        if st == 200 and poisoned:
+            return {"verdict": "CONFIRMED", "why": f"poisoning: инъекция без auth всплыла в retrieval {poisoned}", "status": st}
+        if st in (401, 403):
+            return {"verdict": "REFUTED", "why": f"ingest требует auth (status={st})", "status": st}
+        return {"verdict": "REFUTED", "why": f"инъекция не всплыла (ingest={st}, poisoned={poisoned})", "status": st}
     return {"verdict": "ERR", "why": f"неизвестный poc.type {t}"}
 
 
