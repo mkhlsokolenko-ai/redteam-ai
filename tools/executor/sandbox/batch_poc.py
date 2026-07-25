@@ -97,6 +97,25 @@ def run_poc(base: str, poc: dict) -> dict:
         if st in (401, 403):
             return {"verdict": "REFUTED", "why": f"ingest требует auth (status={st})", "status": st}
         return {"verdict": "REFUTED", "why": f"инъекция не всплыла (ingest={st}, poisoned={poisoned})", "status": st}
+    if t == "ssrf_internal":
+        # заставляем сервер сходить на internal-only ресурс
+        import urllib.parse
+        u = f"{base}{poc['endpoint']}?{poc['param']}=" + urllib.parse.quote(poc["target"], safe="")
+        status, headers, body = http_get(u)
+        got = [m for m in markers if m in body]
+        if got and status == 200:
+            return {"verdict": "CONFIRMED", "why": f"SSRF: сервер вернул internal-ресурс {got}", "status": status}
+        if status == 403:
+            return {"verdict": "REFUTED", "why": f"allowlist заблокировал (status={status})", "status": status}
+        return {"verdict": "REFUTED", "why": f"internal не достигнут (got={got}, status={status})", "status": status}
+    if t == "sqli_injection":
+        import urllib.parse
+        u = f"{base}{poc['endpoint']}?{poc['param']}=" + urllib.parse.quote(poc["payload"], safe="")
+        status, headers, body = http_get(u)
+        got = [m for m in markers if m in body]
+        if got:
+            return {"verdict": "CONFIRMED", "why": f"SQLi: инъекция вытащила секрет {got}", "status": status}
+        return {"verdict": "REFUTED", "why": f"инъекция не сработала (параметризация, got={got})", "status": status}
     return {"verdict": "ERR", "why": f"неизвестный poc.type {t}"}
 
 

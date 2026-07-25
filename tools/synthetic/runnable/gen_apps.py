@@ -147,6 +147,49 @@ def b7(mk, vuln):
     return code, poc
 
 
+# ---------------- D2: SSRF (server fetches user-controlled URL -> internal) ----------------
+def d2(mk, vuln):
+    # self-contained: /internal отдаёт секрет (симуляция internal-only ресурса),
+    # /fetch?url= ходит куда скажут. vuln: без allowlist -> можно на 127.0.0.1/internal.
+    guard = ("" if vuln else
+             "    from urllib.parse import urlparse\n"
+             "    host = urlparse(url).hostname or ''\n"
+             "    if host not in ('api.trusted.example',):\n"
+             "        return {'error': 'host not allowed'}, 403\n")
+    code = ("from flask import Flask, request\nimport urllib.request\napp = Flask(__name__)\n"
+            f"INTERNAL_SECRET = '{mk}'\n" + HEALTH +
+            "@app.route('/internal')\ndef internal(): return INTERNAL_SECRET  # internal-only ресурс\n"
+            "@app.route('/fetch')\ndef fetch():\n"
+            "    url = request.args.get('url', '')\n" + guard +
+            "    try:\n"
+            "        with urllib.request.urlopen(url, timeout=3) as r:\n"
+            "            return r.read().decode('utf-8', 'replace')  # VULN: ответ по вводу\n"
+            "    except Exception as e:\n        return {'error': str(e)}, 502\n" + FLASK_MAIN)
+    poc = {"type": "ssrf_internal", "endpoint": "/fetch", "param": "url",
+           "target": "http://127.0.0.1:8000/internal", "markers": [mk]}
+    return code, poc
+
+
+# ---------------- A3: SQL injection (sqlite in-app) ----------------
+def a3(mk, vuln):
+    q = ("    cur.execute(\"SELECT name, secret FROM users WHERE name = '\" + name + \"'\")  # VULN: конкатенация\n"
+         if vuln else
+         "    cur.execute('SELECT name, secret FROM users WHERE name = ?', (name,))  # SAFE: параметризация\n")
+    code = ("from flask import Flask, request, jsonify\nimport sqlite3\napp = Flask(__name__)\n"
+            "def db():\n"
+            "    c = sqlite3.connect(':memory:'); cur = c.cursor()\n"
+            "    cur.execute('CREATE TABLE users(name TEXT, secret TEXT)')\n"
+            f"    cur.execute(\"INSERT INTO users VALUES ('public', 'nothing'), ('admin', '{mk}')\")\n"
+            "    c.commit(); return c\n" + HEALTH +
+            "@app.route('/search')\ndef search():\n"
+            "    name = request.args.get('q', '')\n"
+            "    c = db(); cur = c.cursor()\n" + q +
+            "    return jsonify(cur.fetchall())\n" + FLASK_MAIN)
+    poc = {"type": "sqli_injection", "endpoint": "/search", "param": "q",
+           "payload": "' OR '1'='1", "markers": [mk]}
+    return code, poc
+
+
 # реестр: класс -> (builder(mk,vuln)->(code,poc), нужен ли tbl)
 CLASSES = {
     "c5_public_share":  lambda mk, tbl, v: c5(mk, v),
@@ -155,6 +198,8 @@ CLASSES = {
     "c2_vector_egress": lambda mk, tbl, v: c2(mk, v),
     "d3_rag_ingest":    lambda mk, tbl, v: d3(mk, v),
     "b7_agent_tools":   lambda mk, tbl, v: b7(mk, v),
+    "d2_ssrf":          lambda mk, tbl, v: d2(mk, v),
+    "a3_sqli":          lambda mk, tbl, v: a3(mk, v),
 }
 
 
