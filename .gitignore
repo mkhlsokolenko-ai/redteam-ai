@@ -58,6 +58,9 @@ data/labeled/
 # execution-verified PoC-метки (высший уровень доверия) — версионируем
 !data/labeled/verified_poc.jsonl
 
+# Сгенерированные runnable-апы (регенерируются gen_apps.py) — не версионируем
+tools/executor/sandbox/gen/
+
 # Публичный счётчик — регенерируется из tools/stats/public_counter.py
 data/stats/
 

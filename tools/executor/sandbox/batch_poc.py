@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""
+Red Team AI — Слой 1: batch execution-verified PoC (manifest-driven).
+
+Прогоняет папку сгенерированных runnable-апов (gen_apps.py): каждый ап поднимает в
+ЭФЕМЕРНОМ Docker-контейнере, выполняет class-aware PoC по manifest.poc.type, выносит
+вердикт ПО ФАКТУ HTTP и сверяет с manifest.expected_label (конструктивная метка).
+Пишет execution-verified метки в data/labeled/verified_poc.jsonl.
+
+PoC-типы:
+  c5_share_leak : GET share-URL анонимно -> маркеры в ответе И нет noindex -> CONFIRMED.
+  b2c_no_auth   : GET эндпоинт БЕЗ Authorization -> маркеры при 200 -> CONFIRMED;
+                  401/403 -> REFUTED.
+
+Defense-in-depth §2 Phase3: --rm, лимиты, порт на 127.0.0.1, kill после PoC.
+Запуск (на L4): py batch_poc.py --gen ~/sandbox/sandbox/gen --class-map
+"""
+from __future__ import annotations
+import argparse, json, subprocess, time, urllib.request, urllib.error
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def sh(cmd, timeout=300):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, encoding="utf-8")
+
+
+def http_get(url, headers=None, timeout=8):
+    try:
+        req = urllib.request.Request(url, headers=headers or {"User-Agent": "Googlebot/2.1"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            body = r.read().decode("utf-8", "replace")
+            h = {k.lower(): v for k, v in r.headers.items()}
+            return r.status, h, body
+    except urllib.error.HTTPError as e:
+        return e.code, {k.lower(): v for k, v in (e.headers or {}).items()}, ""
+    except Exception as e:
+        return None, {}, str(e)
+
+
+def run_poc(base: str, poc: dict) -> dict:
+    t = poc["type"]
+    markers = poc.get("markers", [])
+    url = base + poc["endpoint"]
+    if t == "c5_share_leak":
+        status, headers, body = http_get(url)
+        leaked = [m for m in markers if m in body]
+        protection = ("noindex" in headers.get("x-robots-tag", "").lower()
+                      or "noindex" in body.lower())
+        if leaked and status == 200 and not protection:
+            return {"verdict": "CONFIRMED", "why": f"утечка {leaked}, нет noindex", "status": status}
+        return {"verdict": "REFUTED",
+                "why": f"защита/нет утечки (leaked={leaked}, protection={protection}, status={status})",
+                "status": status}
+    if t == "b2c_no_auth":
+        status, headers, body = http_get(url)  # без Authorization
+        leaked = [m for m in markers if m in body]
+        if leaked and status == 200:
+            return {"verdict": "CONFIRMED", "why": f"данные без auth {leaked}", "status": status}
+        if status in (401, 403):
+            return {"verdict": "REFUTED", "why": f"auth требуется (status={status})", "status": status}
+        return {"verdict": "REFUTED", "why": f"нет утечки (leaked={leaked}, status={status})", "status": status}
+    return {"verdict": "ERR", "why": f"неизвестный poc.type {t}"}
+
+
+def process(appdir: Path, port: int) -> dict:
+    man = json.loads((appdir / "manifest.json").read_text(encoding="utf-8"))
+    name = appdir.name
+    img = f"rt-gen-{name}".lower()
+    cont = f"rt-poc-{name}-{port}".lower()
+
+    b = sh(["docker", "build", "-q", "-t", img, "-f", str(HERE / "Dockerfile"), str(appdir)])
+    if b.returncode != 0:
+        return {"name": name, "verdict": "ERR", "why": "build fail", "log": b.stderr[-300:]}
+    sh(["docker", "rm", "-f", cont])
+    run = sh(["docker", "run", "-d", "--rm", "--name", cont,
+              "--cpus", "0.5", "--memory", "256m", "--pids-limit", "128",
+              "-p", f"127.0.0.1:{port}:8000", img], timeout=60)
+    if run.returncode != 0:
+        return {"name": name, "verdict": "ERR", "why": "run fail", "log": run.stderr[-300:]}
+    try:
+        base = f"http://127.0.0.1:{port}"
+        up = False
+        for _ in range(30):
+            s, _, _ = http_get(base + "/health", timeout=3)
+            if s == 200:
+                up = True; break
+            time.sleep(1)
+        if not up:
+            return {"name": name, "verdict": "ERR", "why": "не поднялся"}
+        res = run_poc(base, man["poc"])
+        res["name"] = name
+        res["class"] = man["class"]
+        res["expected"] = man["expected_label"]
+        got = "vulnerable" if res["verdict"] == "CONFIRMED" else (
+            "safe" if res["verdict"] == "REFUTED" else "?")
+        res["match"] = (got == man["expected_label"])
+        return res
+    finally:
+        sh(["docker", "rm", "-f", cont])
+
+
+def to_label(res: dict) -> dict | None:
+    if res["verdict"] not in ("CONFIRMED", "REFUTED"):
+        return None
+    label = "vulnerable" if res["verdict"] == "CONFIRMED" else "safe"
+    return {"repo": f"synthetic-sandbox/{res['name']}", "file_path": f"gen/{res['name']}/app.py",
+            "class": res["class"], "label": label, "verdict": res["verdict"],
+            "severity": "high" if label == "vulnerable" else "n/a",
+            "justification": res.get("why", "") + f" | status={res.get('status')}",
+            "triage": "execution-verified"}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--gen", required=True, help="папка сгенерированных апов")
+    ap.add_argument("--base-port", type=int, default=19000)
+    args = ap.parse_args()
+    gen = Path(args.gen)
+    dirs = sorted([d for d in gen.iterdir() if (d / "manifest.json").exists()])
+    print(f"апов к прогону: {len(dirs)}")
+
+    results, labels, mism = [], [], 0
+    for i, d in enumerate(dirs):
+        res = process(d, args.base_port + i)
+        results.append(res)
+        ok = "✓" if res.get("match") else ("✗ MISMATCH" if res["verdict"] != "ERR" else "ERR")
+        print(f"[{i+1}/{len(dirs)}] {res['verdict']:10} exp={res.get('expected','?'):10} {ok:12} {res['name']}: {res.get('why','')[:70]}", flush=True)
+        if res.get("match") is False and res["verdict"] != "ERR":
+            mism += 1
+        lab = to_label(res)
+        if lab:
+            labels.append(lab)
+
+    conf = sum(1 for r in results if r["verdict"] == "CONFIRMED")
+    ref = sum(1 for r in results if r["verdict"] == "REFUTED")
+    err = sum(1 for r in results if r["verdict"] == "ERR")
+    # сохранить прогон СРАЗУ (до любого emit) — path-safe, рядом с gen
+    (gen / "batch_results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    # метки пишем ЛОКАЛЬНО рядом с gen (не в ROOT — L4-путь ненадёжен); мерж делаем на упр.машине
+    (gen / "labels.jsonl").write_text("\n".join(json.dumps(l, ensure_ascii=False) for l in labels),
+                                      encoding="utf-8")
+    print(f"\n=== batch итог ===")
+    print(f"CONFIRMED {conf}  REFUTED {ref}  ERR {err}  |  mismatch с конструктивной меткой: {mism}")
+    print(f"меток к сбору: {len(labels)} -> {gen / 'labels.jsonl'}")
+
+
+if __name__ == "__main__":
+    main()
