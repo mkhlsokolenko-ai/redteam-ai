@@ -20,8 +20,11 @@ GitHub-репо НЕ запускаем -> gold только Слой 1; Сло�
 Запуск: ROUTERAI_API_KEY=... py tools/analysis/build_layer2.py --per-class 40
 """
 from __future__ import annotations
-import argparse, glob, hashlib, json, os, random, sys, time, urllib.request
+import argparse, glob, hashlib, json, os, random, sys, threading, time, urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+
+_cache_lock = threading.Lock()  # защита кэша учителя при конкурентных воркерах
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "analysis"))
@@ -63,8 +66,9 @@ def sha(s): return hashlib.sha256(s.encode("utf-8", "replace")).hexdigest()[:16]
 
 def teacher(cls, bundle, cache):
     h = sha(cls + "||" + bundle)
-    if h in cache:
-        return cache[h]
+    with _cache_lock:                       # чтение кэша под локом
+        if h in cache:
+            return cache[h]
     body = json.dumps({"model": MODEL, "temperature": 0,
                        "messages": [{"role": "system", "content": SYS.format(cls=cls)},
                                     {"role": "user", "content": bundle[:12000]}]}).encode()
@@ -74,14 +78,15 @@ def teacher(cls, bundle, cache):
     last = None
     for a in range(4):
         try:
-            with urllib.request.urlopen(req, timeout=90) as r:
+            with urllib.request.urlopen(req, timeout=90) as r:  # API-вызов ВНЕ лока (конкурентно)
                 txt = json.loads(r.read())["choices"][0]["message"]["content"]
             s, e = txt.find("{"), txt.rfind("}")
             v = json.loads(txt[s:e + 1])
             out = {"vuln": bool(v.get("vuln")), "severity": v.get("severity", ""),
                    "reason": v.get("reason", "")}
-            cache[h] = out
-            CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+            with _cache_lock:               # запись кэша+файла под локом
+                cache[h] = out
+                CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
             return out
         except Exception as ex:  # noqa
             last = ex; time.sleep(3 * (a + 1))
@@ -138,10 +143,32 @@ def sample_candidates(per_class, classes, max_per_repo=2, seed=7):
     return buckets
 
 
+def process_one(cls, r, cache):
+    """Один кандидат -> row (или None при ошибке). I/O-bound (gh api + deepseek)."""
+    repo, fp = r.get("repo", ""), r.get("file_path", "")
+    try:
+        b = k2.build_bundle(repo, fp)
+        env = k1.collect(repo, fp)
+        if not b["target_code"]:
+            b["target_code"] = r.get("content_redacted", "")
+        bundle = k2.bundle_text(b) + "\n\n=== ОКРУЖЕНИЕ ===\n" + env.get("context_summary", "")
+        v = teacher(cls, bundle, cache)
+    except Exception as e:
+        return None
+    if v["vuln"] is None:
+        return None
+    label = "vulnerable" if v["vuln"] else "safe"
+    return {"repo": repo, "file_path": fp, "class": cls, "label": label,
+            "verdict": "REAL" if v["vuln"] else "FP", "severity": v["severity"],
+            "justification": v["reason"], "bundle_text": bundle[:12000],
+            "triage": "layer2-provisional"}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--per-class", type=int, default=40)
     ap.add_argument("--classes", help="через запятую (default все 8)")
+    ap.add_argument("--workers", type=int, default=5, help="конкурентных воркеров (лимит SLA)")
     args = ap.parse_args()
     if not KEY:
         sys.exit("НЕТ ROUTERAI_API_KEY")
@@ -156,32 +183,22 @@ def main():
         print(f"  {c:22} {len(buckets[c])}", flush=True)
 
     cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
+    tasks = [(c, r) for c in classes for r in buckets[c]]
+    total = len(tasks)
     rows, done, vuln, safe, errs = [], 0, 0, 0, 0
-    total = sum(len(buckets[c]) for c in classes)
-    for c in classes:
-        for r in buckets[c]:
-            repo, fp = r.get("repo", ""), r.get("file_path", "")
+    print(f">>> конкурентно: {args.workers} воркеров, задач {total}", flush=True)
+    with ThreadPoolExecutor(max_workers=args.workers) as ex:
+        futs = {ex.submit(process_one, c, r, cache): c for c, r in tasks}
+        for fut in as_completed(futs):
             done += 1
-            try:
-                b = k2.build_bundle(repo, fp)
-                env = k1.collect(repo, fp)
-                if not b["target_code"]:
-                    b["target_code"] = r.get("content_redacted", "")
-                bundle = k2.bundle_text(b) + "\n\n=== ОКРУЖЕНИЕ ===\n" + env.get("context_summary", "")
-                v = teacher(c, bundle, cache)
-            except Exception as e:
-                v = {"vuln": None, "reason": f"ERR {e}", "severity": ""}
-                bundle = ""
-            if v["vuln"] is None:
-                errs += 1; continue
-            label = "vulnerable" if v["vuln"] else "safe"
-            vuln += v["vuln"]; safe += (not v["vuln"])
-            rows.append({"repo": repo, "file_path": fp, "class": c, "label": label,
-                         "verdict": "REAL" if v["vuln"] else "FP", "severity": v["severity"],
-                         "justification": v["reason"], "bundle_text": bundle[:12000],
-                         "triage": "layer2-provisional"})
-            if done % 10 == 0 or done == total:
-                print(f"[{done}/{total}] {c} -> {label}  (vuln={vuln} safe={safe} err={errs})", flush=True)
+            row = fut.result()
+            if row is None:
+                errs += 1
+            else:
+                rows.append(row)
+                vuln += (row["label"] == "vulnerable"); safe += (row["label"] == "safe")
+            if done % 20 == 0 or done == total:
+                print(f"[{done}/{total}] vuln={vuln} safe={safe} err={errs}", flush=True)
 
     with OUT.open("w", encoding="utf-8") as f:
         for r in rows:
