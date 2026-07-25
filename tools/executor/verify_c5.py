@@ -2,6 +2,10 @@
 """
 Red Team AI — E4 (стадия 1): Экзекьютер-ВЕРИФИКАТОР для спорных C5-находок.
 
+СТАТУС: прототип ЛОГИКИ. Исполнитель (2 стадии: верификация E4 + исполнение E5) будет
+ДООБУЧЕН в Фазе 3 (боевой = Qwen3-7B). qwen3-8b здесь — временный прокси под проверку
+логики каскада, НЕ финальная модель; метрики прокси != метрики боевой системы.
+
 Анти-коллапс (§0.5): метку в датасет ставит НЕ мнение Стратега, а независимый
 верификатор с ДОКАЗАТЕЛЬСТВОМ. Правовая граница (§0): голый GitHub-код → СТАТИЧЕСКИЙ
 data-flow PoC (не удар по живому апу).
@@ -18,8 +22,10 @@ data-flow PoC (не удар по живому апу).
   E publicly_reachable_no_auth — путь публично достижим без auth
 Любая ЗАЩИТА с цитатой (B/C/D/E = false, или A=false) → REFUTED. Нехватка улик → UNCERTAIN.
 
-Независимый верификатор: VERIFIER_MODEL (default deepseek-r1-0528, reasoner) !=
-Стратег (deepseek-chat). Оба deepseek (биллинг), но разные модели -> независимость сохранена.
+Верификатор = МАЛАЯ модель (VERIFIER_MODEL, default qwen/qwen3-8b) — прокси on-prem
+Исполнителя Qwen3-7B. Стратег = deepseek-chat (прокси on-prem Qwen-Coder-32B). Малый
+верификатор != большой Стратег -> и независимость (§0.5 анти-коллапс), и верность боевой
+архитектуре (верификатор такого же класса, как экзекьютер, а не тяжёлый reasoner).
 
 Вход:  data/ab_test/c5_k2.json (берём СПОРНЫЕ: k2_vuln OR bundle-пуст OR спекулятивный reason)
 Выход: data/ab_test/c5_e4_verify.json + сводка
@@ -39,7 +45,7 @@ K2J = ROOT / "data" / "ab_test" / "c5_k2.json"
 OUT = ROOT / "data" / "ab_test" / "c5_e4_verify.json"
 CACHE = ROOT / "data" / "ab_test" / "e4_verify_cache.json"
 BASE = os.environ.get("ROUTERAI_BASE_URL", "https://routerai.ru/api/v1").rstrip("/")
-MODEL = os.environ.get("VERIFIER_MODEL", "deepseek/deepseek-r1-0528")
+MODEL = os.environ.get("VERIFIER_MODEL", "qwen/qwen3-8b")
 KEY = os.environ.get("ROUTERAI_API_KEY", "")
 
 SPEC = re.compile(r"судя по назв|по названию|likely|appears to|probably|предназначен|"

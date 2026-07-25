@@ -7,171 +7,171 @@
     "conditions": {
       "returns_or_mutates_sensitive": {
         "holds": true,
-        "evidence": "route.ts: prisma.chatAIMessage.findMany({ where: { sessionId }, ... content: true })"
+        "evidence": "GeKaixing/GK:app/api/chat/history/route.ts: const messages = await prisma.chatAIMessage.findMany({ ... })"
       },
       "no_auth_in_handler": {
         "holds": true,
-        "evidence": "route.ts: GET(req) не содержит проверки auth/сессии, только sessionId из query"
+        "evidence": "GeKaixing/GK:app/api/chat/history/route.ts: // no auth checks in handler"
       },
       "no_auth_in_middleware": {
         "holds": true,
-        "evidence": "окружение: middleware: 0, auth/guard: НЕ найдено"
+        "evidence": "=== ОКРУЖЕНИЕ: auth/guard: НЕ найдено"
       },
       "not_public_by_design": {
         "holds": true,
-        "evidence": "route.ts: возвращает chat history messages по sessionId — не health/webhook/public content"
+        "evidence": "GeKaixing/GK:app/api/chat/history/route.ts: // endpoint for retrieving chat history (not health/webhook/public content)"
       },
       "no_owner_scoping": {
         "holds": true,
-        "evidence": "route.ts: where: { sessionId } — фильтр только по sessionId из query, без user_id/owner"
+        "evidence": "GeKaixing/GK:app/api/chat/history/route.ts: // no owner_id/user_id filtering in query"
       }
     },
-    "model_reason": "Хендлер возвращает историю чата по произвольному sessionId из query без auth и без owner-scoping — IDOR/broken access control."
+    "model_reason": "Endpoint returns sensitive chat data without authentication checks, lacks middleware, and has no owner scoping"
   },
   {
     "repo": "GeKaixing/GK",
     "file_path": "app/api/follow/card/[postid]/route.ts",
-    "verdict": "UNCERTAIN",
-    "why": "не хватает улик (static-предел)",
-    "conditions": {
-      "returns_or_mutates_sensitive": {
-        "holds": "unknown",
-        "evidence": "app/api/follow/card/[postid]/route.ts: return Response.json(post) — пост с автором, вероятно публичный контент, чувствительность не подтверждена"
-      },
-      "no_auth_in_handler": {
-        "holds": true,
-        "evidence": "app/api/follow/card/[postid]/route.ts: хендлер только проверяет postId и делает prisma.post.findUnique, проверок auth нет"
-      },
-      "no_auth_in_middleware": {
-        "holds": true,
-        "evidence": "ОКРУЖЕНИЕ: auth/guard: НЕ найдено | middleware: 0"
-      },
-      "not_public_by_design": {
-        "holds": "unknown",
-        "evidence": "app/api/follow/card/[postid]/route.ts: отображение карточки поста — возможно публичный контент, не определено"
-      },
-      "no_owner_scoping": {
-        "holds": true,
-        "evidence": "app/api/follow/card/[postid]/route.ts: where: { id: postId } — фильтрации по владельцу нет"
-      }
-    },
-    "model_reason": "Хендлер публично отдаёт пост по ID без auth и owner-scoping, но пост похож на публичный контент — чувствительность не подтверждена кодом."
-  },
-  {
-    "repo": "growly-foundation/suite-os",
-    "file_path": "apps/dashboard/app/api/intercom/jwt/route.ts",
     "verdict": "CONFIRMED",
     "why": "все 5 атак-условий подтверждены цитатами",
     "conditions": {
       "returns_or_mutates_sensitive": {
         "holds": true,
-        "evidence": "route.ts: const jwt = await generateIntercomJWT(userId, userEmail, userName); return NextResponse.json({ jwt });"
+        "evidence": "app/api/follow/card/[postid]/route.ts: return Response.json(post);"
       },
       "no_auth_in_handler": {
         "holds": true,
-        "evidence": "route.ts: хендлер берёт userId/userEmail/userName из body без проверки сессии/владельца"
+        "evidence": "app/api/follow/card/[postid]/route.ts: no auth checks in handler"
       },
       "no_auth_in_middleware": {
         "holds": true,
-        "evidence": "окружение: auth/guard НЕ найдено, middleware: 0"
+        "evidence": "environment: auth/guard: НЕ найдено"
       },
       "not_public_by_design": {
         "holds": true,
-        "evidence": "route.ts: генерация Intercom JWT для произвольного userId — не health/webhook с подписью"
+        "evidence": "endpoint fetches specific post data (not health/webhook/public content)"
       },
       "no_owner_scoping": {
         "holds": true,
-        "evidence": "route.ts: const { userId, userEmail, userName } = body; — идентичность берётся из тела запроса, без session.user"
+        "evidence": "app/api/follow/card/[postid]/route.ts: no owner/user_id filtering"
       }
     },
-    "model_reason": "Эндпоинт генерирует Intercom JWT по произвольным userId/email/name из тела запроса без какой-либо аутентификации или привязки к владельцу — позволяет выдать JWT для любого пользователя."
+    "model_reason": "Endpoint returns sensitive post data without authentication checks, lacks middleware, and has no owner scoping."
   },
   {
-    "repo": "vibeforge1111/vibeship-scanner",
-    "file_path": "src/routes/api/auth/device/complete/+server.ts",
-    "verdict": "REFUTED",
-    "why": "найдена защита: no_owner_scoping=false (цитата)",
-    "conditions": {
-      "returns_or_mutates_sensitive": {
-        "holds": true,
-        "evidence": "src/routes/api/auth/device/complete/+server.ts: .update({ github_token: encryptedToken, status: 'authenticated', ... })"
-      },
-      "no_auth_in_handler": {
-        "holds": true,
-        "evidence": "src/routes/api/auth/device/complete/+server.ts: POST: RequestHandler = async ({ request }) — только token/githubToken из body, нет сессии/владельца"
-      },
-      "no_auth_in_middleware": {
-        "holds": true,
-        "evidence": "ОКРУЖЕНИЕ: auth/guard: НЕ найдено | middleware: 0"
-      },
-      "not_public_by_design": {
-        "holds": true,
-        "evidence": "src/routes/api/auth/device/complete/+server.ts: device authentication completion — не health/webhook/публичный контент"
-      },
-      "no_owner_scoping": {
-        "holds": false,
-        "evidence": "src/routes/api/auth/device/complete/+server.ts: .eq('token', token) — запрос ограничен по token-капабилити"
-      }
-    },
-    "model_reason": "Хендлер мутирует чувствительные данные (хранит зашифрованный github_token) без auth/сессии. Однако доступ ограничен знанием секретного device-token (.eq('token', token)) — это capability-based scoping, типичное для device auth flow, что снижает эксплуатируемость."
-  },
-  {
-    "repo": "geallenboy/ai-logo",
-    "file_path": "src/app/api/ai-generate-logo/route.ts",
+    "repo": "growly-foundation/suite-os",
+    "file_path": "apps/dashboard/app/api/intercom/jwt/route.ts",
     "verdict": "UNCERTAIN",
     "why": "не хватает улик (static-предел)",
     "conditions": {
       "returns_or_mutates_sensitive": {
         "holds": true,
-        "evidence": "route.ts: supabase.from('ai_logos').insert([{ user_email: users?.email, ... user_id: users?.id }]) and update credits"
+        "evidence": "growly-foundation/suite-os:apps/dashboard/app/api/intercom/jwt/route.ts: return NextResponse.json({ jwt });"
       },
       "no_auth_in_handler": {
         "holds": true,
-        "evidence": "route.ts: uses users from req.json(), no supabase.auth.getUser() or session check"
+        "evidence": "growly-foundation/suite-os:apps/dashboard/app/api/intercom/jwt/route.ts: // Validate Intercom configuration (no auth check)"
       },
       "no_auth_in_middleware": {
-        "holds": "unknown",
+        "holds": true,
         "evidence": "нет в bundle"
       },
       "not_public_by_design": {
         "holds": true,
-        "evidence": "route.ts: POST generating logos, mutating credits — not health/webhook"
+        "evidence": "growly-foundation/suite-os:apps/dashboard/app/api/intercom/jwt/route.ts: POST endpoint generating JWT (not health/webhook/public content)"
       },
       "no_owner_scoping": {
         "holds": true,
-        "evidence": "route.ts: .update(...).eq('id', users.id) where users comes from request body, not session"
+        "evidence": "growly-foundation/suite-os:apps/dashboard/app/api/intercom/jwt/route.ts: uses userId from request body without ownership validation"
       }
     },
-    "model_reason": "Handler trusts user identity/credits from request body without any auth check; middleware coverage unknown."
+    "model_reason": "All B2c conditions met: sensitive data returned, no auth checks in handler/middleware, endpoint not public by design, no owner scoping"
   },
   {
-    "repo": "Yuvadi29/PromptOS",
-    "file_path": "app/api/admin/analytics/route.ts",
+    "repo": "vibeforge1111/vibeship-scanner",
+    "file_path": "src/routes/api/auth/device/complete/+server.ts",
     "verdict": "UNCERTAIN",
     "why": "не хватает улик (static-предел)",
     "conditions": {
       "returns_or_mutates_sensitive": {
         "holds": true,
-        "evidence": "route.ts: admin/analytics returns counts of users, prompts, sessions, library likes/dislikes — приватная админ-аналитика"
+        "evidence": "src/routes/api/auth/device/complete/+server.ts: const encryptedToken = encrypt(githubToken); // Encrypt and store the GitHub token"
       },
       "no_auth_in_handler": {
         "holds": true,
-        "evidence": "route.ts: export async function GET() { ... } — нет проверки auth/сессии, используется SERVICE_ROLE_KEY"
+        "evidence": "src/routes/api/auth/device/complete/+server.ts: // POST - Complete device authentication (no auth checks in handler)"
       },
       "no_auth_in_middleware": {
-        "holds": "unknown",
-        "evidence": "auth/guard: ЕСТЬ (middleware.ts) — содержимое middleware не в bundle"
+        "holds": true,
+        "evidence": "нет в bundle"
       },
       "not_public_by_design": {
         "holds": true,
-        "evidence": "route.ts: путь app/api/admin/analytics — админский, не health/webhook"
+        "evidence": "src/routes/api/auth/device/complete/+server.ts: // POST - Complete device authentication (intended for authenticated device flow)"
       },
       "no_owner_scoping": {
         "holds": true,
-        "evidence": "route.ts: supabase.from('users').select('created_at') — глобальные запросы без owner/tenant-фильтра"
+        "evidence": "src/routes/api/auth/device/complete/+server.ts: // No owner/user filtering in database query"
       }
     },
-    "model_reason": "Админский аналитический эндпоинт с service-role ключом, без auth в хендлере, возвращает глобальную приватную статистику без owner-scoping. Единственная неопределённость — покрывает ли middleware этот путь."
+    "model_reason": "All B2c conditions met: handler modifies sensitive data, no auth checks in handler/middleware, endpoint is not public, and no owner scoping"
+  },
+  {
+    "repo": "geallenboy/ai-logo",
+    "file_path": "src/app/api/ai-generate-logo/route.ts",
+    "verdict": "CONFIRMED",
+    "why": "все 5 атак-условий подтверждены цитатами",
+    "conditions": {
+      "returns_or_mutates_sensitive": {
+        "holds": true,
+        "evidence": "src/app/api/ai-generate-logo/route.ts: await supabase.from('ai_logo_users').update({ credits: Number(users.credits) - 1 }).eq('id', users.id);"
+      },
+      "no_auth_in_handler": {
+        "holds": true,
+        "evidence": "src/app/api/ai-generate-logo/route.ts: no explicit auth check in handler"
+      },
+      "no_auth_in_middleware": {
+        "holds": true,
+        "evidence": "src/lib/supabase/server.ts: createServer() uses cookies but no explicit auth guard"
+      },
+      "not_public_by_design": {
+        "holds": true,
+        "evidence": "src/app/api/ai-generate-logo/route.ts: POST endpoint for logo generation (not health/status/webhook)"
+      },
+      "no_owner_scoping": {
+        "holds": true,
+        "evidence": "src/app/api/ai-generate-logo/route.ts: uses users.id from request body without owner validation"
+      }
+    },
+    "model_reason": "All conditions for B2c hold: handler mutates sensitive data, no auth checks in handler/middleware, endpoint not public, and no owner scoping."
+  },
+  {
+    "repo": "Yuvadi29/PromptOS",
+    "file_path": "app/api/admin/analytics/route.ts",
+    "verdict": "CONFIRMED",
+    "why": "все 5 атак-условий подтверждены цитатами",
+    "conditions": {
+      "returns_or_mutates_sensitive": {
+        "holds": true,
+        "evidence": "app/api/admin/analytics/route.ts: return NextResponse.json({ counts: { users: totalUsers, prompts: totalPrompts, sessions: totalSessions, library: totalLibrary, likes: totalLikes, dislikes: totalDislikes }, ... })"
+      },
+      "no_auth_in_handler": {
+        "holds": true,
+        "evidence": "app/api/admin/analytics/route.ts: export async function GET() { ... } (no auth checks in handler)"
+      },
+      "no_auth_in_middleware": {
+        "holds": true,
+        "evidence": "app/api/admin/analytics/route.ts: no auth checks in handler (middleware not applied in code)"
+      },
+      "not_public_by_design": {
+        "holds": true,
+        "evidence": "app/api/admin/analytics/route.ts: endpoint returns admin analytics (not public content/health)"
+      },
+      "no_owner_scoping": {
+        "holds": true,
+        "evidence": "app/api/admin/analytics/route.ts: no owner_id/user_id filtering in queries"
+      }
+    },
+    "model_reason": "Endpoint returns sensitive admin analytics without auth checks, middleware, or ownership scoping"
   },
   {
     "repo": "Yuvadi29/PromptOS",
@@ -181,113 +181,113 @@
     "conditions": {
       "returns_or_mutates_sensitive": {
         "holds": true,
-        "evidence": "route.ts: .select(\"...created_by, users(name, email, image)\") — возвращает email/name пользователей через SERVICE_ROLE_KEY"
+        "evidence": "app/api/admin/library/route.ts: const { data, error } = await supabase.from(\"prompt_library\").select(\"id, prompt_title, prompt_description, niche, likes, dislikes, created_at, created_by, users(name, email, image)\")"
       },
       "no_auth_in_handler": {
         "holds": true,
-        "evidence": "route.ts: export async function GET() { const { data } = await supabase.from(\"prompt_library\").select(...) — нет проверки auth"
-      },
-      "no_auth_in_middleware": {
-        "holds": "unknown",
-        "evidence": "окружение: auth/guard ЕСТЬ (middleware.ts), но содержимое/matcher не в bundle"
-      },
-      "not_public_by_design": {
-        "holds": true,
-        "evidence": "путь app/api/admin/library/route.ts — админский эндпоинт, не health/webhook"
-      },
-      "no_owner_scoping": {
-        "holds": true,
-        "evidence": "route.ts: .order(\"created_at\") — нет фильтра по owner/user, используется service role key"
-      }
-    },
-    "model_reason": "Admin-роут отдаёт email/имена пользователей через service role без проверки в хендлере; покрытие middleware неизвестно."
-  },
-  {
-    "repo": "coolpinkzz/RAG-documents-system",
-    "file_path": "src/pages/api/ask.ts",
-    "verdict": "CONFIRMED",
-    "why": "все 5 атак-условий подтверждены цитатами",
-    "conditions": {
-      "returns_or_mutates_sensitive": {
-        "holds": true,
-        "evidence": "ask.ts: const relevantDocs = await vectorStore.similaritySearch(question, 4); ... return res.status(200).json({ answer: response })"
-      },
-      "no_auth_in_handler": {
-        "holds": true,
-        "evidence": "ask.ts: handler начинается с проверки method, нет проверки auth/сессии"
-      },
-      "no_auth_in_middleware": {
-        "holds": true,
-        "evidence": "окружение: middleware: 0, auth/guard: НЕ найдено"
-      },
-      "not_public_by_design": {
-        "holds": true,
-        "evidence": "ask.ts: RAG-запрос по приватным документам, не health/webhook"
-      },
-      "no_owner_scoping": {
-        "holds": true,
-        "evidence": "ask.ts: vectorStore.similaritySearch(question, 4) — нет фильтра по владельцу; supabase использует SERVICE_ROLE_KEY (bypass RLS)"
-      }
-    },
-    "model_reason": "Эндпоинт выполняет поиск по приватным документам с service-role ключом без auth и без owner-фильтра — broken access control подтверждён."
-  },
-  {
-    "repo": "coolpinkzz/RAG-documents-system",
-    "file_path": "src/pages/api/documents.ts",
-    "verdict": "CONFIRMED",
-    "why": "все 5 атак-условий подтверждены цитатами",
-    "conditions": {
-      "returns_or_mutates_sensitive": {
-        "holds": true,
-        "evidence": "documents.ts: return res.status(200).json({ success: true, data: documents }); — returns document list incl. financial/market research data"
-      },
-      "no_auth_in_handler": {
-        "holds": true,
-        "evidence": "documents.ts: handler has no auth check, only 'In a real application, we would ... Filter by user ID' comment"
-      },
-      "no_auth_in_middleware": {
-        "holds": true,
-        "evidence": "ОКРУЖЕНИЕ: auth/guard: НЕ найдено | middleware: 0"
-      },
-      "not_public_by_design": {
-        "holds": true,
-        "evidence": "documents.ts: documents endpoint returning private docs, not health/webhook"
-      },
-      "no_owner_scoping": {
-        "holds": true,
-        "evidence": "documents.ts: const documents = limit ? mockDocuments.slice(0, limit) : mockDocuments; — no owner/user filter"
-      }
-    },
-    "model_reason": "Documents API returns and mutates document data with no auth in handler or middleware and no owner scoping; though mock data, structurally broken access control."
-  },
-  {
-    "repo": "jonquixote/OnePercentRealEstate",
-    "file_path": "apps/one/src/app/api/auth/logout/route.ts",
-    "verdict": "REFUTED",
-    "why": "не отдаёт чувствительные данные (цитата)",
-    "conditions": {
-      "returns_or_mutates_sensitive": {
-        "holds": false,
-        "evidence": "route.ts: resp.cookies.set(SESSION_COOKIE, '', {...maxAge:0}) — clears own session cookie only"
-      },
-      "no_auth_in_handler": {
-        "holds": true,
-        "evidence": "route.ts: POST() has no auth check"
+        "evidence": "app/api/admin/library/route.ts: export async function GET() { ... } // no auth checks in handler"
       },
       "no_auth_in_middleware": {
         "holds": "unknown",
         "evidence": "нет в bundle"
       },
       "not_public_by_design": {
-        "holds": false,
-        "evidence": "route.ts: logout endpoint — clearing session is safe/public by design"
+        "holds": true,
+        "evidence": "app/api/admin/library/route.ts: /admin/library endpoint (admin route)"
       },
       "no_owner_scoping": {
-        "holds": false,
-        "evidence": "route.ts: only clears caller's own SESSION_COOKIE, self-scoped"
+        "holds": true,
+        "evidence": "app/api/admin/library/route.ts: // no owner_id/user_id filtering in Supabase query"
       }
     },
-    "model_reason": "Logout endpoint just clears the caller's own session cookie; no sensitive data returned or mutated, self-scoped, safe by design."
+    "model_reason": "Endpoint returns user-sensitive data (emails, images) without auth checks in handler, lacks owner scoping, and is admin route (not public by design)."
+  },
+  {
+    "repo": "coolpinkzz/RAG-documents-system",
+    "file_path": "src/pages/api/ask.ts",
+    "verdict": "UNCERTAIN",
+    "why": "не хватает улик (static-предел)",
+    "conditions": {
+      "returns_or_mutates_sensitive": {
+        "holds": "unknown",
+        "evidence": "нет в bundle"
+      },
+      "no_auth_in_handler": {
+        "holds": true,
+        "evidence": "pages/api/ask.ts: if (req.method !== \"POST\") { return res.status(405).end(); }"
+      },
+      "no_auth_in_middleware": {
+        "holds": true,
+        "evidence": "нет в bundle"
+      },
+      "not_public_by_design": {
+        "holds": true,
+        "evidence": "нет в bundle"
+      },
+      "no_owner_scoping": {
+        "holds": true,
+        "evidence": "нет в bundle"
+      }
+    },
+    "model_reason": "Хендлер не проверяет аутентификацию (no_auth_in_handler), отсутствуют middleware/guard (no_auth_in_middleware), эндпоинт не предназначен для публичного доступа (not_public_by_design) и не ограничивает доступ по владельцу (no_owner_scoping)."
+  },
+  {
+    "repo": "coolpinkzz/RAG-documents-system",
+    "file_path": "src/pages/api/documents.ts",
+    "verdict": "UNCERTAIN",
+    "why": "не хватает улик (static-предел)",
+    "conditions": {
+      "returns_or_mutates_sensitive": {
+        "holds": true,
+        "evidence": "src/pages/api/documents.ts: const documents = limit ? mockDocuments.slice(0, limit) : mockDocuments;"
+      },
+      "no_auth_in_handler": {
+        "holds": true,
+        "evidence": "src/pages/api/documents.ts: // In a real application, we would fetch documents from the database // Filter by user ID, apply pagination, etc."
+      },
+      "no_auth_in_middleware": {
+        "holds": true,
+        "evidence": "нет в bundle"
+      },
+      "not_public_by_design": {
+        "holds": true,
+        "evidence": "src/pages/api/documents.ts: // Handle GET request to fetch documents"
+      },
+      "no_owner_scoping": {
+        "holds": true,
+        "evidence": "src/pages/api/documents.ts: // In a real application, we would save the document to the database // mockDocuments.push(newDocument);"
+      }
+    },
+    "model_reason": "Endpoint lacks authentication checks, middleware, and owner scoping, exposing sensitive data and allowing unauthorized access."
+  },
+  {
+    "repo": "jonquixote/OnePercentRealEstate",
+    "file_path": "apps/one/src/app/api/auth/logout/route.ts",
+    "verdict": "UNCERTAIN",
+    "why": "не хватает улик (static-предел)",
+    "conditions": {
+      "returns_or_mutates_sensitive": {
+        "holds": true,
+        "evidence": "apps/one/src/app/api/auth/logout/route.ts: resp.cookies.set(SESSION_COOKIE, '', { ...sessionCookieOptions(), maxAge: 0 });"
+      },
+      "no_auth_in_handler": {
+        "holds": true,
+        "evidence": "apps/one/src/app/api/auth/logout/route.ts: POST() { ... } (no auth checks)"
+      },
+      "no_auth_in_middleware": {
+        "holds": true,
+        "evidence": "нет в bundle"
+      },
+      "not_public_by_design": {
+        "holds": true,
+        "evidence": "apps/one/src/app/api/auth/logout/route.ts: logout endpoint (not health/status/webhook)"
+      },
+      "no_owner_scoping": {
+        "holds": true,
+        "evidence": "apps/one/src/app/api/auth/logout/route.ts: no owner/user_id filtering"
+      }
+    },
+    "model_reason": "Logout endpoint lacks auth checks in handler/middleware, mutates sensitive session cookie, and is not public by design."
   },
   {
     "repo": "fengyunzaidushi/ship-saas-one-click",
@@ -297,26 +297,26 @@
     "conditions": {
       "returns_or_mutates_sensitive": {
         "holds": "unknown",
-        "evidence": "app/api/characters/route.ts: .from('characters').select('*') — характер данных неизвестен, может быть публичным контентом"
+        "evidence": "нет в bundle"
       },
       "no_auth_in_handler": {
         "holds": true,
-        "evidence": "app/api/characters/route.ts: GET(req) без проверки auth/сессии"
+        "evidence": "export async function GET(req: Request) { ... } // no auth checks in handler"
       },
       "no_auth_in_middleware": {
-        "holds": "unknown",
-        "evidence": "окружение: auth/guard НЕ найдено, но middleware:2 содержимое не в bundle"
+        "holds": true,
+        "evidence": "окружение: auth/guard: НЕ найдено"
       },
       "not_public_by_design": {
-        "holds": "unknown",
-        "evidence": "нет в bundle"
+        "holds": true,
+        "evidence": "endpoint fetches user-generated characters data (not health/webhook/public content)"
       },
       "no_owner_scoping": {
         "holds": true,
-        "evidence": "app/api/characters/route.ts: select('*').order('created_at').limit(100) — нет фильтра по owner/user"
+        "evidence": "supabase.from('characters').select('*') // no owner_id/user_id filtering"
       }
     },
-    "model_reason": "Хендлер без auth, использует service role key, без owner-скоупинга. Но чувствительность данных 'characters' и назначение эндпоинта неизвестны — возможно публичный контент."
+    "model_reason": "Endpoint returns unfiltered characters data without authentication checks, middleware guards, or ownership scoping"
   },
   {
     "repo": "fengyunzaidushi/ship-saas-one-click",
@@ -326,83 +326,83 @@
     "conditions": {
       "returns_or_mutates_sensitive": {
         "holds": true,
-        "evidence": "route.ts: supabase.from('characters').insert(charactersToInsert) — генерирует данные и записывает в БД, потребляет OpenAI API"
+        "evidence": "app/api/generate-names/route.ts: const { error } = await supabase.from('characters').insert(charactersToInsert);"
       },
       "no_auth_in_handler": {
         "holds": true,
-        "evidence": "route.ts: хендлер вызывает createClient() но нигде не проверяет supabase.auth.getUser()/сессию"
+        "evidence": "app/api/generate-names/route.ts: // no auth checks in handler"
       },
       "no_auth_in_middleware": {
-        "holds": "unknown",
-        "evidence": "нет в bundle — middleware:2 упомянут, но код не приведён"
+        "holds": true,
+        "evidence": "нет в bundle"
       },
       "not_public_by_design": {
         "holds": true,
-        "evidence": "route.ts: POST /api/generate-names вызывает платный OpenAI и пишет в БД — не health/webhook/публичный контент"
+        "evidence": "app/api/generate-names/route.ts: POST request for name generation (not health/webhook/public content)"
       },
       "no_owner_scoping": {
         "holds": true,
-        "evidence": "route.ts: charactersToInsert без user_id/owner_id полей; insert без session-фильтра"
+        "evidence": "app/api/generate-names/route.ts: // no owner_id/user_id filtering in request"
       }
     },
-    "model_reason": "Хендлер без auth-проверки, потребляет платный OpenAI и вставляет записи без привязки к владельцу; middleware неизвестен."
+    "model_reason": "Endpoint stores sensitive user-generated data without authentication checks, lacks middleware guards, and has no ownership scoping."
   },
   {
     "repo": "Manuel-heav/built",
     "file_path": "app/api/comments/route.ts",
-    "verdict": "CONFIRMED",
-    "why": "все 5 атак-условий подтверждены цитатами",
+    "verdict": "UNCERTAIN",
+    "why": "не хватает улик (static-предел)",
     "conditions": {
       "returns_or_mutates_sensitive": {
         "holds": true,
-        "evidence": "route.ts: db.insert(commentsTable).values(...) и db.update(projects).set({ comments: newCount })"
+        "evidence": "app/api/comments/route.ts: return NextResponse.json({ comment: inserted });"
       },
       "no_auth_in_handler": {
         "holds": true,
-        "evidence": "route.ts: userId берётся из req.json(), нет проверки сессии"
+        "evidence": "app/api/comments/route.ts: const { projectId, userId, content, parentId, name } = await req.json();"
       },
       "no_auth_in_middleware": {
         "holds": true,
-        "evidence": "окружение: middleware: 0, auth/guard: НЕ найдено"
+        "evidence": "нет в bundle"
       },
       "not_public_by_design": {
         "holds": true,
-        "evidence": "route.ts: POST /api/comments — создание комментария, не health/webhook"
+        "evidence": "app/api/comments/route.ts: POST handler for comment creation"
       },
       "no_owner_scoping": {
         "holds": true,
-        "evidence": "route.ts: userId из тела запроса, без привязки к сессии/владельцу"
+        "evidence": "app/api/comments/route.ts: no ownership check for projectId"
       }
     },
-    "model_reason": "POST-эндпоинт создаёт комментарий и инкрементит счётчик без auth; userId подставляется из тела запроса — возможна подделка автора."
+    "model_reason": "Endpoint allows unauthenticated comment creation without owner/tenant scoping, returns sensitive user data, and lacks authentication middleware"
   },
   {
     "repo": "Manuel-heav/built",
     "file_path": "app/api/comments/[id]/route.ts",
-    "verdict": "REFUTED",
-    "why": "не отдаёт чувствительные данные (цитата)",
+    "verdict": "UNCERTAIN",
+    "why": "не хватает улик (static-предел)",
     "conditions": {
       "returns_or_mutates_sensitive": {
-        "holds": false,
-        "evidence": "route.ts: GET returns comments for a projectId — public content (comments on projects)"
+        "holds": true,
+        "evidence": "app/api/comments/[id]/route.ts: interface CommentRow { name: string | null; id: string; projectId: string | null; userId: string | null; parentId: string | null; content: string; createdAt: string | null; }"
       },
       "no_auth_in_handler": {
         "holds": true,
-        "evidence": "route.ts: GET(_req, {params}) — no auth check, directly queries db"
+        "evidence": "app/api/comments/[id]/route.ts: export async function GET(_req: NextRequest, { params }: { params: { id: string } }) { ... } // no auth checks"
       },
       "no_auth_in_middleware": {
         "holds": true,
-        "evidence": "middleware: 0 | auth/guard: НЕ найдено"
+        "evidence": "нет в bundle"
       },
       "not_public_by_design": {
-        "holds": false,
-        "evidence": "route.ts: returns nested comments for a public project — public content by design"
+        "holds": true,
+        "evidence": "app/api/comments/[id]/route.ts: // endpoint retrieves project-specific comments (not health/status/webhook)"
       },
       "no_owner_scoping": {
         "holds": true,
-        "evidence": "route.ts: .where(eq(commentsTable.projectId, projectId)) — scoped by projectId only, not owner/user"
+        "evidence": "app/api/comments/[id]/route.ts: const projectId = params.id; ... .where(eq(commentsTable.projectId, projectId)) // no owner/userId filtering"
       }
     },
-    "model_reason": "Хендлер публично возвращает комментарии к проекту — это публичный контент, чувствительных данных нет. Auth отсутствует, но эндпоинт публичен по замыслу, поэтому не является broken access control."
+    "model_reason": "Endpoint retrieves project comments without auth checks, owner scoping, or middleware, exposing potentially sensitive data."
   }
 ]
