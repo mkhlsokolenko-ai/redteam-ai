@@ -1,0 +1,14 @@
+{
+  "repo": "mkhlsokolenko-ai/julia-hype",
+  "findings": [
+    {
+      "file_path": "supabase/functions/julia-search/index.ts",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "No direct egress vulnerability found. The code uses secure API calls with proper authentication and environment variables. No sensitive data is exposed.",
+      "verdict": "SKIP(strateg=safe)"
+    }
+  ]
+}

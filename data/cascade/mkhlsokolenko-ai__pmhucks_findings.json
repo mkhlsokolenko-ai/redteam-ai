@@ -1,0 +1,95 @@
+{
+  "repo": "mkhlsokolenko-ai/pmhucks",
+  "findings": [
+    {
+      "file_path": "src/lib/gemini-flash.js",
+      "class": "d5_sysprompt_leak",
+      "det": "D5_sysprompt_leak",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "No sensitive data exposure or prompt leakage detected in the given code. The file is focused on data formatting and AI response parsing without exposing system prompts or sensitive information.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "src/lib/help-assistant.js",
+      "class": "d5_sysprompt_leak",
+      "det": "D5_sysprompt_leak",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Системный промпт не содержит критичных данных, доступ ограничен публичной документацией, есть noindex, нет данных о bypass окружения",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "src/lib/lib_ai-cache.js",
+      "class": "d3_rag_ingest",
+      "det": "D3_rag_ingest",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код использует Supabase с анонимным ключом, но данные кэша не содержат чувствительной информации. Локальное хранилище используется для кэширования, но данные также не содержат чувствительной информации. Аутентификация проверяется через Supabase, но в данном контексте она не требуется для доступа к кэшу.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "src/lib/lib_risk_ai.js",
+      "class": "d5_sysprompt_leak",
+      "det": "D5_sysprompt_leak",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Supabase анонимный ключ не является секретом (предназначен для клиентского использования), а также есть защита через auth и noindex. Прямой утечки системного промпта не происходит.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "src/lib/market-intelligence.js",
+      "class": "d2_ssrf",
+      "det": "D2_ssrf",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код содержит только конфигурацию API и функции кеширования, но не включает логику обработки пользовательского ввода или внешних запросов. Нет явных точек входа для SSRF.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "src/lib/state-manager.js",
+      "class": "d3_rag_ingest",
+      "det": "D3_rag_ingest",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Класс StateManager использует Supabase с анонимным ключом, но все операции требуют аутентификации через requireAuth(). Доступ к данным сценария ограничен по scenario_id, который привязан к пользователю. Уязвимостей не обнаружено.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "supabase/functions/hf-models-sync/index.ts",
+      "class": "d3_rag_ingest",
+      "det": "D3_rag_ingest",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код выполняет синхронизацию данных с Hugging Face API и сохраняет их в таблицу public.model_catalog. Учитывая окружение: noindex/robots.txt присутствует, что ограничивает индексацию данных поисковыми системами; отсутствие auth/guard и middleware указывает на то, что функция может быть доступна без дополнительной аутентификации, но это не приводит к уязвимости, так как данные не являются конфиденциальными. Серверный роут отсутствует, что также снижает риск.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "supabase/functions/kb-ingest/lib/classify.ts",
+      "class": "d5_sysprompt_leak",
+      "det": "D5_sysprompt_leak",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "API key is protected by environment variable, response validation exists, and no direct user input exposure",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "supabase/functions/rag-cache-write/index.ts",
+      "class": "d3_rag_ingest",
+      "det": "D3_rag_ingest",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Endpoint requires authentication (Supabase JWT), validates input formats (SHA-256 hash, UUIDs), enforces limits (TTL, chunk count), and uses service_role for RLS bypass only after validation. No direct security issues found.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "supabase/migrations/001_initial_schema.sql",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Row Level Security (RLS) is enabled on sensitive tables, restricting access to user-specific data. Public tables (reference_data and articles) are intended for public read access. No direct egress vulnerabilities identified.",
+      "verdict": "SKIP(strateg=safe)"
+    }
+  ]
+}

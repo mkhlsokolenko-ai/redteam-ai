@@ -1,0 +1,257 @@
+{
+  "repo": "mkhlsokolenko-ai/sLAVA",
+  "findings": [
+    {
+      "file_path": "eval/bench_reranker.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код выполняет бенчмарк реранкеров и не взаимодействует с внешними системами или пользовательскими данными. Отсутствие индексации и аутентификации не влияет на безопасность, так как код не экспонируется как сервис.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "eval/bench_reranker.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код выполняет бенчмаркинг реранкеров и не взаимодействует с внешними системами или пользовательскими данными. Отсутствие уязвимостей связано с тем, что код не обрабатывает чувствительные данные и не предоставляет интерфейсов для внешнего взаимодействия.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "eval/migrate_hybrid.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Скрипт предназначен для внутреннего использования (миграции коллекций), требует доступа к контейнеру API и Qdrant. Нет экспозиции наружу, нет user-controlled input кроме имени коллекции, которое валидируется через проверку существования.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "eval/migrate_hybrid.py",
+      "class": "d3_rag_ingest",
+      "det": "D3_rag_ingest",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Скрипт предназначен для внутреннего использования (миграции коллекций), требует доступа к контейнеру API и Qdrant. Нет экспозиции наружу, нет обработки пользовательского ввода (кроме имени коллекции).",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "eval/proto_hybrid.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Изолированный тестовый скрипт, не влияет на боевые данные, коллекция удаляется после выполнения",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "eval/proto_hybrid.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Изолированная тест-коллекция, не затрагивает боевые данные, удаляется после выполнения",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "eval/run_eval.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код предназначен для внутреннего использования в контейнере, доступ ограничен. Отсутствие auth/guard и middleware компенсируется изоляцией окружения. Нет данных о внешнем доступе или экспорте данных.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "eval/run_eval.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код предназначен для внутреннего использования в контейнере, не имеет серверного роута, не обрабатывает пользовательский ввод напрямую, и нет указаний на уязвимости в окружении (noindex/auth/middleware).",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "eval/smoke_retrieval.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Скрипт предназначен для внутреннего использования (ad-hoc тестирование), не является серверным роутом, не имеет внешнего доступа или индексации",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/reglament_store.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Коллекция '__luda__' скрыта из UI, доступ к ней требует аутентификации и авторизации через Qdrant API. Удаление и индексация данных защищены tenant_id=slug, что обеспечивает изоляцию данных между аудитами.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/run.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код предназначен для CLI-инструмента, не имеет серверного роута, не обрабатывает пользовательский ввод напрямую, и не имеет уязвимостей класса c2_vector_egress.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/serve.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Сервис слушает только локальный интерфейс (127.0.0.1) внутри контейнера, доступ через SSH-туннель. Нет маршрутов, экспортирующих данные (egress).",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/spec/emit.py",
+      "class": "b7_agent_tools",
+      "det": "B7_agent_tools",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код не содержит явных уязвимостей, так как он работает с метаданными и структурными данными, не обрабатывая чувствительные данные напрямую. Отсутствие аутентификации и middleware не является критичным, так как код не экспонируется как серверный роут и не взаимодействует с внешними системами.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/veda/graphrag.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код не содержит уязвимостей класса c1_embed_egress, так как отсутствуют операции встраивания или утечки данных. Основная функциональность связана с обработкой ссылок и ранжированием фактов.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/veda/graphrag.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код не содержит явных уязвимостей, связанных с утечкой данных или несанкционированным доступом. Окружение не предоставляет дополнительных защитных механизмов, но код сам по себе не предполагает обработку чувствительных данных или доступ к ним без проверки.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/vrata/agent_run.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код содержит строгие инварианты генерации (анти-галлюцинации), проверки источников и человеческого гейта перед записью. Нет прямых уязвимостей класса c1_embed_egress.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/vrata/agent_run.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код выполняет операции чтения и записи через строгие гейты и проверки, включая обязательное одобрение человеком для необратимых действий. Нет явных уязвимостей утечки данных (egress) из-за контроля доступа и проверок.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/vrata/concierge_ml.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код использует эмбеддинги и egress-прокси для обработки запросов, но отсутствие явных уязвимостей в коде и окружении делает маловероятным эксплойт. Однако, отсутствие auth/guard и middleware может быть потенциальным риском в других контекстах.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/vrata/faithfulness.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Класс c1_embed_egress не применим, так как код выполняет детерминированную проверку эмбеддингов (e5) и лексического перекрытия, а также использует LLM-прокси (Qwen2.5-7B) с ограниченной температурой (≤0.1) для дополнительной проверки. Нет данных о неконтролируемом egress-трафике или уязвимостях в эмбеддинг-модели.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/vrata/flow.py",
+      "class": "b7_agent_tools",
+      "det": "B7_agent_tools",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "No direct security vulnerabilities found in the provided code snippet. The code handles flow execution with various node types and edge conditions, but lacks explicit security mechanisms like auth or input validation.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/vrata/flow.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код выполняет внутренние операции обработки данных и временных меток, не взаимодействует с внешними системами или пользовательскими данными напрямую. Отсутствие уязвимостей связано с изолированным характером выполнения и отсутствием внешних точек взаимодействия.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "luda/vrata/flowcfg.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код является частью внутренней логики потока агента и не содержит уязвимостей класса c1_embed_egress. Отсутствуют признаки экспорта данных или взаимодействия с внешними системами.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "src/api/main.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "No direct egress vector found in the provided code snippet. The code includes authentication and access control checks.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "src/api/service.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код выполняет операции индексации и поиска, но не содержит явных уязвимостей класса c1_embed_egress. Отсутствуют признаки утечки данных или неавторизованного доступа к встраиваниям (embeddings).",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "src/api/service.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код не содержит явных уязвимостей класса c2_vector_egress. Отсутствуют признаки экспорта или передачи векторов данных за пределы системы. Окружение не предоставляет дополнительных рисков, так как отсутствуют данные о маршрутизации или middleware, которые могли бы быть использованы для утечки данных.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "src/backup.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Функционал бэкапа/восстановления требует доступа к Qdrant API, но нет указаний на уязвимость egress или недостаточную аутентификацию. Операции ограничены внутренним использованием.",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "src/finetune.py",
+      "class": "c1_embed_egress",
+      "det": "C1_embed_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код предназначен для внутреннего использования (дообучение модели), не экспортирует данные наружу и не имеет серверного роута",
+      "verdict": "SKIP(strateg=safe)"
+    },
+    {
+      "file_path": "src/finetune.py",
+      "class": "c2_vector_egress",
+      "det": "C2_vector_egress",
+      "strateg_vuln": false,
+      "strateg_sev": "low",
+      "strateg_reason": "Код не экспортирует данные напрямую в публичный доступ, отсутствуют маршруты для внешнего доступа, данные обрабатываются локально.",
+      "verdict": "SKIP(strateg=safe)"
+    }
+  ]
+}
