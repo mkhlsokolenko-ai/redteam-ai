@@ -8,6 +8,36 @@ RLS, утечки ключей на клиент, IDOR, prompt injection), ко�
 Полное описание продукта, архитектуры (SLM + LLM + LangGraph) и дорожной карты —
 в [`docs/Red-Team-AI_PRD.md`](docs/Red-Team-AI_PRD.md).
 
+## Текущее состояние (2026-07-26)
+
+**Боевой каскад собран и работает end-to-end** (`tools/cascade/run_cascade.py`):
+
+> 🐕 Гончая (recall-поверхность) → 🔭 Контекст-слой (K1 окружение + K2 cross-file
+> data-flow) → 🧠 Стратег (reasoning, отсев FP) → ⚔️ Верификатор (независимое
+> confirm/refute) → verified-метка.
+
+Модельная линейка (on-prem цель / прокси сейчас):
+| Боец | Модель | Статус |
+|---|---|---|
+| 🐕 Гончая | Qwen2.5-Coder-3B + LoRA | обучена (surface v3, `data/models/hound-surface-adapter`) |
+| 🔭 Контекст | статический анализ (без модели) | `tools/context/collect_env.py` + `dataflow_bundle.py` |
+| 🧠 Стратег | Qwen-32B (прокси deepseek-chat) | промпт |
+| ⚔️ Верификатор | Qwen-8B (дообучен) | `data/models/verifier-8b-adapter`, held-out **0.77** |
+
+**Датасетный маховик (анти-коллапс §0.5):** метки от независимого верификатора и
+execution-verified PoC, НЕ от самой Гончей. Три уровня доверия меток:
+`verified_poc.jsonl` (execution-verified, объективные) > `verified_e4.jsonl`
+(модель-верификатор) > `triaged.jsonl` (Стратег).
+
+**Обучение верификатора** (Qwen-8B QLoRA): корпус = Слой 1 (синтетик runnable →
+execution-verified PoC в Docker) + Слой 2 (реальные GitHub K1/K2 bundle, teacher =
+deepseek). Held-out тест ТОЛЬКО на реальных: **acc 0.77** (честно, 0 unparsed).
+Рычаг «таргетный доп-фарм слабого класса» воспроизведён на d3/d2/c5/b7.
+
+**Веса адаптеров** в репо через Git LFS (`data/models/*-adapter/`).
+
+Детали и результаты по слоям — в [`docs/Red-Team-AI_Roadmap-Fighters.md`](docs/Red-Team-AI_Roadmap-Fighters.md).
+
 ## Структура репозитория
 
 ```

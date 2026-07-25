@@ -67,8 +67,11 @@ data/stats/
 # Обучающий сет — регенерируется из tools/training/build_dataset.py (содержит код)
 data/training/
 
-# Скачанные адаптеры (тяжёлые) — не в git
-data/models/
+# Модели: мусор игнорим, но обученные адаптеры (crown jewels) храним в git через LFS
+data/models/*
+!data/models/hound-surface-adapter/
+!data/models/verifier-8b-adapter/
+!data/models/eval-v2.json
 
 # Кэш Контекст-слоя (K1) — деревья/блобы репо из gh api, регенерируется
 data/context_cache/

@@ -1,0 +1,182 @@
+[
+  {
+    "repo": "talyaglobal/basefyio",
+    "class": "d3_rag_ingest",
+    "verdict": "REFUTED",
+    "reason": "No direct security issues found in the provided code. The controller handles authentication via JwtAuthGuard and includes proper"
+  },
+  {
+    "repo": "cluwise/mangosqueezy",
+    "class": "d2_ssrf",
+    "verdict": "CONFIRMED",
+    "reason": "SSRF vulnerability in fetch request to external URL without proper validation: `https://www.mangosqueezy.com/api/bluesky/getSearchAffiliates?pr"
+  },
+  {
+    "repo": "waynegakuo/nova-reel",
+    "class": "c5_public_share",
+    "verdict": "REFUTED",
+    "reason": "The code implements proper authentication checks (isAuthenticated) and uses Angular's built-in security features. The w"
+  },
+  {
+    "repo": "IBQ-SUP/chatbot-ui",
+    "class": "b7_agent_tools",
+    "verdict": "CONFIRMED",
+    "reason": "The import.tsx file allows users to upload and import arbitrary JSON files without any validation or sanitization. T"
+  },
+  {
+    "repo": "chubbicorn245/impacttreasury-giggybank",
+    "class": "b2c_route_no_auth",
+    "verdict": "REFUTED",
+    "reason": "The endpoint requires a valid reference image and a payment transaction signature (or a test wallet for devnet). The p"
+  },
+  {
+    "repo": "fksms/128kVPN",
+    "class": "b2c_route_no_auth",
+    "verdict": "CONFIRMED",
+    "reason": "Endpoint exposes all WG interfaces without authentication (src/app/api/admin/route.ts). No auth check in POST handler, al"
+  },
+  {
+    "repo": "amarisaster/Nexus-Gateway",
+    "class": "b7_agent_tools",
+    "verdict": "REFUTED",
+    "reason": "Класс b7_agent_tools не представлен в целевом файле, а файл MessageBubble.tsx содержит только UI-компоненты без обработки чувстви"
+  },
+  {
+    "repo": "katehonz/barabaDB",
+    "class": "d3_rag_ingest",
+    "verdict": "REFUTED",
+    "reason": "Класс BaraDBStore не содержит уязвимостей, так как все операции выполняются через безопасный клиентский интерфейс с проверкой "
+  },
+  {
+    "repo": "HabitualCoder/document-assistant-ai",
+    "class": "b2c_route_no_auth",
+    "verdict": "CONFIRMED",
+    "reason": "Endpoint lacks authentication and authorization checks (no middleware or route-level protection). Anyone can upload files and"
+  },
+  {
+    "repo": "OthmaneNissoukin/nextjs-hotel-booking",
+    "class": "b2c_route_no_auth",
+    "verdict": "CONFIRMED",
+    "reason": "The endpoint accepts arbitrary metadata without proper validation, allowing potential injection of malicious data into the database. "
+  },
+  {
+    "repo": "FirasKahlaoui/platform",
+    "class": "b2c_route_no_auth",
+    "verdict": "REFUTED",
+    "reason": "The endpoint requires a valid quiz ID and user ID, and the Firebase initialization checks for environment varia"
+  },
+  {
+    "repo": "svenger87/kinboard",
+    "class": "d3_rag_ingest",
+    "verdict": "REFUTED",
+    "reason": "No direct security issues found in the subscription endpoint. The code validates required parameters, uses Supabase admin client"
+  },
+  {
+    "repo": "hoangsonww/Boxed-Inventory-App",
+    "class": "c5_public_share",
+    "verdict": "REFUTED",
+    "reason": "No direct security vulnerabilities found in the provided code. The profile management handles user authentication, uses Supabase"
+  },
+  {
+    "repo": "JoshJarabek7/witch-house-crm",
+    "class": "d2_ssrf",
+    "verdict": "REFUTED",
+    "reason": "No direct SSRF vulnerability found in the provided code. The Supabase client is properly initialized with the public URL, and all"
+  },
+  {
+    "repo": "JoshJarabek7/witch-house-crm",
+    "class": "d2_ssrf",
+    "verdict": "REFUTED",
+    "reason": "No SSRF vulnerability found in the provided code. The Supabase client is created securely using createBrowserSupabaseC"
+  },
+  {
+    "repo": "pinkpixel-dev/promptzy",
+    "class": "d3_rag_ingest",
+    "verdict": "CONFIRMED",
+    "reason": "The Supabase client is initialized with hard-coded default credentials (DEFAULT_SUPABASE_URL and DEFAULT_SUPABASE_KEY) in the"
+  },
+  {
+    "repo": "southleft/design-systems-mcp",
+    "class": "c1_embed_egress",
+    "verdict": "CONFIRMED",
+    "reason": "The script allows direct URL ingestion without proper authentication checks (no auth/guard found), which could lead to un"
+  },
+  {
+    "repo": "oguzhan18/DevAnnounce",
+    "class": "d3_rag_ingest",
+    "verdict": "REFUTED",
+    "reason": "Код реализует безопасную аутентификацию через Supabase с проверкой ошибок и защитой от перебора данных. Нет явных у"
+  },
+  {
+    "repo": "NeekChaw/llm-judge",
+    "class": "b7_agent_tools",
+    "verdict": "REFUTED",
+    "reason": "Код представляет собой клиентский компонент для формы оценщика, в котором нет явных уязвимостей. Основные аспе"
+  },
+  {
+    "repo": "aegntic/cldcde",
+    "class": "b7_agent_tools",
+    "verdict": "CONFIRMED",
+    "reason": "The AIConversationsMCP class exposes database operations without proper authentication checks (login_service, scrape_convers"
+  },
+  {
+    "repo": "BishalN/testimate",
+    "class": "c5_public_share",
+    "verdict": "REFUTED",
+    "reason": "The code handles user input through proper state management and validation. The selectedIds are used to perform bulk operati"
+  },
+  {
+    "repo": "y4my4my4m/harmony",
+    "class": "d2_ssrf",
+    "verdict": "CONFIRMED",
+    "reason": "SSRF vulnerability in FederationServerService.discoverServer() function that accepts arbitrary URLs without proper validation"
+  },
+  {
+    "repo": "sourishnandy4-cell/Wandr",
+    "class": "d2_ssrf",
+    "verdict": "REFUTED",
+    "reason": "The code uses Nominatim for geocoding with proper user-agent and no direct SSRF vulnerability in the fetch call. The query is"
+  },
+  {
+    "repo": "supavec/supa-deep-research",
+    "class": "b2c_route_no_auth",
+    "verdict": "CONFIRMED",
+    "reason": "The endpoint lacks proper authentication checks despite requiring API keys in cookies. Any unauthenticated user can trigger"
+  },
+  {
+    "repo": "SRX9/ninetails-stack",
+    "class": "b2c_route_no_auth",
+    "verdict": "CONFIRMED",
+    "reason": "Missing validation of user_id in Stripe webhook handler (line 15). An attacker could provide a forged user_id to"
+  },
+  {
+    "repo": "Mohit138928/mini-linkedin-platform",
+    "class": "c5_public_share",
+    "verdict": "CONFIRMED",
+    "reason": "Endpoint /search allows arbitrary content search without authentication, potentially exposing sensitive user data (line 25). No auth"
+  },
+  {
+    "repo": "midatlanticAI/PreFlight",
+    "class": "c1_embed_egress",
+    "verdict": "CONFIRMED",
+    "reason": "The code contains a path traversal vulnerability in the probePathTraversal function, which is not properly sanitized in the"
+  },
+  {
+    "repo": "Vijaysingh1621/AI-powererd-interview-Assistant",
+    "class": "d3_rag_ingest",
+    "verdict": "CONFIRMED",
+    "reason": "Missing authentication and authorization checks for PDF upload/delete operations (route.ts). Any authenticated user can upload"
+  },
+  {
+    "repo": "waynegakuo/nova-reel",
+    "class": "c5_public_share",
+    "verdict": "CONFIRMED",
+    "reason": "The component decodes and parses user-controlled JSON data from URL parameters without validation or sanitization, p"
+  },
+  {
+    "repo": "CrewForm/crewform",
+    "class": "b7_agent_tools",
+    "verdict": "CONFIRMED",
+    "reason": "The function `decryptApiKey` directly returns the encrypted key without any decryption logic, which means the"
+  }
+]
