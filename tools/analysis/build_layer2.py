@@ -169,7 +169,9 @@ def main():
     ap.add_argument("--per-class", type=int, default=40)
     ap.add_argument("--classes", help="через запятую (default все 8)")
     ap.add_argument("--workers", type=int, default=5, help="конкурентных воркеров (лимит SLA)")
+    ap.add_argument("--out", default=str(OUT), help="выходной jsonl (по умолч. layer2_bundles)")
     args = ap.parse_args()
+    out_path = Path(args.out)
     if not KEY:
         sys.exit("НЕТ ROUTERAI_API_KEY")
     if "opus" in MODEL.lower() or "claude" in MODEL.lower() or "gpt" in MODEL.lower():
@@ -200,11 +202,11 @@ def main():
             if done % 20 == 0 or done == total:
                 print(f"[{done}/{total}] vuln={vuln} safe={safe} err={errs}", flush=True)
 
-    with OUT.open("w", encoding="utf-8") as f:
+    with out_path.open("w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     print(f"\n=== Слой 2 итог ===\nbundles: {len(rows)}  vuln={vuln}  safe={safe}  err={errs}")
-    print(f"-> {OUT}")
+    print(f"-> {out_path}")
 
 
 if __name__ == "__main__":

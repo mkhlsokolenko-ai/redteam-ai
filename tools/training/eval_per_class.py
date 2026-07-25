@@ -38,7 +38,7 @@ def main():
         prompt = tok.apply_chat_template(r["messages"][:2], tokenize=False, add_generation_prompt=True)
         ids = tok(prompt, return_tensors="pt", truncation=True, max_length=2048).to(m.device)
         with torch.no_grad():
-            g = m.generate(**ids, max_new_tokens=80, do_sample=False, pad_token_id=tok.pad_token_id)
+            g = m.generate(**ids, max_new_tokens=128, do_sample=False, pad_token_id=tok.pad_token_id)
         out = tok.decode(g[0][ids.input_ids.shape[1]:], skip_special_tokens=True)
         d = per[cls]; d["n"] += 1
         mm = re.search(r'"vuln"\s*:\s*(true|false)', out)

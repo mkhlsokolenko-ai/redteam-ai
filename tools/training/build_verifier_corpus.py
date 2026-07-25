@@ -31,16 +31,19 @@ SYSTEM = (
     "Ты — верификатор уязвимостей. Тебе дают код (иногда со звеньями потока данных и "
     "окружением). Определи, есть ли РЕАЛЬНАЯ уязвимость указанного типа, учитывая контекст "
     "(cross-file защиты, auth, noindex, шифрование, проверку владельца, egress данных). "
-    "Ответ строго JSON: {\"vuln\": true|false, \"reason\": \"<кратко, со ссылкой на код>\"}."
+    "ФОРМАТ ОТВЕТА: ровно ОДИН валидный JSON-объект и НИЧЕГО больше. Начни с символа '{', "
+    "поле \"vuln\" (true|false) ПЕРВЫМ, затем \"reason\" (максимум 100 символов). "
+    "Без markdown, без ```, без текста вне JSON. Пример: {\"vuln\": true, \"reason\": \"...\"}"
 )
 
 
 def sft(user: str, vuln: bool, reason: str, meta: dict) -> dict:
+    # reason коротко (≤120) — модель учится краткому выводу -> не упирается в лимит токенов
     return {"messages": [
         {"role": "system", "content": SYSTEM},
         {"role": "user", "content": user[:8000]},
         {"role": "assistant", "content": json.dumps(
-            {"vuln": vuln, "reason": reason[:300]}, ensure_ascii=False)},
+            {"vuln": vuln, "reason": reason[:120]}, ensure_ascii=False)},
     ], **meta}
 
 
