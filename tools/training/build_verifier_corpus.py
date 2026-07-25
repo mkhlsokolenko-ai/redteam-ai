@@ -80,43 +80,53 @@ def layer2(n_safe_cap: int) -> list[dict]:
     return vuln + safe[:n_safe_cap]
 
 
+def strat_split(items, frac, seed):
+    """Стратифицированный по label отбор доли frac -> (picked, rest)."""
+    by = {"vulnerable": [], "safe": []}
+    for d in items:
+        by[d["label"]].append(d)
+    picked, rest = [], []
+    for lbl, its in by.items():
+        its = list(its)
+        random.Random(seed).shuffle(its)
+        k = max(1, int(len(its) * frac))
+        picked += its[:k]; rest += its[k:]
+    return picked, rest
+
+
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     l1 = layer1()
     n_vuln_l2 = sum(1 for l in L2.open(encoding="utf-8")
                     if l.strip() and json.loads(l)["label"] == "vulnerable")
     l2 = layer2(n_safe_cap=n_vuln_l2 + 5)  # safe ~= vuln (лёгкий перевес)
-    data = l1 + l2
-    random.Random(3).shuffle(data)
 
-    # сплит 85/15 стратифицированно по label
-    val = []
-    train = []
-    by = {"vulnerable": [], "safe": []}
-    for d in data:
-        by[d["label"]].append(d)
-    for lbl, items in by.items():
-        k = max(1, int(len(items) * 0.15))
-        val += items[:k]
-        train += items[k:]
-    random.Random(5).shuffle(train)
-    random.Random(5).shuffle(val)
+    # РЫЧАГ 3: held-out ТЕСТ = ТОЛЬКО реальные (Слой 2), 25%, никогда в train/val.
+    # Честная оценка генерализации на боевом распределении (не на синтетике).
+    test, l2_rest = strat_split(l2, 0.25, seed=13)
+    data = l1 + l2_rest            # train/val = синтетик-gold + остаток реальных
+    train, val = [], []
+    tr, va = strat_split(data, 0.15, seed=5)  # va=15% в val, tr=остаток
+    val, train = tr, va
+    random.Random(5).shuffle(train); random.Random(5).shuffle(val); random.Random(5).shuffle(test)
 
-    (OUT_DIR / "verifier_train.jsonl").write_text(
-        "\n".join(json.dumps({"messages": d["messages"]}, ensure_ascii=False) for d in train),
-        encoding="utf-8")
-    (OUT_DIR / "verifier_val.jsonl").write_text(
-        "\n".join(json.dumps({"messages": d["messages"]}, ensure_ascii=False) for d in val),
-        encoding="utf-8")
+    def dump(name, rows):
+        (OUT_DIR / name).write_text(
+            "\n".join(json.dumps({"messages": d["messages"]}, ensure_ascii=False) for d in rows),
+            encoding="utf-8")
+    dump("verifier_train.jsonl", train)
+    dump("verifier_val.jsonl", val)
+    dump("verifier_test.jsonl", test)
 
     def stat(rows):
         v = sum(1 for d in rows if d["label"] == "vulnerable")
         s1 = sum(1 for d in rows if d["src"] == "layer1-gold")
-        return f"{len(rows)} (vuln={v}, safe={len(rows)-v}; L1={s1}, L2={len(rows)-s1})"
+        return f"{len(rows)} (vuln={v}, safe={len(rows)-v}; L1-gold={s1}, L2-real={len(rows)-s1})"
     print(f"Слой1 gold: {len(l1)}  Слой2 (баланс): {len(l2)}")
     print(f"train: {stat(train)}")
     print(f"val:   {stat(val)}")
-    print(f"-> {OUT_DIR/'verifier_train.jsonl'}, verifier_val.jsonl")
+    print(f"test (held-out, ТОЛЬКО реальные): {stat(test)}")
+    print(f"-> {OUT_DIR}/verifier_[train|val|test].jsonl")
 
 
 if __name__ == "__main__":

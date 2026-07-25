@@ -59,36 +59,44 @@ def main():
     trainer.save_model("verifier-8b-adapter")
     print("адаптер сохранён -> verifier-8b-adapter/", flush=True)
 
-    # eval: verdict-accuracy на val
+    # eval: verdict-accuracy на val И held-out тесте (только реальные)
     model.eval()
-    tp = tn = fp = fn = bad = 0
-    for r in va:
-        msgs = r["messages"][:2]  # system+user
-        gt = json.loads(r["messages"][2]["content"])["vuln"]
-        prompt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
-        ids = tok(prompt, return_tensors="pt", truncation=True, max_length=2048).to(model.device)
-        with torch.no_grad():
-            g = model.generate(**ids, max_new_tokens=80, do_sample=False,
-                               pad_token_id=tok.pad_token_id)
-        out = tok.decode(g[0][ids.input_ids.shape[1]:], skip_special_tokens=True)
-        m = re.search(r'"vuln"\s*:\s*(true|false)', out)
-        if not m:
-            bad += 1
-            continue
-        pred = m.group(1) == "true"
-        if gt and pred: tp += 1
-        elif gt and not pred: fn += 1
-        elif not gt and pred: fp += 1
-        else: tn += 1
-    n = tp + tn + fp + fn
-    acc = (tp + tn) / n if n else 0
-    prec = tp / (tp + fp) if (tp + fp) else 0
-    rec = tp / (tp + fn) if (tp + fn) else 0
-    res = {"n": len(va), "parsed": n, "unparsed": bad, "accuracy": round(acc, 3),
-           "precision": round(prec, 3), "recall": round(rec, 3),
-           "tp": tp, "tn": tn, "fp": fp, "fn": fn}
+
+    def evaluate(rows):
+        tp = tn = fp = fn = bad = 0
+        for r in rows:
+            msgs = r["messages"][:2]  # system+user
+            gt = json.loads(r["messages"][2]["content"])["vuln"]
+            prompt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+            ids = tok(prompt, return_tensors="pt", truncation=True, max_length=2048).to(model.device)
+            with torch.no_grad():
+                g = model.generate(**ids, max_new_tokens=80, do_sample=False,
+                                   pad_token_id=tok.pad_token_id)
+            out = tok.decode(g[0][ids.input_ids.shape[1]:], skip_special_tokens=True)
+            m = re.search(r'"vuln"\s*:\s*(true|false)', out)
+            if not m:
+                bad += 1; continue
+            pred = m.group(1) == "true"
+            if gt and pred: tp += 1
+            elif gt and not pred: fn += 1
+            elif not gt and pred: fp += 1
+            else: tn += 1
+        n = tp + tn + fp + fn
+        return {"n": len(rows), "parsed": n, "unparsed": bad,
+                "accuracy": round((tp+tn)/n, 3) if n else 0,
+                "precision": round(tp/(tp+fp), 3) if (tp+fp) else 0,
+                "recall": round(tp/(tp+fn), 3) if (tp+fn) else 0,
+                "tp": tp, "tn": tn, "fp": fp, "fn": fn}
+
+    res = {"val": evaluate(va)}
+    print("EVAL val:", json.dumps(res["val"], ensure_ascii=False), flush=True)
+    try:
+        te = load("verifier_test.jsonl")
+        res["test_heldout_real"] = evaluate(te)
+        print("EVAL test (held-out реальные):", json.dumps(res["test_heldout_real"], ensure_ascii=False), flush=True)
+    except FileNotFoundError:
+        print("verifier_test.jsonl нет — тест пропущен", flush=True)
     json.dump(res, open("eval-verifier.json", "w"), ensure_ascii=False, indent=2)
-    print("EVAL:", json.dumps(res, ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":

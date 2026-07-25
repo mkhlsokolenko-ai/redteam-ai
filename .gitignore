@@ -75,3 +75,4 @@ data/context_cache/
 
 # Кэши вердиктов Стратега (содержат ответы API) — регенерируются
 data/ab_test/*cache*.json
+data/kaggle/
