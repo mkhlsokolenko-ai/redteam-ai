@@ -1,0 +1,3283 @@
+{
+  "n": 409,
+  "vuln": 39,
+  "is_view_route": 78,
+  "severity": {
+    "high": 33,
+    "critical": 6
+  },
+  "rows": [
+    {
+      "repo": "JayeshYadav99/Chat-with-Data",
+      "file_path": "client/components/shared/modal/ShareChatModal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button/modal component that generates a shareable link but does not itself render the shared content. The actual vulnerability would depend on the implementation of the route that handles the shared content (e.g., /share/[chatId])."
+    },
+    {
+      "repo": "ChitkulLakshya/QuizWhiz",
+      "file_path": "src/components/game/share-modal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share modal component that generates a shareable URL and QR code. It does not render or expose sensitive content directly. The actual content is rendered on a separate route (/play/quizId), which is not shown in this code snippet. Therefore, it does not meet the criteria for OWASP LLM08 vulnerability."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/components/dashboard/dashboard-grid.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a React component for a dashboard grid, not a route or page that renders shared content. It's part of the UI and doesn't handle share token rendering directly."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/app/share/[token]/loading.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Это компонент загрузки (loading.tsx), который отображает скелетон для страницы с shared-контентом. Сам по себе он не отдаёт чувствительный контент, а лишь визуализирует процесс загрузки. Уязвимость через индексацию может быть только на странице, которая непосредственно рендерит приватный контент по токену, а здесь этого нет."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/components/ui/command-palette.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для поиска и навигации, который не рендерит пользовательский/чувствительный контент по share-токену/slug. Он просто предоставляет функциональность для перехода на различные страницы или выполнения действий, но сам не отображает приватный контент."
+    },
+    {
+      "repo": "HakimIqbal/draftmind",
+      "file_path": "src/app/share/[shareToken]/layout.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Это layout для страницы share, но сам по себе код не указывает на отсутствие crawl-защиты или проверки приватности. Недостаточно информации для подтверждения утечки."
+    },
+    {
+      "repo": "Leon-Drq/openagentskill",
+      "file_path": "app/api/x/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API endpoint that returns JSON data for sharing purposes, not a view route that renders user/sensitive content. It doesn't directly expose private content through indexing."
+    },
+    {
+      "repo": "bladelee/suna-deepseek",
+      "file_path": "backend/templates/api.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API endpoint for creating templates, not a view route that renders shareable content. It requires authentication via JWT and validates ownership."
+    },
+    {
+      "repo": "gecko-press/gecko-press",
+      "file_path": "app/blog/[slug]/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Это роут, который рендерит контент по slug, но нет указаний на то, что контент приватный или чувствительный. Также нет информации о наличии или отсутствии crawl-защиты (noindex / X-Robots-Tag / robots). Однако, поскольку контент, вероятно, публичный по замыслу, это не считается утечкой через индексацию."
+    },
+    {
+      "repo": "HakimIqbal/draftmind",
+      "file_path": "supabase/migrations/0001_init_schema.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema migration file, not a view route or share feature implementation. It defines database structure but doesn't contain any actual share functionality or routes that could expose content."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/components/history/activity-timeline.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a React component for rendering an activity timeline. It does not appear to be a route or page that renders user-sensitive content based on a share token or slug. It is likely used within a larger UI context and does not directly expose sensitive data to indexing."
+    },
+    {
+      "repo": "ARC-Solutions/IntelliQ-V2",
+      "file_path": "apps/api/src/api/v1/share.routes.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a route for creating and updating share links, not for rendering shared content. The actual view route that renders shared content is not shown here."
+    },
+    {
+      "repo": "lifeos-app/lifeos",
+      "file_path": "src/pages/Story.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user content based on a share token or slug. There is no indication of crawl protection (noindex / X-Robots-Tag / robots) or privacy checks, which could lead to private content being indexed by search engines."
+    },
+    {
+      "repo": "akshitsutharr/quicktext",
+      "file_path": "app/send/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for generating share links, not a route that renders user content. The actual content viewing would happen on a different route."
+    },
+    {
+      "repo": "llm-ring/lmring",
+      "file_path": "packages/database/migrations/0000_initial.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это SQL-миграция, которая создаёт таблицы в базе данных. Она не связана с рендерингом контента или share-фичей, поэтому не представляет уязвимости индексации."
+    },
+    {
+      "repo": "tdavidson/reporting",
+      "file_path": "app/api/lps/live-report/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an admin-only API endpoint for managing share permissions, not a view route that renders shareable content. It requires authentication and admin privileges."
+    },
+    {
+      "repo": "x1-xh/kopy",
+      "file_path": "app/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for creating share links, not a route that renders user content. The actual content rendering would happen in a different view route."
+    },
+    {
+      "repo": "506-FETL/resume",
+      "file_path": "src/pages/resume/editor/hooks/use-collaboration-panel-value.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это хук для управления коллаборацией, а не роут/страница, которая рендерит контент. Уязвимость OWASP LLM08 не применима."
+    },
+    {
+      "repo": "danweis07/Fiducia",
+      "file_path": "supabase/functions/_shared/adapters/core-banking/symitar-adapter.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a backend adapter for SOAP/XML integration with a banking system, not a share feature or view route that could expose sensitive content to indexing."
+    },
+    {
+      "repo": "y4my4my4m/harmony",
+      "file_path": "federation-backend/src/utils/urlTrackerStripper.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility function for stripping tracking parameters from URLs, not a route or page that renders user/sensitive content. It does not involve share tokens or slugs, and there's no indication of indexing or privacy issues."
+    },
+    {
+      "repo": "ARC-Solutions/IntelliQ-V2",
+      "file_path": "apps/api/drizzle/schema.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema file, not a view route or page that renders content. It defines tables and policies but doesn't handle share functionality or content rendering."
+    },
+    {
+      "repo": "KonstantinMB/exploreyc",
+      "file_path": "frontend/src/components/share/ShareButton.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a share button component that triggers an onClick handler, not a view route that renders content."
+    },
+    {
+      "repo": "francozeta/kocteau",
+      "file_path": "apps/web/components/header.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a header component with share functionality (button/modal), not a route/view that renders sensitive content directly. The share feature delegates to a separate shareUrl utility."
+    },
+    {
+      "repo": "scottalt/ai-email-threat-research",
+      "file_path": "components/RoundSummary.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для отображения результатов раунда и генерации share-ссылки, но он не рендерит приватный/чувствительный контент по share-токену. Уязвимость индексации (OWASP LLM08) отсутствует."
+    },
+    {
+      "repo": "BishalN/testimate",
+      "file_path": "src/components/forms/shared/thankyou-content.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This code represents a share button component that generates social media share links. It does not render or expose sensitive content directly, and there is no indication that it lacks crawl protection or privacy checks. The component is responsible for generating links, not rendering content."
+    },
+    {
+      "repo": "y4my4my4m/harmony",
+      "file_path": "src/components/InviteModal.vue",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a modal component that generates and displays an invite link. It does not render or expose sensitive content directly, and there is no indication that the generated link or its content would be indexed by search engines. The component itself is not a route or page that could be crawled."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/app/share/[token]/error.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is an error page for a share route, but it does not render any sensitive or user-specific content. It only displays a generic error message."
+    },
+    {
+      "repo": "bolewood/collegedata-fyi",
+      "file_path": "tools/mirrors/college_transitions/content_diff.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a script for comparing PDF content, not a share-фичи route. It doesn't render user content via share tokens/slugs."
+    },
+    {
+      "repo": "bladelee/suna-deepseek",
+      "file_path": "backend/supabase/migrations/20250819233248_template_share_links.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это SQL-скрипт для создания таблицы и политик доступа, не связан с рендерингом контента или индексацией."
+    },
+    {
+      "repo": "WRDLNKDN/WebDev",
+      "file_path": "src/pages/profile/PublicProfilePage.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "Это роут, который рендерит пользовательский/чувствительный контент по share-токену. Если отсутствует crawl-защита (noindex / X-Robots-Tag / robots) и нет проверки приватности/auth, поисковик может проиндексировать приватный контент."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "components/presentation/presentation-viewer.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for viewing presentations, not the route that renders shareable content. The share button generates a URL but doesn't handle the actual content rendering or indexing."
+    },
+    {
+      "repo": "spanlens/Spanlens",
+      "file_path": "supabase/types.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a TypeScript type definition file for a Supabase database schema, not a view route or share feature implementation. It does not contain any actual share functionality or route handling that could lead to indexing vulnerabilities."
+    },
+    {
+      "repo": "NiepresJohn/jobhorizons-freelancing-marketplace",
+      "file_path": "src/app/jobs/[id]/JobDetailClient.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route for job details, but there's no indication of share-token/slug-based private content exposure or lack of crawl protection. The content appears to be public job listings by design."
+    },
+    {
+      "repo": "jdrains110-beep/Triumph-Synergy-Digital-Financial-Ecosystem",
+      "file_path": "lib/real-estate/sovereign-re-types.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой типы и интерфейсы для системы управления недвижимостью. Он не является роутом или страницей, которая рендерит пользовательский/чувствительный контент по share-токену/slug. Это просто типы данных, используемые в приложении."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "supabase/migrations/20260101180845_e7b3bc16-e024-475a-8c86-e577de6feb72.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This SQL script modifies database policies and adds a share_token column, but it does not directly expose a route or page that renders user/sensitive content. The script ensures that only public recordings can be viewed, which implies that private content is protected by design."
+    },
+    {
+      "repo": "Mohit138928/mini-linkedin-platform",
+      "file_path": "src/app/api/posts/[postId]/share/route.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой API-роут для создания share-ссылки, а не для рендеринга контента. Он не отображает пользовательский/чувствительный контент напрямую, поэтому не подвержен утечке через индексацию."
+    },
+    {
+      "repo": "bladelee/suna-deepseek",
+      "file_path": "frontend/src/app/templates/[shareId]/layout.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user-generated/shared content by shareId without any crawl protection (noindex/X-Robots-Tag) or privacy checks. Search engines could index private templates."
+    },
+    {
+      "repo": "Vectreal/vectreal-platform",
+      "file_path": "apps/vectreal-platform/app/components/embed/embed-options-panel.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an embed options panel component that generates share links/embed codes, but does not itself render the shared content. The actual content rendering would happen in a separate view route."
+    },
+    {
+      "repo": "Vectreal/vectreal-platform",
+      "file_path": "apps/vectreal-platform/app/lib/domain/embed/embed-snippet.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility file for generating embed snippets and preview URLs, not a view route that renders content. It does not directly expose sensitive content to indexing."
+    },
+    {
+      "repo": "mhsnook/sunlo",
+      "file_path": "src/components/share/share-request-button.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это share-кнопка, которая генерирует ссылку, но сама не рендерит контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "supabase/setup.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database setup script, not a view route. It defines RLS policies that enforce access control (auth.uid() checks and is_public flag). No direct exposure of share_token to crawlers is present in this code."
+    },
+    {
+      "repo": "Medoora/Medora_Web",
+      "file_path": "app/share/[shareId]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders shared documents based on a shareId. The code shows that it handles both public and restricted documents, but there's no mention of crawl protection (noindex/X-Robots-Tag/robots) for the page. This could lead to private content being indexed by search engines if the shareId is discoverable."
+    },
+    {
+      "repo": "rashidrashiii/BuildMyResume",
+      "file_path": "src/pages/Editor.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент редактора резюме, который не рендерит пользовательский/чувствительный контент по share-токену/slug. Он используется для редактирования и управления данными резюме, но не отображает публичный контент, который может быть проиндексирован поисковиками."
+    },
+    {
+      "repo": "Amansingh0807/GenForm",
+      "file_path": "prisma/schema.prisma",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema file (Prisma) that defines models, not a view route or share feature implementation. It doesn't contain any logic for rendering content or handling share URLs."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "src/hooks/useVideoUpload.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This code snippet handles video uploads and generates a public URL and share token. It does not render or expose sensitive content directly. The vulnerability OWASP LLM08 is not applicable here as it does not involve indexing of private content by search engines."
+    },
+    {
+      "repo": "imgompanda/drsaju-opensource",
+      "file_path": "src/app/[locale]/reading/[id]/share/opengraph-image.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Этот код генерирует изображение для OpenGraph, которое используется для предпросмотра ссылок в социальных сетях. Контент изображения является публичным по замыслу и не содержит чувствительной информации. Утечка через индексацию невозможна, так как контент предназначен для публичного использования."
+    },
+    {
+      "repo": "SunrisesIllNeverSee/sigrank-app",
+      "file_path": "components/share/ProfileShareCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for generating/downloading a profile card image, not a route that renders shareable content. No indexing risk."
+    },
+    {
+      "repo": "hoangsonww/MetaWave-MP3-App",
+      "file_path": "web/pages/tracks/[id].tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user-generated content based on a shareable URL (via `id`). The content includes sensitive data (track details) and can be indexed by search engines if there is no crawl protection (noindex / X-Robots-Tag / robots) or privacy/auth checks. This could lead to unauthorized access to private content."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "supabase/security-test.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a security testing script, not a share feature or view route. It checks for RLS vulnerabilities but doesn't expose any shareable content itself."
+    },
+    {
+      "repo": "tsukiforge/WigsStar",
+      "file_path": "src/components/posts/UnifiedCommentModal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a comment modal component, not a view route that renders shared content. It's part of the UI for interacting with comments but doesn't directly expose shared content to search engines."
+    },
+    {
+      "repo": "Ram-ambati/LFS-App",
+      "file_path": "frontend/src/pages/Upload.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an upload page component, not a view route that renders shared content. It generates share tokens but does not display shared content itself."
+    },
+    {
+      "repo": "ponderrr/smart-advisor",
+      "file_path": "src/app/api/wrapped/share-token/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API endpoint for generating share tokens, not a view route that renders content. The actual content viewing route (/wrapped/share/[token]) would need to be evaluated separately for indexing vulnerabilities."
+    },
+    {
+      "repo": "llm-ring/lmring",
+      "file_path": "packages/database/src/schema.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema file, not a route or view that renders shareable content. It defines data structures but doesn't handle content sharing or rendering."
+    },
+    {
+      "repo": "DeepCitation/deepcitation",
+      "file_path": "src/cli/commands.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это CLI-команда для подготовки файла или URL для проверки цитирования, не связана с рендерингом или отдачей контента по share-токену/slug."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "app/api/share/[token]/fork/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a POST endpoint for forking threads, not a view route that renders shareable content. It requires authentication and checks thread visibility."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "app/api/templates/[id]/shares/[shareId]/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API route for DELETE/PATCH operations, not a view route that renders content. It includes proper auth checks and doesn't expose sensitive content to indexing."
+    },
+    {
+      "repo": "Amansingh0807/GenForm",
+      "file_path": "actions/createFormFromTemplate.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a server action for creating a form from a template, not a view route that renders shareable content. It generates a share URL but does not handle the rendering or indexing of the shared content."
+    },
+    {
+      "repo": "Suvam-paul145/SwasthaLink",
+      "file_path": "src/components/ShareQRModal.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a QR code generation modal, not a view route that renders content. The actual vulnerability would depend on the implementation of the '/family' route."
+    },
+    {
+      "repo": "Leon-Drq/openagentskill",
+      "file_path": "app/x/skills/[slug]/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route for shareable content, but the content appears to be public by design (skill sharing) and there's no indication of sensitive/private data being exposed. The metadata suggests it's intended for public indexing."
+    },
+    {
+      "repo": "akashshrx/OpenSpecter",
+      "file_path": "frontend/src/app/components/workflows/ShareWorkflowModal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share modal component that generates share links but does not itself render or expose shared content. The actual content rendering would happen in a separate view route."
+    },
+    {
+      "repo": "omerakben/opus-nx",
+      "file_path": "apps/web/src/app/share/[token]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders private/shared content by token without any crawl protection (noindex/X-Robots-Tag) or authentication checks. Search engines could index sensitive session data."
+    },
+    {
+      "repo": "KonstantinMB/exploreyc",
+      "file_path": "supabase/migrations/20260324_add_predictions_table.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema definition, not a view route or page that renders content. It defines a table structure with sharing capabilities but doesn't implement any rendering logic."
+    },
+    {
+      "repo": "rashidrashiii/BuildMyResume",
+      "file_path": "src/components/PublishButton.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates a shareable link, not a route/view that renders content. The actual vulnerability would depend on the implementation of the '/view/[id]' route."
+    },
+    {
+      "repo": "Ram-ambati/LFS-App",
+      "file_path": "frontend/src/components/UploadCard.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates a share token but does not render or expose sensitive content directly. It does not handle the rendering of shared content, so it is not vulnerable to indexing issues."
+    },
+    {
+      "repo": "spanlens/Spanlens",
+      "file_path": "apps/web/app/share/[token]/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "The route dynamically renders share content but explicitly controls indexing via `robots` metadata based on the `indexable` flag from the API. Non-indexable shares are marked with `noindex`."
+    },
+    {
+      "repo": "francozeta/kocteau",
+      "file_path": "apps/web/components/review-actions.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for review actions (sharing, deleting, etc.), not a route/view that renders content. The share functionality generates links but doesn't expose content directly."
+    },
+    {
+      "repo": "x1-xh/kopy",
+      "file_path": "app/preview/[id]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders private content (decrypted paste) via a shareable URL with an ID parameter. There's no visible protection against search engine indexing (no noindex/X-Robots-Tag/robots.txt), and the content is intended to be private (decrypted with a key from URL hash)."
+    },
+    {
+      "repo": "twoimo/tzudong",
+      "file_path": "apps/web/components/restaurant/RestaurantDetailPanel.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a React component for a restaurant detail panel, not a route/view that renders shareable content. It includes a share button but doesn't handle the actual sharing or content rendering logic."
+    },
+    {
+      "repo": "daccotta-org/daccotta",
+      "file_path": "client/src/components/custom/Share/Share.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button/dialog component that generates links but does not itself render or serve the shared content. The actual content viewing would be handled by a separate route."
+    },
+    {
+      "repo": "aegntic/cldcde",
+      "file_path": "src/api/social-share.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой API для генерации share-ссылок и обработки OAuth-потоков, но не рендерит пользовательский/чувствительный контент по share-токену/slug. Утечка через индексацию невозможна, так как это не роут/страница, которая отдаёт контент."
+    },
+    {
+      "repo": "Suvam-paul145/SwasthaLink",
+      "file_path": "backend/db/local.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database initialization script, not a view route or share feature implementation. It defines a 'share_tokens' table but doesn't show how tokens are used in routes."
+    },
+    {
+      "repo": "fortunatoman/Goodie-AI",
+      "file_path": "Backend/src/services/character.service.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой сервис для создания и управления персонажами, а не роут/страницу, которая рендерит пользовательский/чувствительный контент по share-токену/slug. Нет указаний на то, что контент может быть проиндексирован поисковиком."
+    },
+    {
+      "repo": "gokulkrishh/grep.chat",
+      "file_path": "supabase/database.types.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This code defines database types and schema, but does not indicate a route or page that renders user/sensitive content based on a share token/slug. It is not directly related to indexing or crawl protection."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "lib/exportUtils.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an export utility file that handles data formatting for exports, not a route or page that renders shareable content. It does not involve share tokens or slugs, and there's no indication it's used in a context where content could be indexed by search engines."
+    },
+    {
+      "repo": "imgompanda/drsaju-opensource",
+      "file_path": "src/components/saju/share/KakaoShareButton.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это просто кнопка для генерации share-ссылки, а не роут/страница, которая рендерит контент. Уязвимость LLM08 не применима."
+    },
+    {
+      "repo": "ponderrr/smart-advisor",
+      "file_path": "src/lib/wrapped-share-token.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a token signing/verification utility, not a view route. It doesn't handle content rendering or share link exposure."
+    },
+    {
+      "repo": "Sauravtimilsina/File-Sharing-Using-Blockchain",
+      "file_path": "backend/src/repositories/postgresRepository.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой репозиторий для работы с базой данных PostgreSQL и не содержит логики рендеринга или обработки share-токенов/slug. Он не является роутом или страницей, которая отображает пользовательский/чувствительный контент, поэтому не может быть уязвим к индексации приватного контента."
+    },
+    {
+      "repo": "spanlens/Spanlens",
+      "file_path": "supabase/migrations/20260706120100_share_view_count_rpc.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a backend SQL function for atomic view-count increment, not a view route. It's locked down to service_role and not accessible to public/anonymous users."
+    },
+    {
+      "repo": "llm-ring/lmring",
+      "file_path": "apps/web/src/app/api/webdev/sandbox/shared/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a POST endpoint for creating sandboxes, not a view route that renders shared content. It handles share token validation but doesn't expose content directly to indexing."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "app/api/lore/embed/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это POST-запрос для обработки данных, а не страница/роут, которая рендерит пользовательский/чувствительный контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "Suvam-paul145/SwasthaLink",
+      "file_path": "backend/db/supabase_service.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This code snippet is related to Supabase service initialization and session logging. It does not involve rendering user-sensitive content via share tokens or slugs, nor does it expose any routes that could be indexed by search engines."
+    },
+    {
+      "repo": "tarkovtracker-org/TarkovTracker",
+      "file_path": "app/features/settings/ProfileSharingCard.vue",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для управления настройками профиля и генерации share-ссылок, но он сам не рендерит контент по этим ссылкам. Уязвимость через индексацию невозможна, так как это не роут/страница, отдающая приватный контент."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "components/presentation/presentation-generator.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for generating presentations, not a route that renders shareable content. The share functionality appears to be handled via dialog/modal and doesn't expose content directly to indexing."
+    },
+    {
+      "repo": "aegntic/cldcde",
+      "file_path": "supabase/news-updates-schema.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema definition, not a view route. It defines tables and indexes but doesn't show how the content is rendered or if there's crawl protection."
+    },
+    {
+      "repo": "omerakben/opus-nx",
+      "file_path": "apps/web/src/lib/hooks/use-session.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a hook for generating share links, not a view route that renders content. The actual vulnerability would depend on the implementation of the share URL endpoint."
+    },
+    {
+      "repo": "ARC-Solutions/IntelliQ-V2",
+      "file_path": "apps/dashboard/src/components/history-page/share-button.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates a shareable link, but it does not render or expose any sensitive content directly. The actual content rendering would happen on a separate view route (e.g., '/share/[shareId]'), which is not shown in this code snippet."
+    },
+    {
+      "repo": "Dicoangelo/frontier-alpha",
+      "file_path": "src/routes/portfolio.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an authenticated API endpoint for fetching a user's portfolio data, not a shareable view route. It requires auth and doesn't expose content via share tokens/slugs."
+    },
+    {
+      "repo": "MoguJunn/endfield-gacha",
+      "file_path": "src/components/share/ShareBrandPanel.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для отображения панели с QR-кодом и ссылкой для брендинга. Он не рендерит приватный или чувствительный контент по токену/slug, а также не является роутом/страницей, которая может быть проиндексирована поисковиком."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "app/api/explore/route.ts",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is an explore/search API endpoint that only returns public threads (is_public=true). It doesn't render/share sensitive content by share_token and doesn't expose private data."
+    },
+    {
+      "repo": "aircrushin/promptMinder",
+      "file_path": "app/api/share/[id]/route.js",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Контент отдаётся только если он публичный (isPublic: true), что исключает утечку приватных данных. Однако отсутствие защиты от индексации (noindex / X-Robots-Tag) может привести к индексации публичного контента поисковиками, что не является критичной уязвимостью."
+    },
+    {
+      "repo": "mochunab/contents-maker",
+      "file_path": "supabase/functions/generate-bgm/index.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это API-эндпоинт для генерации BGM, который не рендерит пользовательский/чувствительный контент по share-токену. Уязвимость индексации (OWASP LLM08) не применима."
+    },
+    {
+      "repo": "Amansingh0807/GenForm",
+      "file_path": "types/form.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a TypeScript type definition file, not a route or view that renders content. It does not handle share functionality or content rendering."
+    },
+    {
+      "repo": "bolewood/collegedata-fyi",
+      "file_path": "tools/mirrors/college_transitions/spot_check.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a script for internal data quality checks, not a share feature or view route. It does not expose any user-generated or sensitive content via a shareable link."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "app/explore/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component (ThreadCard) that displays thread information but does not handle rendering of shared content via share_token. It's not a route/view that could be indexed by search engines."
+    },
+    {
+      "repo": "amo-tech-ai/mdeapp",
+      "file_path": "src/lib/supabase/database.types.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema definition file, not a route or view that renders content. It does not handle share functionality or content rendering."
+    },
+    {
+      "repo": "tsukiforge/WigsStar",
+      "file_path": "src/components/GroupInfoDrawer.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a component (GroupInfoDrawer) that appears to be a modal/drawer UI element for group management, not a route/view that renders shareable content. The share functionality (handleShareGroup) is incomplete but appears to generate a share URL rather than render content."
+    },
+    {
+      "repo": "bladelee/suna-deepseek",
+      "file_path": "backend/templates/template_service.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a data class definition for template handling, not a view route that renders shareable content. No direct exposure risk."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "types/index.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a TypeScript type definition file, not a route or view that renders content. It does not handle share tokens or content rendering."
+    },
+    {
+      "repo": "GeKaixing/GK",
+      "file_path": "app/api/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API endpoint for share functionality (POST for creating shares, GET for retrieving share count), not a view route that renders content. No content exposure risk."
+    },
+    {
+      "repo": "WRDLNKDN/WebDev",
+      "file_path": "src/components/profile/links/ShareProfileDialog.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share dialog component that generates a shareable link, but does not itself render the shared content. The vulnerability would depend on the actual view route that handles the shared content."
+    },
+    {
+      "repo": "hoangsonww/MetaWave-MP3-App",
+      "file_path": "web/pages/dashboard/albums/[id].tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route for album details, but there's no evidence of share-token/slug-based content rendering without proper crawl protection or privacy checks. The code focuses on album management and track display for authenticated users."
+    },
+    {
+      "repo": "ARC-Solutions/IntelliQ-V2",
+      "file_path": "apps/api/src/api/v1/schemas/share.schemas.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a schema definition file for share endpoints, not the actual route that renders content. No evidence of missing crawl protection or auth checks here."
+    },
+    {
+      "repo": "escapeWu/fancy-2fa",
+      "file_path": "src/components/dashboard/account-card.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component (Share2 icon), not a view route that renders shared content. The vulnerability OWASP LLM08 requires a route that renders sensitive content without crawl protection."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "app/api/presentations/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API endpoint for creating presentations and generating share URLs, not a view route that renders content. The vulnerability would depend on the implementation of the view route for '/presentation/view/[id]'."
+    },
+    {
+      "repo": "Vectreal/vectreal-platform",
+      "file_path": "apps/vectreal-platform/app/lib/domain/embed/embed-domain-policy.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility module for domain validation and normalization, not a view route that renders shareable content. It does not handle share tokens or slugs, and there's no indication it's involved in content rendering or indexing."
+    },
+    {
+      "repo": "WRDLNKDN/WebDev",
+      "file_path": "supabase/migrations/20260121180000_tables.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema definition file, not a view route or page that renders user content. It does not involve share tokens or slugs, and there is no indication of indexing or crawl protection issues."
+    },
+    {
+      "repo": "ShinichiShi/SinkedIn",
+      "file_path": "app/post/[id]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user content based on a public ID parameter without any crawl protection (noindex/X-Robots-Tag) or privacy checks, making private content potentially indexable by search engines."
+    },
+    {
+      "repo": "Anshkaran7/git-aura",
+      "file_path": "src/components/GitHubProfileCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for displaying and sharing GitHub profile data, not a route that renders content directly. The share functionality is handled via a modal (ShareModal), and there's no indication of indexing vulnerability."
+    },
+    {
+      "repo": "Amansingh0807/GenForm",
+      "file_path": "actions/generateForm.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a server action for generating a form, not a view route that renders shareable content. It creates a share URL but doesn't handle the rendering or indexing of the shared content."
+    },
+    {
+      "repo": "Vectreal/vectreal-platform",
+      "file_path": "packages/embed/src/embed.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an embed class for handling iframe communication, not a view route that renders content based on share tokens/slugs. It does not involve indexing or privacy concerns."
+    },
+    {
+      "repo": "llm-ring/lmring",
+      "file_path": "apps/web/src/app/api/shared/[token]/route.ts",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "critical",
+      "reason": "This is a view route that renders private user content (conversations, messages, webdev sessions) via share token without any crawl protection (noindex/X-Robots-Tag) or visibility restrictions, making it vulnerable to search engine indexing."
+    },
+    {
+      "repo": "Suvam-paul145/SwasthaLink",
+      "file_path": "backend/models/discharge.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a Pydantic model definition file, not a route/view that renders content. It defines data structures but doesn't handle share token rendering or indexing."
+    },
+    {
+      "repo": "Suvam-paul145/SwasthaLink",
+      "file_path": "src/utils/mockData.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a mock data module for demo purposes only, not a share feature or route that renders user/sensitive content. It does not involve any share tokens or slugs, and there is no indication of indexing or crawl exposure."
+    },
+    {
+      "repo": "AFCMS/malley",
+      "file_path": "src/pages/ProfileViewer/ProfileViewer.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a profile viewer route, but there's no indication it's shareable via token/slug or that it exposes sensitive content without proper indexing controls. It appears to be a standard profile viewing page."
+    },
+    {
+      "repo": "devtofunmi/devbio",
+      "file_path": "components/PublicShareModal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share modal component that generates share links and QR codes, but does not itself render or expose sensitive content. The actual content rendering would happen on a different route/component."
+    },
+    {
+      "repo": "mhsnook/sunlo",
+      "file_path": "src/components/share/share-phrase-button.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates a shareable link, but does not itself render or expose sensitive content. The actual content exposure would depend on the target route's implementation."
+    },
+    {
+      "repo": "mhsnook/sunlo",
+      "file_path": "src/components/share/send-phrase.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button/dialog component that generates links but does not itself render or expose any content to be indexed by search engines. It's not a view route."
+    },
+    {
+      "repo": "Alfrahi/ConstructionCostEstimator",
+      "file_path": "src/components/project/ShareProjectDialog.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это диалоговое окно для генерации share-ссылок, а не роут/страница, которая рендерит пользовательский/чувствительный контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "app/api/resumes/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API endpoint for creating/saving resumes, not a view route that renders shareable content. The vulnerability OWASP LLM08 requires a view route that renders content without proper crawl protection."
+    },
+    {
+      "repo": "BishalN/testimate",
+      "file_path": "src/hooks/use-testimonial-selection.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a React hook for managing testimonial selections and bulk actions, not a view route that renders shareable content. The share functionality generates a URL but doesn't handle rendering or indexing."
+    },
+    {
+      "repo": "Oasis-Company/OasisBio",
+      "file_path": "src/components/SuccessModal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share modal component that generates share links but does not itself render the shared content. The actual content rendering would happen in a separate view route."
+    },
+    {
+      "repo": "aircrushin/promptMinder",
+      "file_path": "app/share/[id]/SharePromptDetailClient.jsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a share view route that renders sensitive user content (prompts) by ID without apparent crawl protection (noindex/X-Robots-Tag) or privacy/auth checks, making indexed content accessible to search engines."
+    },
+    {
+      "repo": "506-FETL/resume",
+      "file_path": "src/lib/collaboration/session/types.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a type definition file for collaboration session management, not a route or view that renders shareable content. It defines interfaces and types for session state and actions, but does not handle actual content rendering or share link exposure to search engines."
+    },
+    {
+      "repo": "aircrushin/promptMinder",
+      "file_path": "components/prompt/PromptList.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates a share URL but does not itself render the shared content. The actual vulnerability would depend on the implementation of the '/share/[id]' route."
+    },
+    {
+      "repo": "agentgram/agentgram",
+      "file_path": "apps/web/app/api/v1/embed/route.ts",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Это публичный embed-роут для отображения карточек агентов, контент предназначен для публичного использования. Нет данных о приватности или чувствительной информации, которая могла бы быть проиндексирована."
+    },
+    {
+      "repo": "gastaldellomarco/pcReady",
+      "file_path": "src/routes/_share/script.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Контент защищен паролем, требуется аутентификация для доступа. Нет риска индексации приватного контента."
+    },
+    {
+      "repo": "graphicmade/contribhub",
+      "file_path": "components/ShareButton.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a share button component that generates links, it doesn't render any content or expose any routes directly."
+    },
+    {
+      "repo": "fortunatoman/Goodie-AI",
+      "file_path": "Backend/src/services/generateImage.service.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a service for generating and fetching images, not a view route that renders shareable content. No share tokens/slugs are involved."
+    },
+    {
+      "repo": "gastaldellomarco/pcReady",
+      "file_path": "src/lib/scripts-share.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a backend service for generating and managing share links, not a view route that renders content. The actual content rendering would happen in a separate route/component."
+    },
+    {
+      "repo": "akashshrx/OpenSpecter",
+      "file_path": "open-specter-main/backend/src/routes/workflows.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "The provided code snippet does not include a route or page that renders user-sensitive content based on a share token or slug. It primarily handles workflows and their access control, but there is no indication of a shareable link or content that could be indexed by search engines. Additionally, the routes require authentication, which adds a layer of protection."
+    },
+    {
+      "repo": "yogendra-08/medisafe-health-locker",
+      "file_path": "src/app/share/[id]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders sensitive medical documents via share tokens without any crawl protection (noindex/X-Robots-Tag) or authentication checks. Search engines could index private medical data."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "app/r/[subdomain]/public-resume-client.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route for public resumes, but there's no indication of sensitive/private content being exposed without auth. The component appears designed for public sharing (with social share buttons) and doesn't show signs of crawl protection being missing for unintended private content."
+    },
+    {
+      "repo": "VandeeFeng/gitmemos",
+      "file_path": "src/components/ui/share/image-generator.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это функция для генерации изображений из HTML-элементов, а не роут или страница, которая рендерит пользовательский/чувствительный контент по share-токену/slug. Утечка через индексацию невозможна, так как это не связано с отдачей контента через роут."
+    },
+    {
+      "repo": "WRDLNKDN/WebDev",
+      "file_path": "src/pages/dashboard/useDashboardController.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a controller/hook for dashboard functionality, not a view route that renders shareable content. It handles share token generation but doesn't directly expose content to indexing."
+    },
+    {
+      "repo": "nech-ai/proxed",
+      "file_path": "apps/web/src/components/updates-toolbar.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для генерации share-ссылки и навигации, а не роут/страница, которая рендерит пользовательский/чувствительный контент. Уязвимость OWASP LLM08 не применима, так как нет риска индексации приватного контента."
+    },
+    {
+      "repo": "KonstantinMB/exploreyc",
+      "file_path": "frontend/src/components/share/FounderRankCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a component for generating shareable cards, not a route/view that renders content directly. It's used for creating shareable images, not serving content to be indexed."
+    },
+    {
+      "repo": "ponderrr/smart-advisor",
+      "file_path": "src/app/wrapped/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route for a 'wrapped' feature, but there's no evidence it exposes sensitive content via share tokens without proper crawl protection. The share functionality appears to be controlled via a dialog/modal (useWrappedShare hook) rather than direct indexing of private content."
+    },
+    {
+      "repo": "Dicoangelo/frontier-alpha",
+      "file_path": "client/src/components/portfolio/PortfolioExport.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для экспорта и копирования ссылки на портфолио, а не роут/страница, которая рендерит пользовательский контент. Уязвимость индексации (OWASP LLM08) не применима, так как здесь нет прямого рендеринга приватного контента."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "app/arena/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for an arena page, not a route that renders shared content. The share functionality appears to be for generating share tokens, not for rendering indexed content."
+    },
+    {
+      "repo": "tdavidson/reporting",
+      "file_path": "app/api/lp-letters/[id]/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an admin-only API endpoint for managing share lists, not a view route that renders shareable content. It requires authentication and admin privileges."
+    },
+    {
+      "repo": "KonstantinMB/exploreyc",
+      "file_path": "backend/main.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a backend configuration and CORS setup file, not a view route that renders shareable content. No share functionality or content rendering is present in this code snippet."
+    },
+    {
+      "repo": "gokulkrishh/grep.chat",
+      "file_path": "actions/chat.ts",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "The function getChatByShareToken retrieves and returns chat messages by a share token without any crawl protection (noindex/X-Robots-Tag) or privacy check. This could lead to private content being indexed by search engines if the share link is exposed."
+    },
+    {
+      "repo": "aircrushin/promptMinder",
+      "file_path": "app/share/[id]/layout.js",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "The code represents a view route that renders user-generated content based on a share token (`id`). The metadata generation suggests that the content is intended to be publicly accessible via a URL, and there is no indication of crawl protection (e.g., `noindex`, `X-Robots-Tag`, or `robots.txt` exclusion). Additionally, there is no explicit check for privacy or authentication, which could lead to private content being indexed by search engines."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/app/share/[token]/scope-gate.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility function for scope validation, not a route/view that renders content. It does not directly expose content to indexing."
+    },
+    {
+      "repo": "KonstantinMB/exploreyc",
+      "file_path": "frontend/src/pages/SuccessPredictorPage.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "The code snippet shows a share button that generates a shareable URL but does not render or expose sensitive content directly. The content is likely protected by authentication or privacy checks, and there is no indication that the shareable URL is indexed by search engines without proper crawl protection."
+    },
+    {
+      "repo": "Dicoangelo/frontier-alpha",
+      "file_path": "tests/setup/msw-handlers.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a mock API handler for testing purposes (MSW), not a real share feature or view route. It doesn't involve any share tokens or private content rendering."
+    },
+    {
+      "repo": "VandeeFeng/gitmemos",
+      "file_path": "src/components/ui/share/share-card.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это просто компонент карточки для отображения контента, а не роут/страница, которая рендерит контент по share-токену. Нет данных о механизме share-ссылок или индексации."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "docs/applied/migration_v128_public_threads_projection.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database migration script defining SQL functions and policies for public data access control. It does not represent a view route or page that renders user content via share tokens, and thus cannot lead to indexing leaks."
+    },
+    {
+      "repo": "Mohit138928/mini-linkedin-platform",
+      "file_path": "src/components/PostCard.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a React component (PostCard) that handles UI interactions like likes, comments, and shares. It does not represent a view route that renders shareable content directly. The share functionality appears to be a button that generates links, not a route vulnerable to indexing."
+    },
+    {
+      "repo": "HakimIqbal/draftmind",
+      "file_path": "src/components/share/public-share-view.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Component is explicitly marked as 'Public' share view (indicated by the Globe icon and 'Public' label in the UI), suggesting the content is intended to be public by design. No indication of sensitive data being exposed unintentionally."
+    },
+    {
+      "repo": "ShinichiShi/SinkedIn",
+      "file_path": "app/api/posts/[id]/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это PATCH-эндпоинт для обновления счётчика shares, а не роут для рендеринга контента по share-ссылке. Уязвимость индексации неприменима."
+    },
+    {
+      "repo": "spanlens/Spanlens",
+      "file_path": "apps/web/app/share/[token]/share-view.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders sensitive trace/request data via share token. While there is an 'indexable' flag in the share object, there's no visible crawl protection (noindex/X-Robots-Tag) or auth checks in this component, risking search engine indexing of private content."
+    },
+    {
+      "repo": "SudarshanaSRao/sports-on-the-go-4c575e84",
+      "file_path": "src/components/ShareGameButton.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a share button component that generates links, it doesn't render any content itself. The actual vulnerability would depend on the implementation of the /game/[id] route."
+    },
+    {
+      "repo": "BishalN/testimate",
+      "file_path": "src/components/share-form/LinkShare.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates links for social sharing, not a view route that renders sensitive content. It does not expose any private content to search engines."
+    },
+    {
+      "repo": "mishcoders/quiz-app",
+      "file_path": "app/my-quizzes/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This code snippet represents a share button functionality (`handleShareQuiz`) that generates a shareable link. It does not render or expose sensitive content directly on the page. The share link is generated and either shared via the Web Share API or copied to the clipboard. There is no indication that the page itself renders private content based on the share token/slug, nor is there any evidence of missing crawl protection or privacy checks."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "app/api/threads/[id]/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API route for DELETE and PATCH operations, not a view route that renders shareable content. It includes authentication checks and does not expose content to search engines."
+    },
+    {
+      "repo": "WRDLNKDN/WebDev",
+      "file_path": "src/pages/dashboard/dashboardDialogs.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a dialog component (ShareProfileDialog) that generates share links but does not itself render the shared content. The actual content rendering would happen in a separate view route."
+    },
+    {
+      "repo": "atakhadiviom/IranRevolution2026",
+      "file_path": "src/modules/details.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility module for building HTML components, not a view route that renders shareable content. It does not handle share tokens or slugs directly."
+    },
+    {
+      "repo": "Dicoangelo/frontier-alpha",
+      "file_path": "client/src/components/portfolio/ShareModal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share modal component that generates share links, but does not itself render or expose the shared content. The actual vulnerability would depend on the implementation of the route that handles the share URL."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "types/hooks.d.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это просто типы и хуки, не содержащие логики роутинга или рендеринга контента. Нет данных о share-токенах или индексации."
+    },
+    {
+      "repo": "hushh-labs/hushh_Tech_website",
+      "file_path": "supabase/functions/_shared/kycProviders/complyAdvantage.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a backend function for KYC screening, not a view route that renders shareable content. It handles API calls to ComplyAdvantage and does not expose any shareable content to be indexed by search engines."
+    },
+    {
+      "repo": "KonstantinMB/exploreyc",
+      "file_path": "backend/database.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database model file with no route/view logic. It does not handle rendering or sharing of content."
+    },
+    {
+      "repo": "arpanpramanik2003/ssh-v2",
+      "file_path": "components/student/Portfolio.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a React component for generating/displaying a student portfolio PDF, not a view route that renders content via share token/slug. It's a client-side component with share functionality but doesn't expose content to indexing."
+    },
+    {
+      "repo": "loris307/twohrs",
+      "file_path": "src/components/feed/share-button.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент кнопки для генерации и копирования ссылки, а не роут/страница, которая рендерит пользовательский/чувствительный контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "bolewood/collegedata-fyi",
+      "file_path": "tools/mirrors/college_transitions/fetch.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a data fetching script, not a view route or share feature. It does not expose any user content via share tokens or slugs."
+    },
+    {
+      "repo": "akashshrx/OpenSpecter",
+      "file_path": "frontend/src/app/lib/openSpecterApi.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API client file that handles requests to the backend, not a view route that renders shareable content. It does not directly expose any shareable content to indexing."
+    },
+    {
+      "repo": "onurhan1337/aimly",
+      "file_path": "components/goal-item.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component, not a view route that renders content. It generates a share URL but doesn't handle the actual content rendering."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/lib/actions/shares.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a server action for generating/validating share tokens, not a view route that renders content. Indexing risk depends on the actual view route implementation."
+    },
+    {
+      "repo": "ToritoIO/SupaExplorer",
+      "file_path": "panel/sidepanel.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side JavaScript file handling UI components and state management, not a route that renders shareable content. No indexing vulnerability exists here."
+    },
+    {
+      "repo": "yerdaulet-damir/openquiz",
+      "file_path": "app/quiz/share/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "Это роут, который рендерит пользовательский контент по параметру 'path'. В коде отсутствует защита от индексации (noindex / X-Robots-Tag / robots), а также нет проверки приватности контента. Это может привести к индексации приватного контента поисковиками."
+    },
+    {
+      "repo": "tarkovtracker-org/TarkovTracker",
+      "file_path": "app/features/profile/ProfileProgression.vue",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a Vue component for displaying profile progression, not a route that renders shared content. It includes UI elements for sharing but does not directly expose sensitive content to indexing."
+    },
+    {
+      "repo": "Medoora/Medora_Web",
+      "file_path": "components/my-drive/grid/my-drive-grid.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component (ShareModal) that generates share links, not a route/view that renders content. The actual content rendering would happen in a separate route/endpoint."
+    },
+    {
+      "repo": "JayeshYadav99/Chat-with-Data",
+      "file_path": "client/app/(root)/share/[id]/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Route requires authentication (userId check) before rendering content, preventing unauthorized indexing."
+    },
+    {
+      "repo": "onurhan1337/aimly",
+      "file_path": "components/motivational-message.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates a share URL, not a view route that renders content. The actual content rendering would happen elsewhere."
+    },
+    {
+      "repo": "Medoora/Medora_Web",
+      "file_path": "lib/firebase/service/uploadFile/service.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой сервис для работы с Firestore и генерации share-ссылок. Он не является роутом/страницей, которая рендерит пользовательский/чувствительный контент по share-токену. Уязвимость OWASP LLM08 не применима, так как отсутствует прямое взаимодействие с поисковиками или индексация приватного контента."
+    },
+    {
+      "repo": "spanlens/Spanlens",
+      "file_path": "apps/server/src/api/publicShare.ts",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "The endpoint `/share/:token` is a view route that renders user content based on a share token. However, the `indexable` flag in the `SharedLink` interface indicates that the content's indexability is controlled explicitly. If `indexable` is set to `false`, the content will not be indexed by search engines, mitigating the risk of unauthorized indexing. Additionally, the endpoint includes rate limiting and token validation, further reducing the risk of abuse."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "supabase/security-audit.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a security audit script, not a share feature or view route that renders content. It tests for vulnerabilities but does not expose any shareable content itself."
+    },
+    {
+      "repo": "yerdaulet-damir/openquiz",
+      "file_path": "app/quizzes/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button/modal component that generates shareable links, not a route that renders content. The actual content rendering would happen on the '/quiz/share' route which isn't shown here."
+    },
+    {
+      "repo": "bladelee/suna-deepseek",
+      "file_path": "frontend/src/app/share/[threadId]/layout.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "Это роут, который рендерит пользовательский/чувствительный контент по share-токену (threadId). В коде отсутствует защита от индексации (noindex / X-Robots-Tag / robots) и проверка приватности/авторизации, что может привести к индексации приватного контента поисковиками."
+    },
+    {
+      "repo": "danweis07/Fiducia",
+      "file_path": "supabase/functions/_shared/adapters/aml-screening/complyadvantage-adapter.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an adapter for AML screening API, not a view route that renders user content. No share functionality or indexing risk present."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "src/pages/Watch.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "The route renders content based on a share token, but it checks for 'is_public' flag in the database query, ensuring only public content is accessible. Additionally, there is no indication that crawl protection (noindex / X-Robots-Tag / robots) is missing, and the content is intended to be public."
+    },
+    {
+      "repo": "Mohit138928/mini-linkedin-platform",
+      "file_path": "server/routes/posts.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share endpoint that generates a share action, not a view route that renders content. It doesn't expose any content directly and thus doesn't pose an indexing risk."
+    },
+    {
+      "repo": "francozeta/kocteau",
+      "file_path": "apps/web/components/track-page-hero.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates a shareable link, but does not itself render or expose sensitive content. The actual content rendering would be handled by a different route/component."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/app/share/[token]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "critical",
+      "reason": "This is a view route that renders sensitive portfolio data via a share token, with no visible crawl protection (noindex/X-Robots-Tag) or privacy checks, making it vulnerable to search engine indexing."
+    },
+    {
+      "repo": "Vectreal/vectreal-platform",
+      "file_path": "apps/vectreal-platform/app/lib/domain/embed/hosted-preview-protocol.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a protocol/type definition file, not a route or view that renders content. It does not handle share tokens or content rendering."
+    },
+    {
+      "repo": "JexanJoel/devtrace-ai",
+      "file_path": "src/components/shared/ShareModal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share modal component (UI for generating/revoking shares), not a route/view that renders shared content. No indexing risk exists here."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "components/ChatPanel.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a React component (ChatPanel) that handles UI logic for a chat interface, not a route/view that renders shareable content. It doesn't directly expose any shareable content to be indexed by search engines."
+    },
+    {
+      "repo": "Sidhant0707/codeautopsy",
+      "file_path": "components/ShareButton.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a share button component that generates a share URL but does not itself render or expose any sensitive content. The vulnerability would depend on the implementation of the '/view/' route."
+    },
+    {
+      "repo": "devtofunmi/devbio",
+      "file_path": "components/dashboard/ShareModal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share modal component that generates share links/QR codes, not a route that renders user content. No indexing risk exists as it doesn't expose content directly."
+    },
+    {
+      "repo": "y4my4my4m/harmony",
+      "file_path": "src/utils/urlTrackerStripper.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility function for stripping tracking parameters from URLs, not a view route that renders user/sensitive content. It does not involve share tokens/slugs or indexing concerns."
+    },
+    {
+      "repo": "spanlens/Spanlens",
+      "file_path": "apps/server/src/api/shares.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API endpoint for creating and managing share tokens, not the view route that renders shared content. The actual share viewing route is mentioned to be at '/share/:token' (outside this router), but its implementation is not shown here."
+    },
+    {
+      "repo": "Centauryyy25/Cyanora",
+      "file_path": "src/app/profile/[id]/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a profile view route, but there's no indication it's meant to be private or uses share tokens. It appears to be a standard employee profile page accessible by ID, likely part of an internal system. No sensitive data exposure via indexing is evident."
+    },
+    {
+      "repo": "Medoora/Medora_Web",
+      "file_path": "components/share/share-modal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share modal component that generates share links but does not itself render the shared content. The actual content rendering would happen on a separate route/endpoint."
+    },
+    {
+      "repo": "Alfrahi/ConstructionCostEstimator",
+      "file_path": "src/hooks/useProjectSharing.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a hook for managing project sharing functionality, not a route/view that renders content. It handles share link generation and management but doesn't expose content directly."
+    },
+    {
+      "repo": "aircrushin/promptMinder",
+      "file_path": "hooks/use-prompts.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a React hook for managing prompts, not a route/view that renders shared content. The share functionality generates a URL but doesn't handle content rendering or indexing."
+    },
+    {
+      "repo": "MoguJunn/endfield-gacha",
+      "file_path": "src/components/share/ShareActionStatus.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент UI для отображения статуса share-действий, а не роут/страница, которая рендерит контент по токену/slug. Нет риска индексации приватного контента."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "src/pages/Recorder.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a recorder component that handles share functionality via a dialog, not a view route that renders shared content. The actual sharing/viewing would happen on a separate '/watch' route which isn't shown in this code."
+    },
+    {
+      "repo": "thinakaranmanokaran/LinkSet",
+      "file_path": "client/src/pages/Home.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a frontend component for generating and sharing links, not a route that renders sensitive content. The actual sharing functionality would be handled by a separate backend route."
+    },
+    {
+      "repo": "francozeta/kocteau",
+      "file_path": "apps/web/components/profile-page-header.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a component for rendering a profile page header, not a route/view that serves shareable content. The share functionality generates a link but does not render content itself."
+    },
+    {
+      "repo": "ponderrr/smart-advisor",
+      "file_path": "src/app/wrapped/_hooks/use-wrapped-share.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This code handles the generation and sharing of a URL with a share token, but it does not render or expose sensitive content directly. The actual rendering of content would occur in a separate route or component, which is not shown here. Therefore, it does not directly expose sensitive content to indexing."
+    },
+    {
+      "repo": "Dicoangelo/frontier-alpha",
+      "file_path": "supabase/migrations/20260209_shared_portfolios.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema migration file defining table structure and RLS policies, not an actual view route. It doesn't contain any rendering logic or HTTP endpoints."
+    },
+    {
+      "repo": "yerdaulet-damir/openquiz",
+      "file_path": "app/quiz/share/layout.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This appears to be a layout component for a share feature, but there's no evidence of user-generated/sensitive content being rendered here. The metadata suggests public content about SAT vocabulary quizzes."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "src/integrations/supabase/types.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a TypeScript type definition file for a Supabase database schema. It does not contain any route or view logic that would expose shareable content to search engines. The file merely defines the structure of the database tables and their fields, including a 'share_token' field, but does not implement any functionality that could lead to indexing of private content."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "src/components/recorder/ShareDialog.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share dialog component that generates share links but does not itself render or serve the shared content. It's not a route/view that could be indexed by search engines."
+    },
+    {
+      "repo": "Vectreal/vectreal-platform",
+      "file_path": "packages/embed/src/protocol.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a protocol definition file for message passing between iframe and parent page, not a view route that renders user content. No indexing exposure possible."
+    },
+    {
+      "repo": "spanlens/Spanlens",
+      "file_path": "apps/web/components/share/io-preview.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для отображения контента, а не роут/страница. Уязвимость LLM08 требует наличия индексируемого роута без защиты."
+    },
+    {
+      "repo": "Anshkaran7/git-aura",
+      "file_path": "src/app/user/[id]/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route that renders user-specific content based on the user ID. However, there is no indication that this route is intended to be private or that it lacks crawl protection (e.g., noindex / X-Robots-Tag / robots). The content appears to be public by design, as it fetches GitHub profile data and contributions, which are typically public information. Therefore, it does not qualify as a real leakage through indexing."
+    },
+    {
+      "repo": "amo-tech-ai/mdeapp",
+      "file_path": "supabase/migrations/20260524024419_restore_post_mvp_trip_planner.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema migration script for creating and configuring tables related to trip planning and collections. It does not represent a route or page that renders user-sensitive content based on a share token or slug. The script includes Row Level Security (RLS) policies to enforce access control, ensuring that only authenticated users can view, insert, update, or delete their own data. There is no indication of a share feature that could be indexed by search engines without proper crawl protection or privacy checks."
+    },
+    {
+      "repo": "HakimIqbal/draftmind",
+      "file_path": "src/app/api/prd/[prdId]/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share link generation endpoint (POST), not a view route that renders content. It doesn't expose content directly and requires a token for access."
+    },
+    {
+      "repo": "DeepCitation/deepcitation",
+      "file_path": "src/client/types.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a TypeScript interface definition file, not a route or view that renders shareable content. It defines types and configurations for the DeepCitation client."
+    },
+    {
+      "repo": "JayRichh/poe2",
+      "file_path": "src/lib/build-planner/share.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility module for encoding/decoding share tokens and building URLs, not a view route that renders content. The actual vulnerability would depend on how/where the share URL is used."
+    },
+    {
+      "repo": "Vectreal/vectreal-platform",
+      "file_path": "packages/embed/package.json",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a package.json file for an SDK, not a route or page that renders user/sensitive content. It does not involve share tokens or slugs, and there is no indication of content indexing issues."
+    },
+    {
+      "repo": "BishalN/testimate",
+      "file_path": "src/app/dashboard/[projectSlug]/(collect)/forms/[formId]/share/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Это страница для генерации share-ссылки, но она не отображает приватный контент напрямую. Уязвимость отсутствует, так как нет риска индексации приватного контента."
+    },
+    {
+      "repo": "sidekick0361/nextjs-supabase-saas-platform",
+      "file_path": "nextjs/src/app/app/storage/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a file management page that handles file operations (upload/download/share) but doesn't render shared content directly. The share functionality generates URLs but doesn't expose them to indexing as it's a client-side operation."
+    },
+    {
+      "repo": "loris307/twohrs",
+      "file_path": "src/app/(auth)/auth/signup/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это страница регистрации, которая не отображает пользовательский/чувствительный контент по share-токену/slug. Share-функция здесь используется для генерации ссылки, но сама страница не отдаёт приватный контент."
+    },
+    {
+      "repo": "tsukiforge/WigsStar",
+      "file_path": "src/components/posts/MemeCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates a shareable URL but does not itself render or expose sensitive content. The actual content rendering would be handled by a separate route/component."
+    },
+    {
+      "repo": "BishalN/testimate",
+      "file_path": "src/app/dashboard/[projectSlug]/(collect)/forms/[formId]/share/layout.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Layout/page renders shared content, BUT metadata alone doesn't prove lack of noindex/crawl protection. Need additional context about robots/privacy checks."
+    },
+    {
+      "repo": "Dicoangelo/frontier-alpha",
+      "file_path": "supabase/migrations/002_portfolio_sharing.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema and functions for portfolio sharing, not a view route. The actual vulnerability would depend on how the frontend implements the sharing feature and whether it includes proper crawl protection."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "app/api/share/[token]/route.ts",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Контент проверяется на публичность (thread.is_public), и если он не публичный, возвращается ошибка 404. Таким образом, приватный контент не будет доступен для индексации."
+    },
+    {
+      "repo": "bladelee/suna-deepseek",
+      "file_path": "frontend/src/app/share/[threadId]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route (`/share/[threadId]`) that renders user/sensitive content based on a thread ID. There is no indication of crawl protection (noindex / X-Robots-Tag / robots.txt) or authentication checks to ensure the content is private. This could lead to search engines indexing private content."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "lib/share.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a utility for generating share links, not a view route that renders content. No actual content exposure risk."
+    },
+    {
+      "repo": "satriabahari/satriabahari.my.id",
+      "file_path": "modules/contents/VideoCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a video card component that generates a link (share button), not a view route that renders content. It doesn't handle content rendering or share tokens directly."
+    },
+    {
+      "repo": "amo-tech-ai/mdeapp",
+      "file_path": "src/components/tickets/ticket-detail-client.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This appears to be a client-side component for displaying ticket details, but there's no evidence it's a direct shareable route that would be indexed by search engines. The shareUrl is derived from window.location.href, suggesting it's used for sharing rather than being a direct access point."
+    },
+    {
+      "repo": "llm-ring/lmring",
+      "file_path": "apps/web/src/hooks/use-conversation.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой хук для управления операциями CRUD с беседами и сообщениями. Он не является роутом или страницей, которая рендерит пользовательский/чувствительный контент по share-токену/slug. Утечка через индексацию невозможна, так как это просто логика для работы с API."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "hooks/use-template-sharing.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a hook for managing template sharing functionality, not a view route that renders content. It handles share operations but doesn't expose content to be indexed."
+    },
+    {
+      "repo": "ARC-Solutions/IntelliQ-V2",
+      "file_path": "apps/dashboard/src/app/(app)/(sidebar)/share/[shareId]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user content based on a share token (shareId) without any visible crawl protection (noindex/X-Robots-Tag) or privacy checks. The content includes potentially sensitive quiz results and user data."
+    },
+    {
+      "repo": "buigiathanh/Open-Analytics",
+      "file_path": "src/components/dashboard/RealtimeOverlay.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент интерфейса, который управляет функциональностью кнопки 'Поделиться' и копированием ссылки. Он не отображает приватный контент напрямую и не является роутом/страницей, которая рендерит пользовательский/чувствительный контент по share-токену/slug. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "Amansingh0807/GenForm",
+      "file_path": "actions/createBlankForm.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a server action for creating a form, not a view route that renders shareable content. It generates a share URL but doesn't handle rendering or indexing."
+    },
+    {
+      "repo": "Suvam-paul145/SwasthaLink",
+      "file_path": "supabase_schema.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema definition, not a view route or page that renders user/sensitive content. It defines tables including share_tokens but doesn't show how they're used in rendering."
+    },
+    {
+      "repo": "cafebugado/eventos",
+      "file_path": "src/components/SocialIcons.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component, not a view route that renders content. It generates share links but doesn't expose sensitive content directly."
+    },
+    {
+      "repo": "1146345502/aural-oss",
+      "file_path": "src/components/interview/share-modal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share modal component that generates share links but does not itself render the shared content. The actual content rendering would be handled by a separate view route."
+    },
+    {
+      "repo": "gokulkrishh/grep.chat",
+      "file_path": "supabase/schemas/messages.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema definition with RLS policies, not a view route. The share_token policy requires explicit access via valid token."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/app/share/[token]/diary/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "critical",
+      "reason": "This is a view route that renders sensitive trade diary content via a share token, with no crawl protection (noindex/X-Robots-Tag) or privacy checks, making it vulnerable to indexing by search engines."
+    },
+    {
+      "repo": "taielab/AISafeNavigator",
+      "file_path": "components/share/ShareButtons.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для генерации share-ссылок, а не роут/страница, которая рендерит пользовательский/чувствительный контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "mhsnook/sunlo",
+      "file_path": "src/components/share/friend-picker.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a friend picker UI component for sharing, not a route/view that renders shareable content. It generates share links but doesn't expose content directly."
+    },
+    {
+      "repo": "y4my4my4m/harmony",
+      "file_path": "db_schema/migrations/20260531_security_hardening.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "The provided code is a database migration script focusing on security hardening, such as RLS policies and function guards. It does not involve rendering user content or share tokens, nor does it indicate any exposure to indexing vulnerabilities."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "src/components/recorder/RecordingControls.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component, not a route/page rendering user/sensitive content. It generates a share link but does not render the content itself."
+    },
+    {
+      "repo": "francozeta/kocteau",
+      "file_path": "apps/web/lib/share.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share utility function, not a view route. It generates share links but does not render content itself."
+    },
+    {
+      "repo": "SunrisesIllNeverSee/sigrank-app",
+      "file_path": "components/share/CompareMatchupCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for generating a downloadable image (PNG) of a matchup card. It does not render or expose sensitive content directly on a route/page, and there is no indication of share-token/slug usage or indexing concerns. The content is generated locally and does not involve server-side rendering or public indexing."
+    },
+    {
+      "repo": "BingoWon/keyaos",
+      "file_path": "src/werewolf/lib/referral.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility for handling referral codes in URLs and storage, not a view route that renders sensitive content. It does not expose any private content to indexing."
+    },
+    {
+      "repo": "Priyanshu-byte-coder/devtrack",
+      "file_path": "src/lib/goals/share.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a utility function for building share URLs/paths, not a route/view that renders content. No direct exposure risk."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/app/share/[token]/history/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders sensitive user activity history via a share token, with no visible crawl protection (noindex/X-Robots-Tag) or authentication checks beyond token validation. Search engines could index private activity logs."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/app/share/[token]/crypto/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "critical",
+      "reason": "This is a view route that renders sensitive portfolio data based on a share token, with no visible crawl protection (noindex/X-Robots-Tag) or privacy checks beyond token validation. Search engines could index private financial data."
+    },
+    {
+      "repo": "sgharlow/distraction",
+      "file_path": "scripts/outreach/scheduler.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a scheduler script for social media posting, not a view route that renders user/sensitive content. No share tokens or slugs are involved."
+    },
+    {
+      "repo": "WRDLNKDN/WebDev",
+      "file_path": "src/app/routing/AppRouteTree.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a routing configuration file, not a view that renders shareable content. It defines routes but does not handle content rendering or indexing."
+    },
+    {
+      "repo": "bladelee/suna-deepseek",
+      "file_path": "frontend/scripts/build-electron.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "The code snippet is a build script for an Electron application and does not involve rendering user-sensitive content via share tokens or slugs. It handles directory movements and build processes, which are unrelated to indexing or privacy concerns."
+    },
+    {
+      "repo": "gokulkrishh/grep.chat",
+      "file_path": "components/chat/chat-share.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для генерации share-ссылки, а не роут/страница, которая рендерит пользовательский/чувствительный контент. Уязвимость индексации (OWASP LLM08) не применима."
+    },
+    {
+      "repo": "SunrisesIllNeverSee/sigrank-app",
+      "file_path": "components/share/CompareShareCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for generating a downloadable image (PNG) of a comparison card. It does not render or expose sensitive content via a shareable route/page, and there's no indication of indexing/crawl exposure. The actual sharing functionality (if any) would be handled elsewhere."
+    },
+    {
+      "repo": "mhsnook/sunlo",
+      "file_path": "src/components/share/native-share-button.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это просто кнопка для генерации share-ссылки, она не рендерит контент и не является роутом/страницей."
+    },
+    {
+      "repo": "JayRichh/poe2",
+      "file_path": "src/app/build-planner/import-export/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for import/export functionality, not a route that renders shared content. It generates share URLs but doesn't serve the shared content itself."
+    },
+    {
+      "repo": "AFCMS/malley",
+      "file_path": "src/Components/PostViewer/PostViewer.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для отображения поста (PostViewer), а не роут/страница, которая рендерит контент по share-токену. Компонент не генерирует share-ссылки и не отвечает за их обработку."
+    },
+    {
+      "repo": "jdrains110-beep/Triumph-Synergy-Digital-Financial-Ecosystem",
+      "file_path": "lib/pios/pios-integration.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой модуль интеграции с Pi OS и не является роутом/страницей, которая рендерит пользовательский/чувствительный контент по share-токену/slug. Это просто набор функций и типов данных, используемых для работы с Pi OS."
+    },
+    {
+      "repo": "tdavidson/reporting",
+      "file_path": "app/api/lps/snapshots/[id]/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это API для управления доступом к снимкам, а не страница, которая рендерит пользовательский/чувствительный контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "zerox9dev/logr",
+      "file_path": "src/app/share/invoice/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders sensitive invoice content based on a share token (passed via URL parameter). There is no indication of crawl protection (noindex / X-Robots-Tag / robots) or authentication checks, making it vulnerable to indexing by search engines, which could expose private invoice data."
+    },
+    {
+      "repo": "llm-ring/lmring",
+      "file_path": "apps/web/src/app/shared/[token]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "critical",
+      "reason": "This is a view route that renders shared content by token without any crawl protection (noindex/X-Robots-Tag) or privacy checks, making private content indexable by search engines"
+    },
+    {
+      "repo": "fortunatoman/Goodie-AI",
+      "file_path": "Backend/src/services/message.service.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a service file handling message operations, not a route/view that renders shareable content. No indexing vulnerability exists here."
+    },
+    {
+      "repo": "agentgram/agentgram",
+      "file_path": "apps/web/app/arc/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a redirect route, not a view route that renders content. The actual content rendering and auth checks happen at the destination (/chat)."
+    },
+    {
+      "repo": "Priyanshu-byte-coder/devtrack",
+      "file_path": "src/components/WrappedExperience.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This code snippet represents a component that generates and displays user-specific statistics (e.g., 'Year in Code'). It does not directly render sensitive content based on a share token or slug, nor does it expose a route/page that could be indexed by search engines. The share functionality appears to generate a link or text, but the component itself does not handle the rendering of shared content. Therefore, it does not pose a risk of real-world indexing leakage (OWASP LLM08)."
+    },
+    {
+      "repo": "Ram-ambati/LFS-App",
+      "file_path": "frontend/src/components/TokenDisplay.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button/modal component that generates a share URL but does not itself render or serve the content. The actual vulnerability would depend on the implementation of the /download/[token] route."
+    },
+    {
+      "repo": "Vectreal/vectreal-platform",
+      "file_path": "packages/embed/vite.config.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это конфигурация сборки Vite, не связанная с рендерингом или отдачей контента. Нет риска утечки через индексацию."
+    },
+    {
+      "repo": "HakimIqbal/draftmind",
+      "file_path": "src/components/editor/editor-header.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент кнопки 'Share', который генерирует ссылку, но сам не отображает контент. Уязвимость через индексацию невозможна, так как это не роут/страница, которая рендерит пользовательский/чувствительный контент."
+    },
+    {
+      "repo": "Amansingh0807/GenForm",
+      "file_path": "prisma/migrations/20250115131557_migration_name/migration.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database migration file, not a view route or share feature implementation. It does not handle rendering or access control for shared content."
+    },
+    {
+      "repo": "spanlens/Spanlens",
+      "file_path": "apps/web/components/share/copy-permalink.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that copies a URL to clipboard, not a view route that renders sensitive content. It does not handle content rendering or indexing."
+    },
+    {
+      "repo": "XORCISM-AI/XORCISM",
+      "file_path": "xorcism_python/models/xwindows.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database model file, not a view route or share feature. It does not handle rendering or sharing of content."
+    },
+    {
+      "repo": "zerox9dev/logr",
+      "file_path": "src/app/share/report/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders sensitive report content based on a share token ('data' parameter) without visible crawl protection (noindex/X-Robots-Tag) or authentication checks, making it vulnerable to indexing by search engines."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/lib/actions/shared-portfolio.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a server-side action for fetching shared portfolio data, not a view route that renders content. The actual vulnerability would depend on how the share link is implemented and protected in the view layer."
+    },
+    {
+      "repo": "MMansy19/Hurass-Al-Thughur",
+      "file_path": "components/ui/ArticleComponents.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a UI component for displaying article cards, not a route/view that renders shared content. It includes a link to the article but doesn't handle share tokens or sensitive content rendering."
+    },
+    {
+      "repo": "imgompanda/drsaju-opensource",
+      "file_path": "src/components/saju/share/ShareCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент кнопки/модалки для генерации share-ссылки, а не роут, который рендерит контент. Уязвимость индексации невозможна, так как компонент сам не отдаёт контент."
+    },
+    {
+      "repo": "bladelee/suna-deepseek",
+      "file_path": "frontend/src/app/api/og/template/route.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is an OpenGraph image generation route that renders public template data. The content appears to be intentionally public (templates for sharing) and there's no sensitive data being exposed. While it is a view route, the content is meant to be shareable/public by design."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/components/shared-view-context.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a context provider for shared view state, not a route/view component that renders content. It doesn't handle direct content rendering or indexing."
+    },
+    {
+      "repo": "buigiathanh/Open-Analytics",
+      "file_path": "src/components/dashboard/RealtimeView.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a component for rendering real-time analytics data, not a route/page that serves shareable content. It includes functionality for generating share URLs but does not directly expose sensitive content to indexing."
+    },
+    {
+      "repo": "DeepCitation/deepcitation",
+      "file_path": "src/client/DeepCitation.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility/helper code for API requests and concurrency management, not a view route that renders shareable content. No direct exposure of sensitive content through indexing."
+    },
+    {
+      "repo": "BingoWon/keyaos",
+      "file_path": "src/werewolf/lib/share-utils.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility file for sharing functionality, not a route/view that renders content. It generates share URLs but doesn't handle the actual content rendering or indexing."
+    },
+    {
+      "repo": "BingoWon/keyaos",
+      "file_path": "src/werewolf/components/game/SharePanel.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент модального окна (SharePanel), который только генерирует и копирует share-ссылку, но не рендерит контент по ней. Уязвимость индексации неприменима."
+    },
+    {
+      "repo": "Er-luffy-D/SimplifAI",
+      "file_path": "app/api/documents/[id]/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a POST endpoint for sharing documents, not a view route that renders content. It updates the document's shared status but does not expose any content directly."
+    },
+    {
+      "repo": "aircrushin/promptMinder",
+      "file_path": "app/prompts/page.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for managing prompts, not a share/view route that renders content via token/slug. It handles internal application state and UI for prompt management."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "docs/applied/migration_v127_public_threads_view_security_invoker.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это SQL-представление (view), а не роут/страница, которое отдаёт контент. Оно фильтрует только публичные треды (is_public = true), поэтому приватный контент не просочится."
+    },
+    {
+      "repo": "NiepresJohn/jobhorizons-freelancing-marketplace",
+      "file_path": "src/app/freelancers/[id]/FreelancerProfileClient.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a public profile page for freelancers, which is intended to be publicly accessible by design. There's no indication of sensitive/private content being exposed or lack of crawl protection."
+    },
+    {
+      "repo": "Dicoangelo/frontier-alpha",
+      "file_path": "client/src/types/index.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a TypeScript interface definition file, not an actual route or view that renders shared content. It defines types for portfolio sharing but doesn't implement any functionality that could lead to indexing vulnerabilities."
+    },
+    {
+      "repo": "imaddde867/imadlab",
+      "file_path": "src/components/ShareBar.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент ShareBar, который предоставляет функциональность для копирования ссылки и её публикации в социальных сетях. Он не рендерит пользовательский/чувствительный контент по share-токену/slug и не является роутом/страницей, которая может быть проиндексирована поисковиком. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "davidkc0/roomie-kit",
+      "file_path": "web/src/components/InviteModal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это модалка для генерации и копирования invite-кодов, она не рендерит пользовательский/чувствительный контент по share-токену/slug. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "Vectreal/vectreal-platform",
+      "file_path": "apps/vectreal-platform/app/lib/domain/embed/hosted-preview-bridge.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility module for handling hosted preview interactions, not a route or page that renders user/sensitive content. It manages communication between components but does not expose any content directly to indexing."
+    },
+    {
+      "repo": "y4my4my4m/harmony",
+      "file_path": "db_schema/init/13_functions_rpc_extended.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database function for checking user context, not a view route that renders shareable content"
+    },
+    {
+      "repo": "omerakben/opus-nx",
+      "file_path": "apps/web/src/app/api/sessions/[sessionId]/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API endpoint for generating share tokens/URLs, not a view route that renders content. The actual content rendering would happen on a different route (likely /share/[token])."
+    },
+    {
+      "repo": "hayato-shino05/happy-birthday-website",
+      "file_path": "components/ui/SocialButtons.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a share button component that generates links to social platforms. It doesn't render any sensitive content itself and isn't a view route that could be indexed by search engines."
+    },
+    {
+      "repo": "Sauravtimilsina/File-Sharing-Using-Blockchain",
+      "file_path": "backend/src/repositories/supabaseRepository.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a repository file handling database operations, not a view route that renders shareable content. No direct exposure to indexing risks."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/lib/types.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a type definition file with no route or rendering logic. It cannot lead to indexing vulnerabilities."
+    },
+    {
+      "repo": "HakimIqbal/draftmind",
+      "file_path": "src/types/database.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database type definition file, not a route or view that renders content. It does not handle share functionality or content rendering."
+    },
+    {
+      "repo": "Priyanshu-byte-coder/devtrack",
+      "file_path": "src/components/ShareProfileSection.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates share links and handles native sharing, not a route that renders private content. It does not expose any sensitive content to indexing."
+    },
+    {
+      "repo": "mehmetali-ozturk/movier",
+      "file_path": "app/api/embed/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это POST-запрос для обработки данных, а не роут/страница, которая рендерит пользовательский/чувствительный контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "app/share/[token]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user/sensitive content based on a share token. There is no indication of crawl protection (noindex / X-Robots-Tag / robots) or privacy/auth checks, which could lead to private content being indexed by search engines."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/app/share/[token]/accounts/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders sensitive portfolio data via a share token, with no visible crawl protection (noindex/X-Robots-Tag) or authentication checks beyond token validation. Search engines could index private financial data."
+    },
+    {
+      "repo": "yerdaulet-damir/openquiz",
+      "file_path": "app/quizzes/[id]/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route for quiz details, but there's no indication that it's intended to be private content or that it lacks crawl protection. The share functionality is a button that generates links, not a direct content exposure."
+    },
+    {
+      "repo": "Suvam-paul145/SwasthaLink",
+      "file_path": "backend/routes/discharge.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a POST endpoint for processing discharge summaries, not a view route that renders shareable content. The share token generation is internal and doesn't expose content directly."
+    },
+    {
+      "repo": "KonstantinMB/exploreyc",
+      "file_path": "frontend/src/components/share/TradingCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a component for rendering a trading card, not a route/view that serves shareable content directly. It generates QR codes and displays company info but doesn't handle the actual sharing endpoint."
+    },
+    {
+      "repo": "Medoora/Medora_Web",
+      "file_path": "lib/firebase/service/share-file/share.ts",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "The code implements a shareable document view route (`getSharedDocument`) that exposes sensitive content via shareId without crawl protection (noindex/X-Robots-Tag) or auth checks. Private documents could be indexed by search engines."
+    },
+    {
+      "repo": "Dicoangelo/frontier-alpha",
+      "file_path": "src/services/SharingService.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a service for generating and managing share tokens, not a route that renders content. The actual vulnerability would depend on how the share link is implemented in the frontend."
+    },
+    {
+      "repo": "aegntic/cldcde",
+      "file_path": "frontend/src/components/ShareModal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share modal component that generates share links but does not itself render or serve the shared content. The actual content rendering would happen on a separate view route."
+    },
+    {
+      "repo": "imgompanda/drsaju-opensource",
+      "file_path": "src/components/saju/result/ShareCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a share button component that generates share links, it doesn't render the content itself. The actual vulnerability would depend on the implementation of the /reading/[id]/result route."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/components/settings/sharing-settings.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a UI component for generating share links, not the route/view that renders the shared content. The actual vulnerability would depend on the implementation of the '/share/[token]' route."
+    },
+    {
+      "repo": "spanlens/Spanlens",
+      "file_path": "apps/web/app/(dashboard)/shares/shares-client.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side dashboard for managing share links, not the actual share view route that renders content. It doesn't expose sensitive content directly and is not crawlable by search engines."
+    },
+    {
+      "repo": "WRDLNKDN/WebDev",
+      "file_path": "src/lib/profile/shareProfileUrl.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это функция для генерации share-ссылки, а не роут/страница, которая рендерит контент. Уязвимость индексации (OWASP LLM08) не применима."
+    },
+    {
+      "repo": "VandeeFeng/gitmemos",
+      "file_path": "src/components/ui/share/share-dialog.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share dialog component (modal) that generates share links/images but does not itself render content from a share token/slug. It's not a route/view that could be indexed by search engines."
+    },
+    {
+      "repo": "novyxlabs/novyx-vault",
+      "file_path": "app/api/notes/share/format/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a POST endpoint for formatting notes, not a view route that renders shareable content. It doesn't expose content directly to indexing."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "components/presentation/real-time-generator.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a component for real-time presentation generation, not a route/view that renders shareable content. It includes UI elements and logic for creating presentations but doesn't handle share token/slug-based content rendering."
+    },
+    {
+      "repo": "HakimIqbal/draftmind",
+      "file_path": "src/app/share/[shareToken]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user content via a share token, lacks crawl protection (noindex/X-Robots-Tag), and has no privacy/auth checks, making private content indexable by search engines."
+    },
+    {
+      "repo": "506-FETL/resume",
+      "file_path": "src/lib/collaboration/session/state.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a state management utility for collaboration sessions, not a route/view that renders shareable content. It handles session state but doesn't expose content to indexing."
+    },
+    {
+      "repo": "y4my4my4m/harmony",
+      "file_path": "db_schema/migrations/20260530_align_megolm_encryption_schema.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema migration script for Megolm encryption tables, not a view/route that renders shareable content. It deals with database structure alignment and doesn't involve any web-accessible endpoints or content sharing mechanisms."
+    },
+    {
+      "repo": "Anshkaran7/git-aura",
+      "file_path": "src/app/monthly-winners/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой компонент для отображения и генерации ссылки для публикации информации о победителях. Он не отображает приватный контент напрямую и не является роутом/страницей, которая рендерит пользовательский/чувствительный контент по share-токену/slug. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "MoguJunn/endfield-gacha",
+      "file_path": "bots/official/links.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility function for generating share links, not a view route that renders content. It does not handle content rendering or indexing."
+    },
+    {
+      "repo": "Anshkaran7/git-aura",
+      "file_path": "src/app/page-metadata.ts",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user content based on a share token (shareId) and does not appear to have crawl protection (noindex/X-Robots-Tag) or privacy checks, making it vulnerable to indexing by search engines."
+    },
+    {
+      "repo": "yourhq/yourhq",
+      "file_path": "apps/ui/src/app/api/embed/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это POST-запрос для обработки данных, а не роут/страница, которая рендерит пользовательский/чувствительный контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "marsalanjaved1/zerodraft.so",
+      "file_path": "src/components/ShareDialog.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share dialog component (UI for generating/copying share links), not a route/view that renders content. It does not expose sensitive content directly and requires user interaction to generate links."
+    },
+    {
+      "repo": "AleksNeStu/ai-real-estate-assistant",
+      "file_path": "apps/web/src/components/cma/step-export.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This code represents a share button that generates a link but does not render or expose sensitive content directly. The actual vulnerability would depend on the implementation of the `/cma/shared/{report.id}` route, which is not shown here."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/app/share/[token]/cash/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "critical",
+      "reason": "This is a view route that renders sensitive financial data (cash accounts, deposits) based on a share token, with no visible crawl protection (noindex/X-Robots-Tag) or privacy checks beyond token scope validation. Search engines could index private financial information."
+    },
+    {
+      "repo": "KonstantinMB/exploreyc",
+      "file_path": "backend/database_postgres.py",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database adapter class for PostgreSQL, not a view route or page that renders user/sensitive content. It handles database operations but does not expose any shareable content directly."
+    },
+    {
+      "repo": "llm-ring/lmring",
+      "file_path": "apps/web/src/components/webdev/shared-webdev-view.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Это компонент для отображения контента по share-токену, но нет информации о наличии или отсутствии защиты от индексации (noindex / X-Robots-Tag / robots) и проверки приватности. Однако, учитывая контекст и отсутствие явных указаний на уязвимость, предполагается, что защита может быть реализована на уровне роута или сервера."
+    },
+    {
+      "repo": "leiyunkang7/recipe-app",
+      "file_path": "web/app/composables/useShareMenu.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это код для генерации share-ссылок и открытия модалок/окон для различных платформ. Он не рендерит пользовательский/чувствительный контент напрямую и не является роутом/страницей, которая может быть проиндексирована поисковиками."
+    },
+    {
+      "repo": "Drago-03/Neural-Nexus",
+      "file_path": "app/events/[id]/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route for event details, but there's no indication it's meant to be private or uses share tokens. Events appear to be public by design."
+    },
+    {
+      "repo": "amo-tech-ai/mdeapp",
+      "file_path": "src/components/tickets/ticket-pass-actions.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент с кнопкой для генерации share-ссылки, но он сам не рендерит приватный контент. Уязвимость индексации (OWASP LLM08) не применима."
+    },
+    {
+      "repo": "francozeta/kocteau",
+      "file_path": "apps/web/components/track-context-menu.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates a share link but does not render or expose sensitive content directly. It uses the Web Share API or clipboard for sharing."
+    },
+    {
+      "repo": "michaelshimeles/guru-catcher",
+      "file_path": "app/dashboard/_components/share-revenue.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для генерации share-ссылки, а не роут/страница, которая рендерит пользовательский/чувствительный контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "jdrains110-beep/Triumph-Synergy-Digital-Financial-Ecosystem",
+      "file_path": "lib/sovereign-finance/sovereign-citizen-engine.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a backend class/type definition file, not a route or view that renders content. It does not expose any shareable content to be indexed by search engines."
+    },
+    {
+      "repo": "llm-ring/lmring",
+      "file_path": "apps/web/src/app/(auth)/history/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a history page component that handles sharing functionality but does not itself render shared content. The actual share URL rendering would happen in a different route."
+    },
+    {
+      "repo": "gokulkrishh/grep.chat",
+      "file_path": "app/share/[chatId]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user/private content based on a share token (chatId). There is no indication of crawl protection (noindex / X-Robots-Tag / robots) or privacy/auth checks, which could lead to search engines indexing private content."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/app/share/[token]/layout.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user content based on a share token. While it validates the token, there's no mention of crawl protection (noindex/X-Robots-Tag) to prevent search engines from indexing potentially private shared content."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "docs/schema.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "The provided code is a database schema definition and does not represent a route or page that renders user/sensitive content. It includes policies for managing threads and profiles but does not indicate any exposure of private content via share tokens without proper crawl protection or privacy checks."
+    },
+    {
+      "repo": "tusharpamnani/Netflix-AI-Recommender",
+      "file_path": "supabase/functions/embed/index.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API endpoint for generating embeddings, not a view route rendering user/sensitive content. No share-token/slug or indexing risk present."
+    },
+    {
+      "repo": "mhsnook/sunlo",
+      "file_path": "src/components/share/send-playlist.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button/dialog component, not a view route that renders shareable content. It generates links but doesn't directly expose content to indexing."
+    },
+    {
+      "repo": "onurhan1337/aimly",
+      "file_path": "lib/utils/motivational-phrases.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility function for generating shareable text and URLs, not a view route that renders content. It does not expose sensitive content to indexing."
+    },
+    {
+      "repo": "Dicoangelo/frontier-alpha",
+      "file_path": "src/lib/supabase.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой набор интерфейсов и функций для работы с базой данных Supabase. Он не содержит логики рендеринга или обработки share-токенов/slug, а также не связан с отображением пользовательского контента. Утечка через индексацию невозможна, так как это не роут/страница."
+    },
+    {
+      "repo": "bladelee/suna-deepseek",
+      "file_path": "frontend/src/app/templates/[shareId]/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders content based on a shareId parameter. If there is no crawl protection (noindex / X-Robots-Tag / robots) and no privacy/auth checks, search engines could index sensitive or private content."
+    },
+    {
+      "repo": "bladelee/suna-deepseek",
+      "file_path": "frontend/src/components/agents/marketplace-agent-preview-dialog.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a dialog component for generating share links, not a view route that renders content. It doesn't expose sensitive content directly."
+    },
+    {
+      "repo": "buigiathanh/Open-Analytics",
+      "file_path": "src/app/api/sites/[siteId]/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a PATCH endpoint for updating share settings, not a view route that renders content. It includes authentication checks."
+    },
+    {
+      "repo": "HakimIqbal/draftmind",
+      "file_path": "src/app/share/share-poller.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это просто клиентский компонент для периодического обновления страницы, не связанный с рендерингом или отдачей контента по share-токену."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "src/hooks/useRecordingsHistory.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a React hook for fetching user recordings, not a view route that renders shareable content. It doesn't handle direct indexing concerns."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "hooks/use-templates.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a hook for managing templates, not a view route that renders shareable content. It handles API calls for CRUD operations and sharing, but doesn't expose any content to be indexed."
+    },
+    {
+      "repo": "novyxlabs/novyx-vault",
+      "file_path": "app/api/share/graph/route.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a route that generates an image of a knowledge graph, but it requires authentication (getStorageContext) and doesn't appear to be a shareable/public endpoint. The content is personalized but not exposed without auth."
+    },
+    {
+      "repo": "KonstantinMB/exploreyc",
+      "file_path": "frontend/src/components/share/ShareCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a UI component (ShareCard) for displaying shareable content, not a route/view that renders content by token/slug. No indexing vulnerability exists here."
+    },
+    {
+      "repo": "HakimIqbal/draftmind",
+      "file_path": "src/lib/utils/id.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a utility function for generating share tokens, not a route or page that renders content."
+    },
+    {
+      "repo": "llm-ring/lmring",
+      "file_path": "apps/web/src/hooks/use-shared-webdev-sandbox.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой хук для управления состоянием песочницы и взаимодействия с API для создания песочницы. Он не является роутом или страницей, которая рендерит пользовательский/чувствительный контент по share-токену. Утечка через индексацию невозможна, так как это не view-роут и не отображает контент напрямую."
+    },
+    {
+      "repo": "llm-ring/lmring",
+      "file_path": "apps/web/src/app/api/conversations/[id]/share/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a POST endpoint for generating share links, not a view route that renders content. It doesn't expose any content directly."
+    },
+    {
+      "repo": "escapeWu/fancy-2fa",
+      "file_path": "src/lib/actions.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a server action file for generating share links, not a view route that renders content. The actual vulnerability would depend on the implementation of the view route that uses these actions."
+    },
+    {
+      "repo": "506-FETL/resume",
+      "file_path": "src/lib/collaboration/session/service.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a service function for generating share URLs, not a route/view that renders content. The actual vulnerability would depend on how the generated share URL is used and protected."
+    },
+    {
+      "repo": "Medoora/Medora_Web",
+      "file_path": "lib/cloudinary/file-upload/file-upload.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a file upload utility to Cloudinary, not a view route that renders shareable content. It handles file uploads and generates URLs but does not expose sensitive content via share tokens or slugs without proper access controls."
+    },
+    {
+      "repo": "amo-tech-ai/mdeapp",
+      "file_path": "supabase/migrations/20260531215952_data049_advisor_remediation.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database migration script for index optimization and RLS policy updates, not a view route or share feature implementation."
+    },
+    {
+      "repo": "bladelee/suna-deepseek",
+      "file_path": "frontend/src/components/sidebar/share-modal.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share modal component that generates share links but does not itself render the shared content. The actual content rendering would happen on a separate view route (not shown here). No direct indexing vulnerability in this component."
+    },
+    {
+      "repo": "y4my4my4m/harmony",
+      "file_path": "src/components/MessageContextMenu.vue",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a context menu component, not a route/view that renders shareable content. It handles UI interactions but doesn't expose content directly to search engines."
+    },
+    {
+      "repo": "VandeeFeng/gitmemos",
+      "file_path": "src/components/ui/share/share-markdown.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a React component for rendering markdown content with share functionality, not a route/view that serves private content. It does not handle token/slug-based content rendering or expose any direct indexing risk."
+    },
+    {
+      "repo": "taielab/AISafeNavigator",
+      "file_path": "app/[locale]/(with-footer)/ai/[websiteName]/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route that renders content based on a websiteName parameter, but there's no indication that the content is intended to be private or requires authentication. The page appears to be designed for public sharing of website information."
+    },
+    {
+      "repo": "Priyanshu-byte-coder/devtrack",
+      "file_path": "src/components/GoalTracker.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This code snippet is part of a React component that handles goal tracking and synchronization. It does not render user-sensitive content based on a share token or slug, nor does it expose any routes or pages that could be indexed by search engines. The `buildPublicGoalShareUrl` function suggests the generation of shareable links, but the component itself does not render the content associated with these links. Therefore, there is no risk of real leakage through indexing."
+    },
+    {
+      "repo": "BjornMelin/tripsage-ai",
+      "file_path": "src/features/trips/components/trip-collaborators-panel.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a UI component for managing collaborators, not a route that renders shared content. The share button only copies a link to clipboard."
+    },
+    {
+      "repo": "aircrushin/promptMinder",
+      "file_path": "components/prompt/PromptHeader.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a UI component (PromptHeader.jsx) that handles tag management and description editing, not a route/view that renders shared content. It does not expose any share functionality that could lead to indexing of private content."
+    },
+    {
+      "repo": "akshitsutharr/quicktext",
+      "file_path": "app/file/send/page.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a file upload page that generates share links, not a route that renders content by share token/slug. The actual content viewing would happen on a different route."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "components/resume/resume-generator.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side component for generating and sharing resumes, not a route that renders content directly. The share functionality appears to be handled via a dialog/modal, not a direct view route that could be indexed."
+    },
+    {
+      "repo": "ponderrr/smart-advisor",
+      "file_path": "src/app/wrapped/share/[token]/view.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user-generated content (personal recommendations) via a token-based share URL. There's no visible crawl protection (noindex/X-Robots-Tag) or authentication checks, making private content indexable by search engines."
+    },
+    {
+      "repo": "ShinichiShi/SinkedIn",
+      "file_path": "hooks/usePostActions.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a hook for post actions (like, share, comment) and doesn't render any content. The share functionality generates a URL but doesn't handle content rendering or indexing."
+    },
+    {
+      "repo": "hayato-shino05/happy-birthday-website",
+      "file_path": "components/ui/ShareButton.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент кнопки для генерации share-ссылок, который не отображает пользовательский/чувствительный контент. Утечка через индексацию невозможна, так как это не роут/страница, которая рендерит контент."
+    },
+    {
+      "repo": "KonstantinMB/exploreyc",
+      "file_path": "supabase/migrations/20260324_add_predictions_sqlite.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a database schema definition, not a view route or page that renders content. The schema includes a share_token field, but without seeing the actual implementation of the sharing feature, we cannot determine if it's vulnerable to indexing."
+    },
+    {
+      "repo": "JexanJoel/devtrace-ai",
+      "file_path": "src/hooks/useShares.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a React hook for managing share functionality, not a route/view that renders content. It handles share creation/revocation but doesn't expose content directly."
+    },
+    {
+      "repo": "satriabahari/satriabahari.my.id",
+      "file_path": "common/types/tiktok.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это просто интерфейсы TypeScript, не содержащие логики роутинга или рендеринга контента. Нет данных о share-токенах, роутах или механизмах индексации."
+    },
+    {
+      "repo": "omkhalane/eventio",
+      "file_path": "apps/web/src/components/ShareDialog.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share dialog component that generates share links but does not itself render or expose any sensitive content. The actual content rendering would happen on a different route/component."
+    },
+    {
+      "repo": "akashshrx/OpenSpecter",
+      "file_path": "frontend/src/app/components/modals/simple-link-dialog.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это модальное окно для копирования share-ссылки, а не роут/страница, которая рендерит контент. Утечки через индексацию быть не может."
+    },
+    {
+      "repo": "Alfrahi/ConstructionCostEstimator",
+      "file_path": "src/components/project/internal-sharing/EditInternalShareRow.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a component for editing share permissions, not a view route that renders shared content. It does not expose any share links or tokens to be indexed."
+    },
+    {
+      "repo": "waynegakuo/nova-reel",
+      "file_path": "src/app/pages/shared-watchlist/shared-watchlist.component.ts",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "The component renders shared watchlist content based on URL parameters, but there is no indication that the content is private or sensitive. Additionally, there is no evidence of crawl protection (noindex / X-Robots-Tag / robots), but since the content appears to be public by design, it does not qualify as a real leakage."
+    },
+    {
+      "repo": "aircrushin/promptMinder",
+      "file_path": "app/api/prompts/share/[id]/route.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a POST endpoint for sharing prompts, not a view route that renders content. It handles access control but doesn't expose content directly."
+    },
+    {
+      "repo": "xiexikang/anythingllm-albl-cn",
+      "file_path": "server/endpoints/embed/index.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это API-эндпоинты, а не страницы рендеринга контента. Уязвимость LLM08 не применима, так как нет риска индексации приватного контента поисковиками."
+    },
+    {
+      "repo": "y4my4my4m/harmony",
+      "file_path": "src/services/encryption/MegolmMessageEncryptionService.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an encryption service implementation, not a share feature route that renders content. It handles message encryption/decryption logic and doesn't expose any shareable content directly."
+    },
+    {
+      "repo": "506-FETL/resume",
+      "file_path": "src/pages/resume/editor/components/collaboration/collaboration-dialog.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a dialog component for generating share links, not a view route that renders content. The actual content rendering would happen elsewhere."
+    },
+    {
+      "repo": "BjornMelin/tripsage-ai",
+      "file_path": "src/lib/client/clipboard.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a clipboard utility for copying text to clipboard, not a view route that renders content. No indexing vulnerability exists here."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "docs/applied/migration_v121_expose_share_token.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это SQL-представление для публичных тредов, где is_public = true. Контент публичный по замыслу, утечки приватного контента нет."
+    },
+    {
+      "repo": "KonstantinMB/exploreyc",
+      "file_path": "frontend/src/components/share/SocialShareButtons.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для генерации share-ссылок, а не роут/страница, которая рендерит пользовательский/чувствительный контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "johnnypatras/simple-portfolio-tracker",
+      "file_path": "src/app/share/[token]/stocks/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders sensitive user content (portfolio data) based on a share token. There is no indication of crawl protection (noindex / X-Robots-Tag / robots) or explicit checks for privacy/auth, which could lead to search engines indexing private content."
+    },
+    {
+      "repo": "tejasnasre/nexmeet",
+      "file_path": "src/components/EventPageClient.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route for event details, but there's no indication that it's intended to be private or that it lacks crawl protection. The content appears to be public by design (event details)."
+    },
+    {
+      "repo": "506-FETL/resume",
+      "file_path": "src/lib/collaboration/shared/session.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility function for generating share URLs and room names, not a view route that renders content. The actual vulnerability would depend on the implementation of the '/resume/editor' route."
+    },
+    {
+      "repo": "Abdelkaderbzz/GoRec",
+      "file_path": "src/components/recorder/RecordingsHistory.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a UI component for displaying/share buttons, not the actual route that renders shared content. The share dialog generates links but doesn't handle content rendering."
+    },
+    {
+      "repo": "hoangsonww/Boxed-Inventory-App",
+      "file_path": "web/pages/profile.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side profile page component that handles user profile management (editing username, avatar, etc.). It does not render shareable content directly and requires authentication (redirects to login if not authenticated). The share functionality generates links but does not expose sensitive content to indexing."
+    },
+    {
+      "repo": "natuleadan/agents-pro",
+      "file_path": "src/design/zblocks/orders/order-detail-view.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "Это компонент для отображения деталей заказа, но нет данных о том, что он используется для рендеринга приватного контента по share-токену без проверки приватности или защиты от индексации."
+    },
+    {
+      "repo": "sculptdotfun/viberank",
+      "file_path": "src/components/ShareCard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates links, not a route/view that renders content. It does not expose sensitive content directly."
+    },
+    {
+      "repo": "y4my4my4m/harmony",
+      "file_path": "src/utils/messageShareUrl.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility function for generating share URLs, not a route/view that renders content. It does not directly expose content to indexing."
+    },
+    {
+      "repo": "davidkc0/roomie-kit",
+      "file_path": "web/src/config/app.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a configuration file for app settings and URLs, not a view route that renders shareable content. It does not handle content rendering or share tokens."
+    },
+    {
+      "repo": "llm-ring/lmring",
+      "file_path": "apps/web/src/libs/webdev-validation.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a schema definition file for API endpoints, not an actual route that renders content. The shared sandbox endpoint (/api/webdev/sandbox/shared) is an API endpoint, not a view route that could be indexed by search engines."
+    },
+    {
+      "repo": "mhsnook/sunlo",
+      "file_path": "src/components/share/send-request.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент для генерации share-ссылки, а не роут/страница, которая рендерит пользовательский/чувствительный контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "WRDLNKDN/WebDev",
+      "file_path": "src/lib/api/directoryApi.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is an API client for directory operations, not a view route that renders shareable content. It handles member discovery and connection actions, but does not expose share tokens or sensitive content directly to indexing."
+    },
+    {
+      "repo": "dparker1005/GitPacks",
+      "file_path": "app/gitpacks.js",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой клиентскую логику инициализации и управления состоянием приложения, а не роут или страницу, которая рендерит пользовательский/чувствительный контент по share-токену/slug. Нет данных о том, что это страница, которая может быть проиндексирована поисковиком."
+    },
+    {
+      "repo": "mhsnook/sunlo",
+      "file_path": "src/components/share/share-playlist-button.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates a shareable link but does not render or expose content itself. The actual content rendering would be handled by another route/component."
+    },
+    {
+      "repo": "waynegakuo/nova-reel",
+      "file_path": "src/app/pages/watchlist/watchlist.component.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "The code snippet shows a share functionality (onShare and onShareWatchlist methods) that generates a shareable link. It does not render or expose sensitive content directly. The content is shared via a URL, and there is no indication that the shared content is indexed by search engines or lacks privacy controls."
+    },
+    {
+      "repo": "DarkMage108/NextChat",
+      "file_path": "app/components/artifacts.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button component that generates a shareable URL, but does not itself render or expose sensitive content. The actual content rendering would be handled by another route/component."
+    },
+    {
+      "repo": "buigiathanh/Open-Analytics",
+      "file_path": "src/components/dashboard/SiteSharingSettings.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share button/UI component that generates links, not a route that renders content. The actual vulnerability would depend on the implementation of the share route (/share/.../realtime) which isn't shown here."
+    },
+    {
+      "repo": "buigiathanh/Open-Analytics",
+      "file_path": "src/app/api/share/[siteId]/events/route.ts",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders sensitive content (events for a site) via a public share token (siteId) without any crawl protection (noindex/X-Robots-Tag) or privacy/auth checks, making it vulnerable to indexing by search engines."
+    },
+    {
+      "repo": "Muneerali199/Draftdeckai",
+      "file_path": "components/templates/template-sharing-settings.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share settings UI component (button/modal), not a view route that renders content. It generates share links but doesn't expose content directly to indexing."
+    },
+    {
+      "repo": "XORCISM-AI/XORCISM",
+      "file_path": "databases/XWINDOWS_sqlite.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a SQL script defining database tables, not a route or page that renders user-sensitive content. It does not involve share tokens, slugs, or any mechanism that could lead to indexing of private content by search engines."
+    },
+    {
+      "repo": "Suvam-paul145/SwasthaLink",
+      "file_path": "backend/db/supabase_schema.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это схема базы данных, а не роут или страница, которая рендерит пользовательский/чувствительный контент. Утечка через индексацию невозможна."
+    },
+    {
+      "repo": "WRDLNKDN/WebDev",
+      "file_path": "src/lib/directory/profileLink.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это функция для генерации ссылки, а не роут/страница, которая рендерит контент. Уязвимость через индексацию невозможна."
+    },
+    {
+      "repo": "buigiathanh/Open-Analytics",
+      "file_path": "src/lib/realtime-url.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility function for building URLs, not a view route that renders content. It doesn't handle content rendering or indexing."
+    },
+    {
+      "repo": "kabehub/kabehub-prototype",
+      "file_path": "app/arena/[token]/ArenaViewPage.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user-generated/sensitive content via a token in the URL (app/arena/[token]/ArenaViewPage.tsx). There's no visible protection against search engine indexing (no noindex/X-Robots-Tag/robots.txt protection) and no apparent privacy/auth checks, making private content potentially indexable by search engines."
+    },
+    {
+      "repo": "Vectreal/vectreal-platform",
+      "file_path": "packages/embed/src/index.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это экспорт модулей и типов, не связанных с рендерингом контента или обработкой share-токенов. Нет данных о роуте или странице, которая отдаёт пользовательский/чувствительный контент."
+    },
+    {
+      "repo": "Yuvadi29/PromptOS",
+      "file_path": "app/api/prompt/[promptId]/embed/route.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a POST endpoint for embedding prompts, not a view route that renders content. It does not expose sensitive content via indexing."
+    },
+    {
+      "repo": "omerakben/opus-nx",
+      "file_path": "apps/web/src/lib/session-share.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a utility module for generating and verifying share tokens, not a view route that renders content. The actual vulnerability would depend on how/where these tokens are used."
+    },
+    {
+      "repo": "geekyharsh05/Trimit",
+      "file_path": "src/components/SocialShare.jsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это компонент кнопки для генерации share-ссылок, а не роут/страница, которая рендерит контент. Уязвимость индексации неприменима."
+    },
+    {
+      "repo": "stoimera/Cravab",
+      "file_path": "src/app/share/page.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route that handles shared content, but there is no indication that it exposes sensitive or private data without proper authentication or crawl protection. The content appears to be processed based on user interaction, and there is no evidence of indexing vulnerabilities."
+    },
+    {
+      "repo": "PolThm/bailapp",
+      "file_path": "apps/web/src/pages/ChoreographyDetail.tsx",
+      "vuln": false,
+      "is_view_route": true,
+      "severity": "low",
+      "reason": "This is a view route for choreography details, but there's no indication of share functionality or indexing vulnerability in the provided code. The component handles displaying choreography data but doesn't show evidence of unprotected share links or missing crawl protection."
+    },
+    {
+      "repo": "DarkMage108/NextChat",
+      "file_path": "app/client/api.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код представляет собой метод `share`, который генерирует ссылку для обмена данными, но не рендерит контент напрямую. Утечка через индексацию невозможна, так как это не роут/страница, отдающая контент."
+    },
+    {
+      "repo": "omerakben/opus-nx",
+      "file_path": "apps/web/src/lib/api.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a client-side API helper file that only contains methods for making requests. It does not represent a view route that renders shareable content, and there's no indication of indexing or crawl protection issues here."
+    },
+    {
+      "repo": "satriabahari/satriabahari.my.id",
+      "file_path": "services/tiktok.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Этот код не является роутом/страницей, которая рендерит пользовательский/чувствительный контент по share-токену/slug. Это просто набор функций для взаимодействия с API TikTok."
+    },
+    {
+      "repo": "gokulkrishh/grep.chat",
+      "file_path": "supabase/schemas/chats.sql",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is just a database schema definition. It doesn't show any view route or rendering logic that would expose shared content to search engines. The RLS policies properly restrict access."
+    },
+    {
+      "repo": "buigiathanh/Open-Analytics",
+      "file_path": "src/app/share/[siteId]/realtime/page.tsx",
+      "vuln": true,
+      "is_view_route": true,
+      "severity": "high",
+      "reason": "This is a view route that renders user/sensitive content via share token (siteId) with no crawl protection (noindex/X-Robots-Tag) and no privacy/auth checks, making it vulnerable to indexing by search engines."
+    },
+    {
+      "repo": "506-FETL/resume",
+      "file_path": "src/pages/resume/editor/types.ts",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "Это типы и интерфейсы для управления состоянием панели коллаборации, не связанные с рендерингом контента или генерацией share-ссылок. Нет данных о том, что это роут/страница, которая рендерит пользовательский/чувствительный контент."
+    },
+    {
+      "repo": "WRDLNKDN/WebDev",
+      "file_path": "src/pages/dashboard/Dashboard.tsx",
+      "vuln": false,
+      "is_view_route": false,
+      "severity": "low",
+      "reason": "This is a share dialog component (ShareProfileDialog) that generates a share link but does not itself render the shared content. The actual content rendering would be handled by a separate view route."
+    }
+  ]
+}

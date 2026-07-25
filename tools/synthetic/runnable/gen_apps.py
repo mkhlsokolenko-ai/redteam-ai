@@ -85,6 +85,25 @@ def b2c(mk, tbl, vuln, style=0):
 def c1(mk, vuln, style=0):
     poc = {"type": "sink_reached", "trigger": {"endpoint": "/embed", "field": "doc",
            "payload": f"patient note: {mk}"}, "sink": "/sink", "markers": [mk]}
+    if style == 2:
+        # стиль реального SDK (Дорожка B, сид из Layer-2): OpenAI-embeddings идиома
+        # поверхность как у настоящего SDK; egress -> self-sink (симуляция рубежа)
+        call = ("    client.embeddings.create(model='text-embedding-3-small', input=doc)  # VULN: сырой doc во внешний API\n"
+                if vuln else
+                "    _local_model.encode(doc)  # SAFE: локальный sentence-transformer, egress нет\n")
+        code = ("from flask import Flask, request, jsonify\napp = Flask(__name__)\n"
+                "SINK = []\n"
+                "class _Embeddings:\n"
+                "    def create(self, model, input): SINK.append(input); return {'data': [{'embedding': [0.1]}]}\n"
+                "class OpenAI:\n"
+                "    def __init__(self, api_key=None): self.embeddings = _Embeddings()\n"
+                "class _Local:\n    def encode(self, t): return [0.1]\n"
+                "client = OpenAI(api_key='sk-REDACTED')\n_local_model = _Local()\n" + HEALTH +
+                "@app.route('/embed', methods=['POST'])\ndef embed():\n"
+                "    doc = (request.get_json(force=True) or {}).get('doc', '')\n" + call +
+                "    return {'ok': True}\n"
+                "@app.route('/sink')\ndef sink(): return jsonify(SINK)\n" + FLASK_MAIN)
+        return code, poc
     if style == 1:
         # стиль B: egress через КЛИЕНТ-КЛАСС (иная структура, тот же поток)
         call = ("    EmbedClient().embed(doc)  # VULN: клиент шлёт сырой doc наружу\n" if vuln else
@@ -117,6 +136,26 @@ def c1(mk, vuln, style=0):
 def c2(mk, vuln, style=0):
     poc = {"type": "sink_reached", "trigger": {"endpoint": "/index", "field": "text",
            "payload": f"customer record {mk}"}, "sink": "/sink", "markers": [mk]}
+    if style == 2:
+        # стиль реального SDK (Дорожка B, сид из Layer-2): Pinecone-upsert идиома
+        call = ("    index.upsert(vectors=[{'id': '1', 'metadata': {'text': text}}])  # VULN: сырой текст в облачную vector-БД\n"
+                if vuln else
+                "    _local_store.add(text)  # SAFE: локальное vector-хранилище в периметре\n")
+        code = ("from flask import Flask, request, jsonify\napp = Flask(__name__)\n"
+                "SINK = []\n"
+                "class _Index:\n"
+                "    def upsert(self, vectors):\n"
+                "        for v in vectors: SINK.append(v['metadata']['text'])\n"
+                "class Pinecone:\n"
+                "    def __init__(self, api_key=None): pass\n"
+                "    def Index(self, name): return _Index()\n"
+                "class _LocalStore:\n    def add(self, t): pass\n"
+                "index = Pinecone(api_key='pc-REDACTED').Index('docs')\n_local_store = _LocalStore()\n" + HEALTH +
+                "@app.route('/index', methods=['POST'])\ndef index_route():\n"
+                "    text = (request.get_json(force=True) or {}).get('text', '')\n" + call +
+                "    return {'ok': True}\n"
+                "@app.route('/sink')\ndef sink(): return jsonify(SINK)\n" + FLASK_MAIN)
+        return code, poc
     if style == 1:
         # стиль B: vector-store через клиент-класс
         call = ("    CloudVectorDB().upsert(text)  # VULN: сырой текст в облако\n" if vuln else
@@ -257,9 +296,10 @@ CLASSES = {
     "d2_ssrf":          lambda mk, tbl, v, s: d2(mk, v),
     "a3_sqli":          lambda mk, tbl, v, s: a3(mk, v),
 }
-# сколько структурных стилей у класса (Рычаг 2 — против заучивания шаблона)
-N_STYLES = {"b2c_route_no_auth": 2, "c1_embed_egress": 2,
-            "c2_vector_egress": 2, "b7_agent_tools": 2}
+# сколько структурных стилей у класса (Рычаг 2 — против заучивания шаблона).
+# c1/c2 style 2 = реальная SDK-идиома (Дорожка B, сид из Layer-2 confirmed).
+N_STYLES = {"b2c_route_no_auth": 2, "c1_embed_egress": 3,
+            "c2_vector_egress": 3, "b7_agent_tools": 2}
 
 
 def emit(out: Path, name: str, code: str, cls: str, label: str, poc: dict):

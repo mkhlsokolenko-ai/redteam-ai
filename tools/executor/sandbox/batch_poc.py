@@ -168,25 +168,34 @@ def to_label(res: dict) -> dict | None:
 
 
 def main():
+    import threading
+    from concurrent.futures import ThreadPoolExecutor, as_completed
     ap = argparse.ArgumentParser()
     ap.add_argument("--gen", required=True, help="папка сгенерированных апов")
     ap.add_argument("--base-port", type=int, default=19000)
+    ap.add_argument("--workers", type=int, default=8, help="конкурентных Docker-контейнеров")
     args = ap.parse_args()
     gen = Path(args.gen)
     dirs = sorted([d for d in gen.iterdir() if (d / "manifest.json").exists()])
-    print(f"апов к прогону: {len(dirs)}")
+    print(f"апов к прогону: {len(dirs)}  воркеров: {args.workers}", flush=True)
 
-    results, labels, mism = [], [], 0
-    for i, d in enumerate(dirs):
-        res = process(d, args.base_port + i)
-        results.append(res)
-        ok = "✓" if res.get("match") else ("✗ MISMATCH" if res["verdict"] != "ERR" else "ERR")
-        print(f"[{i+1}/{len(dirs)}] {res['verdict']:10} exp={res.get('expected','?'):10} {ok:12} {res['name']}: {res.get('why','')[:70]}", flush=True)
-        if res.get("match") is False and res["verdict"] != "ERR":
-            mism += 1
-        lab = to_label(res)
-        if lab:
-            labels.append(lab)
+    results, labels, mism, done = [], [], 0, 0
+    lock = threading.Lock()
+    with ThreadPoolExecutor(max_workers=args.workers) as ex:
+        futs = {ex.submit(process, d, args.base_port + i): i for i, d in enumerate(dirs)}
+        for fut in as_completed(futs):
+            res = fut.result()
+            with lock:
+                done += 1
+                results.append(res)
+                ok = "✓" if res.get("match") else ("✗ MISMATCH" if res["verdict"] != "ERR" else "ERR")
+                if res.get("match") is False and res["verdict"] != "ERR":
+                    mism += 1
+                lab = to_label(res)
+                if lab:
+                    labels.append(lab)
+                if done % 20 == 0 or done == len(dirs) or "MISMATCH" in ok:
+                    print(f"[{done}/{len(dirs)}] {res['verdict']:10} {ok:12} {res['name']}: {res.get('why','')[:60]}", flush=True)
 
     conf = sum(1 for r in results if r["verdict"] == "CONFIRMED")
     ref = sum(1 for r in results if r["verdict"] == "REFUTED")
