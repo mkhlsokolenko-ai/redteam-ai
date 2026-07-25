@@ -55,6 +55,8 @@ data/candidates/candidates-sweep*.csv
 data/labeled/
 # НО: E4-verified ground-truth метки (невосстановимы, малы) — версионируем
 !data/labeled/verified_e4.jsonl
+# execution-verified PoC-метки (высший уровень доверия) — версионируем
+!data/labeled/verified_poc.jsonl
 
 # Публичный счётчик — регенерируется из tools/stats/public_counter.py
 data/stats/
