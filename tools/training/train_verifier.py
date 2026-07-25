@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""
+Red Team AI — дообучение Qwen-8B-верификатора (стадия 1 Исполнителя), QLoRA на L4.
+
+Обучаем малый верификатор (боевой = Qwen-8B) на gold-anchored корпусе:
+Слой 1 (execution-verified, объективные метки) + сбалансированный Слой 2 (реальные bundles).
+Формат: (код/bundle -> {"vuln": bool, "reason": ...}).
+
+4-bit QLoRA (bitsandbytes nf4) чтобы 8B влез в 23GB L4. LoRA на attn+mlp.
+Eval: verdict-accuracy на val (парсим vuln из сгенерированного JSON).
+
+Вход (на сервере): ~/verifier_train.jsonl, ~/verifier_val.jsonl
+Выход: ~/verifier-8b-adapter/ + ~/eval-verifier.json
+Запуск (L4): ~/rt/bin/python train_verifier.py
+"""
+import json, re, torch
+from datasets import Dataset
+from transformers import (AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig)
+from peft import LoraConfig, prepare_model_for_kbit_training, PeftModel
+from trl import SFTTrainer, SFTConfig
+
+MODEL = "Qwen/Qwen3-8B"
+
+
+def load(p):
+    return [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
+
+
+def main():
+    tr = load("verifier_train.jsonl")
+    va = load("verifier_val.jsonl")
+    print(f"train={len(tr)} val={len(va)}", flush=True)
+
+    tok = AutoTokenizer.from_pretrained(MODEL)
+    if tok.pad_token is None:
+        tok.pad_token = tok.eos_token
+
+    bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                             bnb_4bit_compute_dtype=torch.bfloat16,
+                             bnb_4bit_use_double_quant=True)
+    model = AutoModelForCausalLM.from_pretrained(
+        MODEL, quantization_config=bnb, device_map="auto",
+        attn_implementation="sdpa", dtype=torch.bfloat16)
+    model = prepare_model_for_kbit_training(model)
+
+    lora = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, task_type="CAUSAL_LM",
+                      target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
+                                      "gate_proj", "up_proj", "down_proj"])
+
+    ds = Dataset.from_list([{"messages": r["messages"]} for r in tr])
+    cfg = SFTConfig(output_dir="verifier-8b", num_train_epochs=3,
+                    per_device_train_batch_size=1, gradient_accumulation_steps=8,
+                    learning_rate=2e-4, bf16=True, logging_steps=10,
+                    gradient_checkpointing=True, save_strategy="no",
+                    max_length=2048, report_to=[])
+    trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds,
+                         peft_config=lora, processing_class=tok)
+    trainer.train()
+    trainer.save_model("verifier-8b-adapter")
+    print("адаптер сохранён -> verifier-8b-adapter/", flush=True)
+
+    # eval: verdict-accuracy на val
+    model.eval()
+    tp = tn = fp = fn = bad = 0
+    for r in va:
+        msgs = r["messages"][:2]  # system+user
+        gt = json.loads(r["messages"][2]["content"])["vuln"]
+        prompt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+        ids = tok(prompt, return_tensors="pt", truncation=True, max_length=2048).to(model.device)
+        with torch.no_grad():
+            g = model.generate(**ids, max_new_tokens=80, do_sample=False,
+                               pad_token_id=tok.pad_token_id)
+        out = tok.decode(g[0][ids.input_ids.shape[1]:], skip_special_tokens=True)
+        m = re.search(r'"vuln"\s*:\s*(true|false)', out)
+        if not m:
+            bad += 1
+            continue
+        pred = m.group(1) == "true"
+        if gt and pred: tp += 1
+        elif gt and not pred: fn += 1
+        elif not gt and pred: fp += 1
+        else: tn += 1
+    n = tp + tn + fp + fn
+    acc = (tp + tn) / n if n else 0
+    prec = tp / (tp + fp) if (tp + fp) else 0
+    rec = tp / (tp + fn) if (tp + fn) else 0
+    res = {"n": len(va), "parsed": n, "unparsed": bad, "accuracy": round(acc, 3),
+           "precision": round(prec, 3), "recall": round(rec, 3),
+           "tp": tp, "tn": tn, "fp": fp, "fn": fn}
+    json.dump(res, open("eval-verifier.json", "w"), ensure_ascii=False, indent=2)
+    print("EVAL:", json.dumps(res, ensure_ascii=False), flush=True)
+
+
+if __name__ == "__main__":
+    main()
