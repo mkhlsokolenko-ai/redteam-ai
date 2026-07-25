@@ -37,11 +37,17 @@ SYSTEM = (
 )
 
 
+# напоминание в КОНЦЕ user (после обрезки длинного bundle это последнее, что видит
+# модель перед генерацией -> не продолжает код, а отвечает JSON). Фикс unparsed 26%.
+TAIL = ("\n\n=== ЗАДАЧА ===\nНа основе кода выше ответь РОВНО одним JSON-объектом "
+        "и ничем больше: {\"vuln\": true|false, \"reason\": \"<кратко>\"}")
+
+
 def sft(user: str, vuln: bool, reason: str, meta: dict) -> dict:
     # reason коротко (≤120) — модель учится краткому выводу -> не упирается в лимит токенов
     return {"messages": [
         {"role": "system", "content": SYSTEM},
-        {"role": "user", "content": user[:8000]},
+        {"role": "user", "content": user[:8000] + TAIL},
         {"role": "assistant", "content": json.dumps(
             {"vuln": vuln, "reason": reason[:120]}, ensure_ascii=False)},
     ], **meta}

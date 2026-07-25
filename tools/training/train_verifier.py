@@ -26,6 +26,20 @@ def load(p):
     return [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
 
 
+def parse_vuln(out):
+    """Мягкий парсинг вердикта: JSON -> "vuln":bool -> первый true/false. None если нет."""
+    m = re.search(r'"vuln"\s*:\s*(true|false)', out)
+    if m:
+        return m.group(1) == "true"
+    m = re.search(r'\bvuln\b["\']?\s*[:=]\s*(true|false)', out, re.I)
+    if m:
+        return m.group(1).lower() == "true"
+    m = re.search(r'\b(true|false)\b', out)  # последняя страховка: первый булев
+    if m:
+        return m.group(1) == "true"
+    return None
+
+
 def main():
     tr = load("verifier_train.jsonl")
     va = load("verifier_val.jsonl")
@@ -52,7 +66,7 @@ def main():
                     per_device_train_batch_size=1, gradient_accumulation_steps=8,
                     learning_rate=2e-4, bf16=True, logging_steps=10,
                     gradient_checkpointing=True, save_strategy="no",
-                    max_length=2048, report_to=[])
+                    max_length=3072, report_to=[])
     trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds,
                          peft_config=lora, processing_class=tok)
     trainer.train()
@@ -68,15 +82,14 @@ def main():
             msgs = r["messages"][:2]  # system+user
             gt = json.loads(r["messages"][2]["content"])["vuln"]
             prompt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
-            ids = tok(prompt, return_tensors="pt", truncation=True, max_length=2048).to(model.device)
+            ids = tok(prompt, return_tensors="pt", truncation=True, max_length=3072).to(model.device)
             with torch.no_grad():
                 g = model.generate(**ids, max_new_tokens=128, do_sample=False,
                                    pad_token_id=tok.pad_token_id)
             out = tok.decode(g[0][ids.input_ids.shape[1]:], skip_special_tokens=True)
-            m = re.search(r'"vuln"\s*:\s*(true|false)', out)
-            if not m:
+            pred = parse_vuln(out)
+            if pred is None:
                 bad += 1; continue
-            pred = m.group(1) == "true"
             if gt and pred: tp += 1
             elif gt and not pred: fn += 1
             elif not gt and pred: fp += 1

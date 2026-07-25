@@ -36,15 +36,18 @@ def main():
         cls = mcls.group(1) if mcls else "?"
         gt = json.loads(r["messages"][2]["content"])["vuln"]
         prompt = tok.apply_chat_template(r["messages"][:2], tokenize=False, add_generation_prompt=True)
-        ids = tok(prompt, return_tensors="pt", truncation=True, max_length=2048).to(m.device)
+        ids = tok(prompt, return_tensors="pt", truncation=True, max_length=3072).to(m.device)
         with torch.no_grad():
             g = m.generate(**ids, max_new_tokens=128, do_sample=False, pad_token_id=tok.pad_token_id)
         out = tok.decode(g[0][ids.input_ids.shape[1]:], skip_special_tokens=True)
         d = per[cls]; d["n"] += 1
-        mm = re.search(r'"vuln"\s*:\s*(true|false)', out)
-        if not mm:
+        pred = None
+        for rx in (r'"vuln"\s*:\s*(true|false)', r'\bvuln\b["\']?\s*[:=]\s*(true|false)', r'\b(true|false)\b'):
+            mm = re.search(rx, out, re.I)
+            if mm:
+                pred = mm.group(1).lower() == "true"; break
+        if pred is None:
             d["bad"] += 1; continue
-        pred = mm.group(1) == "true"
         if gt and pred: d["tp"] += 1
         elif gt and not pred: d["fn"] += 1
         elif not gt and pred: d["fp"] += 1
