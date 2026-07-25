@@ -1,0 +1,38 @@
+{
+  "bf16": {
+    "acc": 0.923,
+    "prec": 0.923,
+    "rec": 0.923,
+    "tp": 12,
+    "tn": 12,
+    "fp": 1,
+    "fn": 1,
+    "unparsed": 2,
+    "load_gen_sec": 117.0,
+    "vram_gb": 16.6
+  },
+  "8bit": {
+    "acc": 0.923,
+    "prec": 0.923,
+    "rec": 0.923,
+    "tp": 12,
+    "tn": 12,
+    "fp": 1,
+    "fn": 1,
+    "unparsed": 2,
+    "load_gen_sec": 256.5,
+    "vram_gb": 17.3
+  },
+  "4bit": {
+    "acc": 0.923,
+    "prec": 0.923,
+    "rec": 0.923,
+    "tp": 12,
+    "tn": 12,
+    "fp": 1,
+    "fn": 1,
+    "unparsed": 2,
+    "load_gen_sec": 136.3,
+    "vram_gb": 10.5
+  }
+}
