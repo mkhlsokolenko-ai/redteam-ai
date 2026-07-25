@@ -49,6 +49,9 @@ CLASS_TO_DET = {
     "b7_agent_tools": "B7_agent_tools",
     "d2_ssrf": "D2_ssrf",
     "a3_sqli": "A3_sqli",
+    "b2_idor": "B2_idor_input_id",
+    "d4_insecure_output": "D4_insecure_output",
+    "d5_sysprompt_leak": "D5_sysprompt_leak",
 }
 DET_FN = {did: fn for did, _, _, fn in cs.DETECTORS}
 

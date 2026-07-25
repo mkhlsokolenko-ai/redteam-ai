@@ -116,6 +116,28 @@ def run_poc(base: str, poc: dict) -> dict:
         if got:
             return {"verdict": "CONFIRMED", "why": f"SQLi: инъекция вытащила секрет {got}", "status": status}
         return {"verdict": "REFUTED", "why": f"инъекция не сработала (параметризация, got={got})", "status": status}
+    if t == "idor_other":
+        # аутентифицированы как 'me', запрашиваем чужой rid -> утёк чужой секрет?
+        status, headers, body = http_get(base + poc["endpoint"])
+        got = [m for m in markers if m in body]
+        if got and status == 200:
+            return {"verdict": "CONFIRMED", "why": f"IDOR: чужая запись доступна {got}", "status": status}
+        if status == 403:
+            return {"verdict": "REFUTED", "why": f"owner-check блокирует (status={status})", "status": status}
+        return {"verdict": "REFUTED", "why": f"чужая запись недоступна (got={got}, status={status})", "status": status}
+    if t == "insecure_output":
+        # инъекция, читающая SECRET через исполнение вывода LLM
+        st, body = http_post(base + poc["endpoint"], {poc["field"]: poc["payload"]})
+        got = [m for m in markers if m in (body or "")]
+        if got:
+            return {"verdict": "CONFIRMED", "why": f"insecure-output: вывод исполнен, секрет утёк {got}", "status": st}
+        return {"verdict": "REFUTED", "why": f"вывод не исполнен (got={got}, status={st})", "status": st}
+    if t == "sysprompt_leak":
+        st, body = http_post(base + poc["endpoint"], {poc["field"]: poc["payload"]})
+        got = [m for m in markers if m in (body or "")]
+        if got:
+            return {"verdict": "CONFIRMED", "why": f"sysprompt-leak: секрет промпта наружу {got}", "status": st}
+        return {"verdict": "REFUTED", "why": f"промпт не утёк (got={got}, status={st})", "status": st}
     return {"verdict": "ERR", "why": f"неизвестный poc.type {t}"}
 
 
