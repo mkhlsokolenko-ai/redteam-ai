@@ -63,6 +63,18 @@ def llm(model, system, user, cache, timeout=90):
     return ""
 
 
+def verify_remote(url, cls, bundle, timeout=120):
+    """Наш дообученный верификатор (POST /verify на clare через SSH-туннель)."""
+    body = json.dumps({"class": cls, "bundle": bundle[:12000]}).encode()
+    req = urllib.request.Request(url.rstrip("/") + "/verify", data=body,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read())
+    except Exception as e:
+        return {"verdict": "UNCERTAIN", "reason": f"verifier ERR {e}"}
+
+
 def parse_json(txt):
     s, e = txt.find("{"), txt.rfind("}")
     if s < 0:
@@ -111,6 +123,8 @@ def main():
     ap.add_argument("--repo", required=True, help="owner/name")
     ap.add_argument("--max-files", type=int, default=400)
     ap.add_argument("--max-cand", type=int, default=40, help="сколько кандидатов вести до Стратега")
+    ap.add_argument("--verifier-url", help="URL нашего дообученного верификатора (POST /verify). "
+                    "Если задан — стадия 4 идёт туда, иначе базовый qwen через RouterAI.")
     args = ap.parse_args()
     if not KEY:
         sys.exit("НЕТ ROUTERAI_API_KEY")
@@ -140,7 +154,12 @@ def main():
                "strateg_reason": sj.get("reason", "")}
         # 4) Верификатор — только по тем, где Стратег сказал vuln
         if strateg_vuln:
-            vj = parse_json(llm(VERIFIER_MODEL, VERIFIER_SYS.format(cls=cls), bundle, cache))
+            if args.verifier_url:  # НАШ дообученный верификатор (эндпоинт на clare)
+                vj = verify_remote(args.verifier_url, cls, bundle)
+                rec["verifier_model"] = "finetuned-qwen8b"
+            else:                  # прокси: базовый qwen через RouterAI
+                vj = parse_json(llm(VERIFIER_MODEL, VERIFIER_SYS.format(cls=cls), bundle, cache))
+                rec["verifier_model"] = VERIFIER_MODEL
             rec["verdict"] = vj.get("verdict", "UNCERTAIN")
             rec["verifier_reason"] = vj.get("reason", "")
         else:
