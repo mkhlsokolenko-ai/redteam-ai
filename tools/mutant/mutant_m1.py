@@ -76,9 +76,12 @@ MUT_SYS = (
     "обёртки, синонимы). Ответ строго JSON: {{\"signatures\": [\"<строка-идиома>\", ...]}}. "
     "Только конкретные подстроки кода (напр. имена функций/классов/импортов), не описания.")
 VERIFY_SYS = (
-    "Ты — независимый верификатор AppSec. Дан код + окружение. Класс-кандидат: {cls}. Это "
-    "РЕАЛЬНАЯ уязвимость данного класса (с учётом контекста)? Ответ строго JSON: "
-    "{{\"vuln\": true|false, \"reason\": \"<кратко>\"}}.")
+    "Ты — независимый верификатор AppSec. Дан код + окружение. Проверяем КОНКРЕТНЫЙ класс: "
+    "{cls}. Определи: (1) есть ли реальная уязвимость; (2) ОТНОСИТСЯ ли она ИМЕННО к классу "
+    "{cls} (не к другому классу — секреты/SSRF/IDOR и т.п. НЕ считаются {cls}, если это не он). "
+    "Засчитываем ТОЛЬКО если уязвимость реальна И именно класса {cls}. Ответ строго JSON: "
+    "{{\"vuln\": true|false, \"is_this_class\": true|false, \"actual_class\": \"<что это на деле>\", "
+    "\"reason\": \"<кратко>\"}}.")
 
 
 def parse_json(txt):
@@ -124,26 +127,35 @@ def main():
     if not seeds:
         sys.exit("нет verified-сидов")
 
-    # 2) вариант-сигнатуры от deepseek (по 2-3 сидам)
-    sigs = set()
+    # 2) вариант-сигнатуры ПО КАЖДОМУ сиду отдельно (lineage: знаем родителя каждой сигнатуры)
+    # маркер происхождения = seed_id (как маркированный белок в вакцине — прослеживаем родословную)
+    def seed_id(s):
+        return sha(s["repo"] + "::" + s["file_path"] + "::" + s["class"])
+    sig2seed = {}  # сигнатура -> seed_id (родитель)
     for s in seeds[:3]:
+        sid = seed_id(s)
         j = parse_json(llm(MUT_SYS.format(cls=cls), s.get("bundle_text", "")[:6000], cache))
         for x in j.get("signatures", []):
             x = x.strip()
             if 3 <= len(x) <= 60:
-                sigs.add(x)
-    print(f"    вариант-сигнатур: {len(sigs)} -> {sorted(sigs)[:10]}", flush=True)
+                sig2seed.setdefault(x, sid)  # первый сид-родитель сигнатуры
+    sigs = list(sig2seed)
+    print(f"    вариант-сигнатур: {len(sigs)} от {len(seeds[:3])} сидов -> {sigs[:8]}", flush=True)
     if not sigs:
         sys.exit("Мутант не сгенерил сигнатур")
 
     # 3) скан пула: файлы, что базовый детектор ПРОПУСКАЕТ, но матчат вариант (recall-gap)
+    # для каждого кандидата фиксируем, КАКАЯ сигнатура и от КАКОГО сида его поймала (lineage)
     pool = load_pool_sample(args.scan)
-    sig_rx = re.compile("|".join(re.escape(x) for x in sigs), re.I)
+    compiled = [(x, re.compile(re.escape(x), re.I), sig2seed[x]) for x in sigs]
     gap = []
     seen_repo = {}
     for r in pool:
         code = r.get("content_redacted", "")
-        if not code or not sig_rx.search(code):
+        if not code:
+            continue
+        matched = next(((x, sid) for x, rx, sid in compiled if rx.search(code)), None)
+        if not matched:
             continue
         try:
             if det(r):  # базовый детектор УЖЕ ловит -> не recall-gap
@@ -154,6 +166,7 @@ def main():
         if seen_repo.get(repo, 0) >= 2:
             continue
         seen_repo[repo] = seen_repo.get(repo, 0) + 1
+        r["_mut_sig"], r["_seed_id"] = matched  # маркер происхождения
         gap.append(r)
         if len(gap) >= args.max_cand:
             break
@@ -176,28 +189,47 @@ def main():
             return None
         if not v:
             return None
+        # class-consistency гейт: засчитываем vuln ТОЛЬКО если это ИМЕННО класс cls (не дрейф)
+        is_class_vuln = bool(v.get("vuln")) and bool(v.get("is_this_class"))
         return {"repo": repo, "file_path": fp, "class": cls,
-                "label": "vulnerable" if v.get("vuln") else "safe",
-                "verdict": "REAL" if v.get("vuln") else "FP",
+                "label": "vulnerable" if is_class_vuln else "safe",
+                "verdict": "REAL" if is_class_vuln else "FP",
+                "any_vuln": bool(v.get("vuln")), "actual_class": v.get("actual_class", ""),
                 "justification": v.get("reason", ""), "bundle_text": bundle[:12000],
-                "triage": "mutant-verified"}
+                "triage": "mutant-verified",
+                # LINEAGE-метадата (маркер происхождения, как в вакцине): прослеживаем родословную
+                "lineage": {"seed_id": r.get("_seed_id", ""), "mutation_sig": r.get("_mut_sig", ""),
+                            "generation": 1, "seed_class": cls,
+                            "drift": bool(v.get("vuln")) and not bool(v.get("is_this_class"))}}
 
-    rows, vuln = [], 0
+    rows, vuln, anyv = [], 0, 0
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
         for fut in as_completed([ex.submit(verify_one, r) for r in gap]):
             row = fut.result()
             if row:
                 rows.append(row)
                 vuln += (row["label"] == "vulnerable")
+                anyv += row.get("any_vuln", False)
 
     out = ROOT / "data" / "labeled" / f"mutant_{cls}.jsonl"
     out.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
     yield_pct = (vuln / len(rows) * 100) if rows else 0
-    print(f"\n=== МУТАНТ M2 yield-гейт ===")
-    print(f"recall-gap проверено: {len(rows)} | НОВЫХ vuln (детектор пропускал!): {vuln} | "
-          f"YIELD {yield_pct:.0f}% (валидность, НЕ число матчей)")
-    print(f"вывод: {'ВЫСОКИЙ yield -> M3 широкий свип оправдан' if yield_pct >= 30 else 'низкий yield -> сигнатуры шумны, не масштабировать'}")
-    print(f"-> {out}")
+    drift = anyv - vuln  # уязвимо, но ДРУГОГО класса (дрейф сигнатур)
+    # анализ дрейфа ПО сигнатурам (lineage): какие мутации ушли из класса -> в blocklist
+    from collections import Counter
+    drift_sigs = Counter(r["lineage"]["mutation_sig"] for r in rows
+                         if r["lineage"]["drift"])
+    good_sigs = Counter(r["lineage"]["mutation_sig"] for r in rows
+                        if r["label"] == "vulnerable")
+    print(f"\n=== МУТАНТ M2 yield-гейт (class-consistency + lineage) ===")
+    print(f"recall-gap проверено: {len(rows)} | НОВЫХ {cls}-vuln: {vuln} | "
+          f"дрейф (vuln но др.класс): {drift} | YIELD {yield_pct:.0f}% (валидность ПО КЛАССУ)")
+    if good_sigs:
+        print(f"продуктивные сигнатуры (within-class): {dict(good_sigs)}")
+    if drift_sigs:
+        print(f"дрейф-сигнатуры (в blocklist): {dict(drift_sigs.most_common(5))}")
+    print(f"вывод: {'ВЫСОКИЙ class-yield -> M3 свип оправдан' if yield_pct >= 30 else 'низкий class-yield -> мутации дрейфуют из класса, не масштабировать'}")
+    print(f"-> {out} (с lineage-метадатой: seed_id/mutation_sig/generation)")
 
 
 if __name__ == "__main__":
