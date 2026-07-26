@@ -82,3 +82,25 @@ data/kaggle/
 data/payloads/
 
 data/labeled/mutant_*.jsonl
+
+# Локальные доки (стратегии/PRD/логи) — храним на диске, НЕ в git; в git только essentials
+# (README, Model-Architecture, Roadmap-Fighters, Manifest, INSTALL, FINETUNE)
+docs/Red-Team-AI_PRD.md
+docs/Red-Team-AI_PRD_2.md
+docs/Red-Team-AI_Product-Design.md
+docs/Red-Team-AI_Phase3-Execution.md
+docs/Red-Team-AI_Data-Sourcing-Strategy.md
+docs/Red-Team-AI_Dataset-Flywheel.md
+docs/Red-Team-AI_Coverage-and-Expansion.md
+docs/Red-Team-AI_Infra-and-Economics.md
+docs/Red-Team-AI_Discovery-Checklist.md
+docs/Red-Team-AI_Skills-Overview.md
+docs/Red-Team-AI_Attack-Taxonomy-Mapping.md
+docs/Red-Team-AI_Argus-EASM-Concept.md
+docs/Red-Team-AI_Teaser-OnPrem.md
+docs/Red-Team-AI_engine-two-applications.html
+docs/Red-Team-AI_repo-candidates-scored.csv
+# eval-артефакты экспериментов — локально
+data/ab_test/eval-*.json
+data/ab_test/perclass_experiment.txt
+data/ab_test/*_verdicts*.json

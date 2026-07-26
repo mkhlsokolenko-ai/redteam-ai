@@ -5,8 +5,14 @@ vibe-coding (Cursor, Lovable, Bolt, Replit и др.). Ниша — AI-стек (
 RLS, утечки ключей на клиент, IDOR, prompt injection), который классические сканеры
 не покрывают.
 
-Полное описание продукта, архитектуры (SLM + LLM + LangGraph) и дорожной карты —
-в [`docs/Red-Team-AI_PRD.md`](docs/Red-Team-AI_PRD.md).
+**Документация (в git — только основное):**
+- [`docs/Red-Team-AI_Model-Architecture.md`](docs/Red-Team-AI_Model-Architecture.md) — как работает (каскад моделей).
+- [`docs/Red-Team-AI_Roadmap-Fighters.md`](docs/Red-Team-AI_Roadmap-Fighters.md) — решения и результаты по слоям.
+- [`docs/INSTALL.md`](docs/INSTALL.md) — установка и запуск.
+- [`docs/FINETUNE.md`](docs/FINETUNE.md) — дообучение, датасетный маховик, eval-гейт.
+- [`docs/Manifest.md`](docs/Manifest.md) — протокол разработки (Product-Min v2).
+
+_Детальные стратегии/PRD/логи экспериментов — локально у автора, вне git._
 
 ## Текущее состояние (2026-07-26)
 
