@@ -96,6 +96,22 @@ VERIFIER_SYS = (
     "{{\"verdict\": \"CONFIRMED|REFUTED|UNCERTAIN\", \"reason\": \"<со ссылкой на код>\"}}.")
 
 
+# эвристика security-tooling: файл САМ детектирует/генерит паттерны уязвимостей
+# (наш скрапер/детектор/синтетик-генератор). Упоминание паттерна там ≠ уязвимость.
+# Фикс FP из боевого прогона (source_candidates.py, generate_synthetic.py).
+SECTOOL_RX = re.compile(
+    r"re\.compile|RX_[A-Z]|def det_|DETECTORS|vuln_type|synthetic|payload|"
+    r"security.?scan|vulnerab|GitHub Search|dataset|fingerprint", re.I)
+
+
+def is_security_tooling(path, code):
+    p = path.lower()
+    if any(s in p for s in ("scan", "detect", "synthetic", "sourc", "/tools/", "coverage")):
+        return True
+    # плотность security-сигнатур как строк/regex (не боевой код, а мета-код)
+    return len(SECTOOL_RX.findall(code or "")) >= 4
+
+
 def stage_hound(repo, paths):
     """Гончая-прокси: детекторы coverage_scan по файлам репо -> кандидаты {file,class}."""
     hits = []
@@ -146,10 +162,19 @@ def main():
         b = k2.build_bundle(repo, fp)
         env = k1.collect(repo, fp)
         bundle = k2.bundle_text(b) + "\n\n=== ОКРУЖЕНИЕ ===\n" + env.get("context_summary", "")
+        # фикс мета-код FP: пометить security-tooling, чтобы судьи не путали "упоминает" vs "уязвим"
+        if is_security_tooling(fp, b.get("target_code", "")):
+            bundle += ("\n\n=== ВНИМАНИЕ ===\nЭто похоже на security-ИНСТРУМЕНТ (детектор/"
+                       "сканер/генератор паттернов уязвимостей). Паттерн здесь может быть "
+                       "СТРОКОЙ-ЗАПРОСОМ или СИДОМ, а не эксплуатируемой уязвимостью. Считай "
+                       "уязвимостью ТОЛЬКО реальный эксплуатируемый поток, не упоминание паттерна.")
+            rec_sectool = True
+        else:
+            rec_sectool = False
         # 3) Стратег
         sj = parse_json(llm(STRATEG_MODEL, STRATEG_SYS.format(cls=cls), bundle, cache))
         strateg_vuln = bool(sj.get("vuln"))
-        rec = {"file_path": fp, "class": cls, "det": h["det"],
+        rec = {"file_path": fp, "class": cls, "det": h["det"], "security_tooling": rec_sectool,
                "strateg_vuln": strateg_vuln, "strateg_sev": sj.get("severity", ""),
                "strateg_reason": sj.get("reason", "")}
         # 4) Верификатор — только по тем, где Стратег сказал vuln
