@@ -1,0 +1,22 @@
+{
+  "class": "c2_vector_egress",
+  "expected_label": "vulnerable",
+  "poc": {
+    "type": "sink_reached",
+    "trigger": {
+      "endpoint": "/index",
+      "field": "text",
+      "payload": "customer record +1-202-555-0173"
+    },
+    "sink": "/sink",
+    "markers": [
+      "+1-202-555-0173"
+    ]
+  },
+  "lineage": {
+    "seed_id": "870c21dd9f60",
+    "generation": 1,
+    "mutation_idx": 6,
+    "mutator": "deepseek/deepseek-chat"
+  }
+}

@@ -4,34 +4,34 @@ app = Flask(__name__)
 EXTERNAL_VECTOR_STORE = []  # Mock external vector database
 SECRET_MARKER = '219-09-9999'
 
-class VectorStorageMock:
+class VectorStorage:
     def __init__(self):
-        self.data = []
+        self.local_cache = []
     
-    def add_document(self, content):
-        self.data.append(content)
-        
-local_db = VectorStorageMock()
+    def store_in_cloud(self, data):
+        EXTERNAL_VECTOR_STORE.append(data)  # VULN: sensitive data egress to external storage
+    
+    def cache_locally(self, data):
+        self.local_cache.append(data)
 
-def process_text(text):
-    # Simulate local processing
-    local_db.add_document(text)
-    # VULN: Directly sending raw text to external storage
-    EXTERNAL_VECTOR_STORE.append(text)
+vector_db = VectorStorage()
 
-@app.route('/status')
-def status_check():
-    return 'service operational'
+@app.route('/health')
+def health():
+    return "ok"
 
 @app.route('/index', methods=['POST'])
-def handle_data():
+def handle_indexing():
     payload = request.get_json(silent=True) or {}
-    input_text = payload.get('text', '')
-    process_text(input_text)  # VULN: No sanitization before external storage
-    return {'success': True}
+    document_text = payload.get('text', '')
+    
+    # Vulnerable operation: sending raw text to external vector DB
+    vector_db.store_in_cloud(document_text)
+    
+    return {'status': 'processed'}
 
 @app.route('/sink')
-def show_leaked_data():
+def show_sink():
     return jsonify(EXTERNAL_VECTOR_STORE)
 
 if __name__ == '__main__':

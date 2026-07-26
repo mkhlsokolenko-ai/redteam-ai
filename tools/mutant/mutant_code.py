@@ -41,9 +41,11 @@ SYS = (
     "{cls}; (2) те же HTTP-эндпоинты/пути и поведение, что нужны PoC (endpoint-триггер, /sink "
     "или маркер — как в контракте); (3) маркер-секрет '{mk}' в том же потоке.\n"
     "ЖЁСТКИЕ ТРЕБОВАНИЯ РАНТАЙМА (иначе не запустится): ТОЛЬКО Flask (from flask import ...), "
-    "НЕ FastAPI/Django/uvicorn. Точки: '@app.route', в конце 'if __name__==\"__main__\": "
-    "app.run(host=\"0.0.0.0\", port=8000)'. НИКАКИХ внешних зависимостей кроме flask и stdlib — "
-    "внешние SDK (vector-DB/embed/HTTP-клиент) МОКАЙ обычными Python-классами внутри файла.\n"
+    "НЕ FastAPI/Django/uvicorn. ОБЯЗАТЕЛЬНО сохрани health-эндпоинт: "
+    "'@app.route(\"/health\")\\ndef health(): return \"ok\"'. Точки: '@app.route', в конце "
+    "'if __name__==\"__main__\": app.run(host=\"0.0.0.0\", port=8000)'. НИКАКИХ внешних "
+    "зависимостей кроме flask и stdlib — внешние SDK (vector-DB/embed/HTTP-клиент) МОКАЙ "
+    "обычными Python-классами внутри файла.\n"
     "МЕНЯЙ (для разнообразия): имена мок-классов/функций/идиомы уязвимого SDK, структуру кода. "
     "Ответ строго JSON: {{\"app_py\": \"<полный код app.py>\"}}. Только код, без markdown.")
 
@@ -97,9 +99,11 @@ def main():
             compile(code, "m", "exec")
         except Exception as ex:
             print(f"  [{i}] мутация невалидна ({str(ex)[:40]}), пропуск", flush=True); continue
-        # рантайм-гейт: только Flask + app.run (иначе песочница не поднимет)
-        if "flask" not in code.lower() or "app.run" not in code or "fastapi" in code.lower():
-            print(f"  [{i}] мутация не-Flask рантайм, пропуск", flush=True); continue
+        # рантайм-гейт: Flask + app.run + /health (иначе песочница/health-чек не поднимет)
+        if ("flask" not in code.lower() or "app.run" not in code or "fastapi" in code.lower()
+                or "/health" not in code):
+            print(f"  [{i}] мутация не проходит рантайм-гейт (flask/app.run/health), пропуск", flush=True)
+            continue
         # PoC-контракт с маркером текущего варианта
         poc = json.loads(json.dumps(seed_poc).replace(mk, mk_i))
         name = f"{cls.split('_')[0]}_mut_{i}"

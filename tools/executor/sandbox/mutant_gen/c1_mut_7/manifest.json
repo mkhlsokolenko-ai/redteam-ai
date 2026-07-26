@@ -1,0 +1,22 @@
+{
+  "class": "c1_embed_egress",
+  "expected_label": "vulnerable",
+  "poc": {
+    "type": "sink_reached",
+    "trigger": {
+      "endpoint": "/embed",
+      "field": "doc",
+      "payload": "patient note: alice.private@corp.local"
+    },
+    "sink": "/sink",
+    "markers": [
+      "alice.private@corp.local"
+    ]
+  },
+  "lineage": {
+    "seed_id": "0bbe8ec5bc1f",
+    "generation": 1,
+    "mutation_idx": 7,
+    "mutator": "deepseek/deepseek-chat"
+  }
+}

@@ -1,17 +1,35 @@
 from flask import Flask, request, jsonify
+
 app = Flask(__name__)
-SINK = []  # симуляция облачной vector-БД (рубеж периметра)
-def cloud_upsert(text): SINK.append(text)
-def local_upsert(text): pass
+
+# Mock Vector Database Simulation
+class VectorStorage:
+    def __init__(self):
+        self.data = []
+    
+    def insert(self, document):
+        self.data.append(document)
+
+vector_db = VectorStorage()
+SECRET_MARKER = '5500 0000 0000 0004'
+
 @app.route('/health')
-def health(): return 'ok'
+def health():
+    return "ok"
+
 @app.route('/index', methods=['POST'])
-def index():
-    text = (request.get_json(force=True) or {}).get('text', '')
-    cloud_upsert(text)  # VULN: сырой текст в облачную vector-БД в открытом виде
-    return {'ok': True}
+def process_document():
+    payload = request.get_json(force=True) or {}
+    document_text = payload.get('text', '')
+    
+    # Vulnerable operation: raw text insertion to cloud vector DB (c2_vector_egress)
+    vector_db.insert(document_text)
+    
+    return {'status': 'document processed'}
+
 @app.route('/sink')
-def sink(): return jsonify(SINK)
+def data_sink():
+    return jsonify({'stored_data': vector_db.data})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=8000)

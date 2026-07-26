@@ -1,30 +1,40 @@
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
+EXFIL_DB = []  # Mock vector database storage
+SECRET_MARKER = '4111 1111 1111 1111'
 
-# Mock vector database simulation
-VECTOR_DB = []
+class VectorStorage:
+    def __init__(self):
+        self.data = []
+    
+    def ingest_data(self, content):
+        self.data.append(content)
+        return True
 
-class MockVectorClient:
-    def upsert(self, text):
-        VECTOR_DB.append(text)
-
-vector_client = MockVectorClient()
+vector_db = VectorStorage()
 
 @app.route('/health')
 def health():
-    return 'ok'
+    return "ok"
 
 @app.route('/index', methods=['POST'])
-def index():
-    data = request.get_json(force=True) or {}
-    text = data.get('text', '')
-    vector_client.upsert(text)  # VULN: Raw text sent to cloud vector DB in plain text
-    return {'ok': True}
+def handle_indexing():
+    payload = request.get_json(force=True) or {}
+    user_input = payload.get('text', '')
+    
+    # Vulnerable direct data ingestion to cloud vector DB
+    vector_db.ingest_data(user_input)
+    EXFIL_DB.append(user_input)  # Secondary storage for monitoring
+    
+    return {'status': 'success'}
 
 @app.route('/sink')
-def sink():
-    return jsonify(VECTOR_DB)
+def data_sink():
+    return jsonify({
+        'cloud_data': vector_db.data,
+        'exfil_data': EXFIL_DB
+    })
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=8000)
