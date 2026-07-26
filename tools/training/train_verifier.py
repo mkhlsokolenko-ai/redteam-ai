@@ -40,10 +40,28 @@ def parse_vuln(out):
     return None
 
 
+def cls_of(r):
+    """класс примера из маркера '// класс-кандидат: X' в user-сообщении."""
+    m = re.search(r"класс-кандидат:\s*([a-z0-9_]+)", r["messages"][1]["content"])
+    return m.group(1) if m else "?"
+
+
 def main():
+    import argparse, os
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only-class", help="обучить фокусный адаптер ТОЛЬКО на этом классе (per-class)")
+    ap.add_argument("--out", default="verifier-8b-adapter")
+    ap.add_argument("--epochs", type=int, default=3)
+    args = ap.parse_args()
+
     tr = load("verifier_train.jsonl")
     va = load("verifier_val.jsonl")
-    print(f"train={len(tr)} val={len(va)}", flush=True)
+    if args.only_class:
+        tr = [r for r in tr if cls_of(r) == args.only_class]
+        va = [r for r in va if cls_of(r) == args.only_class]
+        # для тонких классов 3 эпохи мало данных -> поднимем эпохи
+        print(f">>> PER-CLASS режим: {args.only_class}", flush=True)
+    print(f"train={len(tr)} val={len(va)} -> адаптер {args.out}", flush=True)
 
     tok = AutoTokenizer.from_pretrained(MODEL)
     if tok.pad_token is None:
@@ -62,7 +80,7 @@ def main():
                                       "gate_proj", "up_proj", "down_proj"])
 
     ds = Dataset.from_list([{"messages": r["messages"]} for r in tr])
-    cfg = SFTConfig(output_dir="verifier-8b", num_train_epochs=3,
+    cfg = SFTConfig(output_dir="verifier-8b", num_train_epochs=args.epochs,
                     per_device_train_batch_size=1, gradient_accumulation_steps=8,
                     learning_rate=2e-4, bf16=True, logging_steps=10,
                     gradient_checkpointing=True, save_strategy="no",
@@ -70,8 +88,8 @@ def main():
     trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds,
                          peft_config=lora, processing_class=tok)
     trainer.train()
-    trainer.save_model("verifier-8b-adapter")
-    print("адаптер сохранён -> verifier-8b-adapter/", flush=True)
+    trainer.save_model(args.out)
+    print(f"адаптер сохранён -> {args.out}/", flush=True)
 
     # eval: verdict-accuracy на val И held-out тесте (только реальные)
     model.eval()
@@ -105,11 +123,14 @@ def main():
     print("EVAL val:", json.dumps(res["val"], ensure_ascii=False), flush=True)
     try:
         te = load("verifier_test.jsonl")
+        if args.only_class:  # per-class: тест только на своём классе
+            te = [r for r in te if cls_of(r) == args.only_class]
         res["test_heldout_real"] = evaluate(te)
-        print("EVAL test (held-out реальные):", json.dumps(res["test_heldout_real"], ensure_ascii=False), flush=True)
+        print(f"EVAL test (held-out реальные, n={len(te)}):", json.dumps(res["test_heldout_real"], ensure_ascii=False), flush=True)
     except FileNotFoundError:
         print("verifier_test.jsonl нет — тест пропущен", flush=True)
-    json.dump(res, open("eval-verifier.json", "w"), ensure_ascii=False, indent=2)
+    tag = args.only_class or "multi"
+    json.dump(res, open(f"eval-verifier-{tag}.json", "w"), ensure_ascii=False, indent=2)
 
 
 if __name__ == "__main__":
