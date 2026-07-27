@@ -39,6 +39,12 @@ import collect_env as k1
 import dataflow_bundle as k2
 sys.path.insert(0, str(ROOT / "tools" / "cascade"))
 from pool_rerank import score_row  # re-ranker A∩B: приоритет vibe∩LLM-кандидатов
+sys.path.insert(0, str(ROOT / "tools" / "training"))
+try:
+    from build_strateg_corpus import is_noise  # тот же фильтр, что и сборщик корпуса
+except Exception:
+    def is_noise(repo, file_path):  # мягкая деградация
+        return None
 
 LABELS = ROOT / "data" / "labeled" / "recall_pool_labels.jsonl"
 TRACES = ROOT / "data" / "training" / "strateg_traces.jsonl"
@@ -79,7 +85,7 @@ def load_done(extra_paths=()):
     return done
 
 
-def stage_hound(per_class, classes, max_per_repo, done, seed=7, rank=False):
+def stage_hound(per_class, classes, max_per_repo, done, seed=7, rank=False, drop_noise=False):
     """Гончая-recall-гейт: детекторы по строкам пула, диверсити по репо, лимит/класс.
     rank=True: вместо слепого shuffle сортируем хиты re-ranker'ом (A∩B) —
     сначала на суд Стратега идут vibe∩LLM-файлы из сырых репо (дефицитные классы наполняются
@@ -118,6 +124,7 @@ def stage_hound(per_class, classes, max_per_repo, done, seed=7, rank=False):
             break
     # диверсити по репо + отсев уже обработанных
     cands = []
+    noise_drop = {c: 0 for c in classes}
     for c in classes:
         if rank:
             # детерминированный tie-break (rng), затем стабильная сортировка по score убыв.
@@ -129,6 +136,13 @@ def stage_hound(per_class, classes, max_per_repo, done, seed=7, rank=False):
             repo, fp = r.get("repo", ""), r.get("file_path", "")
             if (repo, fp, c) in done:
                 continue
+            # ПЕРЕОРИЕНТАЦИЯ: не тратим суд Стратега (13с/шт) на шум (фикстуры сканеров,
+            # вендоренные либы, env-шаблоны) — они попадают в raw-CONFIRMED, но не в чистый
+            # корпус. Отсекаем на гейте тем же фильтром, что и сборщик корпуса. Урок a3:
+            # 34 из 47 сырых = SQLi-фикстуры сканеров → впустую судились.
+            if drop_noise and is_noise(repo, fp):
+                noise_drop[c] += 1
+                continue
             if seen_repo[c].get(repo, 0) >= max_per_repo:
                 continue
             seen_repo[c][repo] = seen_repo[c].get(repo, 0) + 1
@@ -137,6 +151,9 @@ def stage_hound(per_class, classes, max_per_repo, done, seed=7, rank=False):
                 break
     print(f"  гончая: просканировано {scanned} строк -> {len(cands)} кандидатов "
           f"(по классам: { {c: sum(1 for x in cands if x['class']==c) for c in classes} })", flush=True)
+    if drop_noise:
+        print(f"  гейт-фильтр шума отсёк (до Стратега): { {c: n for c, n in noise_drop.items() if n} }",
+              flush=True)
     return cands
 
 
@@ -158,6 +175,8 @@ def main():
     ap.add_argument("--verifier-url", default="http://127.0.0.1:8900")
     ap.add_argument("--rank", action="store_true",
                     help="re-ranker A∩B: приоритет vibe∩LLM-кандидатов вместо slepого shuffle")
+    ap.add_argument("--drop-noise", action="store_true",
+                    help="отсекать шум (фикстуры сканеров/вендор/env-шаблоны) на гейте, до суда Стратега")
     ap.add_argument("--judge-tag", default="strateg-32b",
                     help="линидж-маркер судьи в метках/трейсах (Линия B: 'deepseek')")
     ap.add_argument("--labels", default=None,
@@ -188,7 +207,8 @@ def main():
     print(f">>> RECALL-POOL: классы={len(classes)}, судья={args.judge_tag}, "
           f"уже обработано {len(done)} (+{len(extra_done)} внешних файлов done)", flush=True)
     print(">>> [1/4] 🐕 Гончая-recall-гейт по сырому пулу...", flush=True)
-    cands = stage_hound(args.max_per_class, classes, args.max_per_repo, done, rank=args.rank)
+    cands = stage_hound(args.max_per_class, classes, args.max_per_repo, done,
+                        rank=args.rank, drop_noise=args.drop_noise)
     if not cands:
         print("нет новых кандидатов (всё обработано).")
         return
