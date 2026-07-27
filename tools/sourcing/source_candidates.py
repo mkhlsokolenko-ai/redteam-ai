@@ -98,16 +98,16 @@ WEAK_REPO_QUERIES = [
     'langchain pinecone stars:2..400 created:>2024-01-01 fork:false',
 ]
 WEAK_CODE_QUERIES = [
-    ('"execute(f\\"SELECT"', 'py-fstring-sqli', 'C'),            # a3 SQLi
+    ('"execute(f" "SELECT" language:Python', 'py-fstring-sqli', 'C'),  # a3 SQLi
     ('"cursor.execute(f"', 'py-cursor-fstring', 'C'),           # a3
     ('"os.system(f"', 'py-ossystem-fstring', 'C'),              # a5 cmdi
     ('"subprocess.run" "shell=True"', 'py-shell-true', 'C'),    # a5
-    ('"requests.get(request', 'py-ssrf-reqarg', 'C'),           # d2 SSRF
-    ('"fetch(req.query', 'js-ssrf-reqquery', 'C'),              # d2
+    ('"requests.get(request" language:Python', 'py-ssrf-reqarg', 'C'),   # d2 SSRF
+    ('"fetch(req.query" language:JavaScript', 'js-ssrf-reqquery', 'C'),   # d2
     ('"PineconeStore.fromDocuments"', 'pinecone-fromdocs', 'C'),# c2 vector-egress
     ('"new Pinecone(" upsert', 'pinecone-upsert', 'C'),         # c2
     ('"dangerouslySetInnerHTML" completions', 'llm-html-sink', 'C'),  # d4 insecure-output
-    ('"role: \\"system\\"" "process.env"', 'sysprompt-env', 'C'),     # d5 sysprompt-leak
+    ('"role:" "system" "process.env" language:TypeScript', 'sysprompt-env', 'C'),  # d5 sysprompt-leak
 ]
 
 # --- AI-TOOLS-трек (--track ai-tools): ось A — артефакты Клода/Курсора/etc = «vibe-coded». ---

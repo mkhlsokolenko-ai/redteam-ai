@@ -181,14 +181,19 @@ def main() -> None:
 
     files_path = OUT_DIR / f"files{suffix}.jsonl"
     manifest_path = OUT_DIR / f"manifest{suffix}.jsonl"
+    # Пишем во ВРЕМЕННЫЕ файлы и подменяем целевой шард лишь при непустом результате.
+    # Иначе прогон с 0 репо (напр. сеть упала) ОБНУЛИЛ БЫ существующий непустой шард
+    # (open("w") усекает при старте). Урок 2026-07-27: сетевой сбой стёр files-*fresh.
+    files_tmp = files_path.with_suffix(".jsonl.tmp")
+    manifest_tmp = manifest_path.with_suffix(".jsonl.tmp")
     clones_root = OUT_DIR / "_clones"
     clones_root.mkdir(exist_ok=True)
 
     seen_hashes: set[str] = set()  # глобальный дедуп по content hash
     total_files = total_kept = total_secrets = 0
 
-    with files_path.open("w", encoding="utf-8") as ff, \
-            manifest_path.open("w", encoding="utf-8") as mf:
+    with files_tmp.open("w", encoding="utf-8") as ff, \
+            manifest_tmp.open("w", encoding="utf-8") as mf:
         for i, c in enumerate(cands, 1):
             full = c["full_name"]
             print(f"[{i}/{len(cands)}] {full} (score {c['fit_score_/12']}, {c['verdict']})")
@@ -253,6 +258,17 @@ def main() -> None:
 
     if not args.keep_clones:
         shutil.rmtree(clones_root, ignore_errors=True)
+
+    # Подмена целевого шарда — только если реально что-то записано. Пустой результат
+    # (0 файлов) НЕ трогает существующий шард: сохраняем прежний контент.
+    if total_kept > 0:
+        files_tmp.replace(files_path)
+        manifest_tmp.replace(manifest_path)
+    else:
+        files_tmp.unlink(missing_ok=True)
+        manifest_tmp.unlink(missing_ok=True)
+        print(f"!! 0 файлов записано — ЦЕЛЕВОЙ ШАРД {files_path.name} НЕ ТРОНУТ "
+              f"(прежний контент сохранён; вероятен сетевой сбой при клонировании).")
 
     print("\n== DONE ==")
     print(f"repos processed : {len(cands)}")
