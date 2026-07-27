@@ -93,6 +93,8 @@ def score_row(row: dict, cls: str = "") -> int:
         score += 3
     elif cls == "a3_sqli" and ("execute(f" in low or "execute(\"" in low or "cursor.execute" in low or "query(f" in low):
         score += 2
+    elif cls == "b8_sandbox_escape" and (".ssh" in low or "docker.sock" in low or "privileged" in low or "expanduser" in low or "/root/" in low or ".aws/credentials" in low):
+        score += 3
 
     # --- ось A: vibe-фингерпринты ---
     if (row.get("vibe_signal") or "").strip():

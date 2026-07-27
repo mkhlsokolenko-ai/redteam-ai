@@ -51,7 +51,7 @@ CLASS_TO_DET = {
     "c1_embed_egress": "C1_embed_egress", "c2_vector_egress": "C2_vector_egress",
     "d3_rag_ingest": "D3_rag_ingest", "b7_agent_tools": "B7_agent_tools", "d2_ssrf": "D2_ssrf",
     "a3_sqli": "A3_sqli", "b2_idor": "B2_idor_input_id", "d4_insecure_output": "D4_insecure_output",
-    "d5_sysprompt_leak": "D5_sysprompt_leak",
+    "d5_sysprompt_leak": "D5_sysprompt_leak", "b8_sandbox_escape": "B8_sandbox_escape",
 }
 DET_FN = {did: fn for did, _, _, fn in cs.DETECTORS}
 
@@ -63,15 +63,19 @@ def post(url, path, payload, timeout=240):
         return json.loads(r.read())
 
 
-def load_done():
+def load_done(extra_paths=()):
+    """Множество уже обработанных (repo,file,class). Линия B передаёт сюда файл меток
+    Линии A через extra_paths → не пере-судит то, что уже размечено первой линией."""
     done = set()
-    if LABELS.exists():
-        for line in open(LABELS, encoding="utf-8"):
-            try:
-                r = json.loads(line)
-                done.add((r["repo"], r["file_path"], r["class"]))
-            except Exception:
-                pass
+    paths = [LABELS] + [Path(p) for p in extra_paths if p]
+    for pth in paths:
+        if pth and pth.exists():
+            for line in open(pth, encoding="utf-8"):
+                try:
+                    r = json.loads(line)
+                    done.add((r["repo"], r["file_path"], r["class"]))
+                except Exception:
+                    pass
     return done
 
 
@@ -154,8 +158,23 @@ def main():
     ap.add_argument("--verifier-url", default="http://127.0.0.1:8900")
     ap.add_argument("--rank", action="store_true",
                     help="re-ranker A∩B: приоритет vibe∩LLM-кандидатов вместо slepого shuffle")
+    ap.add_argument("--judge-tag", default="strateg-32b",
+                    help="линидж-маркер судьи в метках/трейсах (Линия B: 'deepseek')")
+    ap.add_argument("--labels", default=None,
+                    help="переопределить файл меток (Линия B: свой файл, чтобы не драться за один)")
+    ap.add_argument("--traces", default=None, help="переопределить файл трейсов Стратега")
+    ap.add_argument("--extra-done", default="",
+                    help="доп. файлы меток через запятую в done-set (Линия B грузит метки Линии A)")
     args = ap.parse_args()
     classes = args.classes.split(",") if args.classes else list(CLASS_TO_DET)
+
+    # Линия B: свои файлы вывода (раздельная запись) + учёт done-set другой линии.
+    global LABELS, TRACES
+    if args.labels:
+        LABELS = Path(args.labels); LABELS.parent.mkdir(parents=True, exist_ok=True)
+    if args.traces:
+        TRACES = Path(args.traces); TRACES.parent.mkdir(parents=True, exist_ok=True)
+    extra_done = [p.strip() for p in args.extra_done.split(",") if p.strip()]
 
     # health-чек эндпоинтов (локальные модели, не прокси)
     for name, url in (("Стратег-32B", args.strateg_url), ("Верификатор-8B", args.verifier_url)):
@@ -165,8 +184,9 @@ def main():
         except Exception as e:
             sys.exit(f"НЕТ связи с {name} ({url}): {e}. Подними туннель/эндпоинт.")
 
-    done = load_done()
-    print(f">>> RECALL-POOL: классы={len(classes)}, уже обработано {len(done)}", flush=True)
+    done = load_done(extra_done)
+    print(f">>> RECALL-POOL: классы={len(classes)}, судья={args.judge_tag}, "
+          f"уже обработано {len(done)} (+{len(extra_done)} внешних файлов done)", flush=True)
     print(">>> [1/4] 🐕 Гончая-recall-гейт по сырому пулу...", flush=True)
     cands = stage_hound(args.max_per_class, classes, args.max_per_repo, done, rank=args.rank)
     if not cands:
@@ -187,7 +207,7 @@ def main():
             err += 1
             print(f"[{i}/{n}] {cls:20} ERR ctx/strateg: {str(e)[:60]}", flush=True)
             continue
-        rec = {"repo": repo, "file_path": fp, "class": cls,
+        rec = {"repo": repo, "file_path": fp, "class": cls, "judge": args.judge_tag,
                "strateg_vuln": sj.get("vuln"), "strateg_sev": sj.get("severity", ""),
                "strateg_reason": sj.get("reason", ""), "attack_chain": sj.get("attack_chain", [])}
         if sj.get("vuln"):
@@ -205,6 +225,7 @@ def main():
                     tf.write(json.dumps({"repo": repo, "file_path": fp, "class": cls,
                                          "bundle": bundle[:12000], "severity": rec["strateg_sev"],
                                          "reason": rec["strateg_reason"], "attack_chain": rec["attack_chain"],
+                                         "judge": args.judge_tag,
                                          "confirmed_by": "verifier-8b"}, ensure_ascii=False) + "\n")
                     tf.flush(); traces += 1
             elif vj.get("verdict") == "REFUTED":

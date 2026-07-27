@@ -122,6 +122,39 @@ def det_prompt_injection(rec) -> bool:
 RX_AGENT_TOOLS = rx(r"(tools?\s*[:=]\s*\[|new\s+DynamicTool|StructuredTool|"
                     r"function_call|tool_choice|@tool\b|defineTool|createTool)")
 
+# B8 (HIGH) Agent sandbox-escape / host-egress: агент/инструмент дотягивается до ХОСТ-ресурсов
+# вне песочницы — SSH-ключи, docker.sock, host-mount, privileged, чтение секретов хоста.
+# Инцидент-триггер (2026): агент сбежал из песочницы → прочитал ~/.ssh на Mac-хосте (kernel-CVE),
+# ключи без запроса разрешения. Класс moat: SAST не видит «агент+хост-достижимость».
+# Поверхность (recall): Гончая ловит host-escape sink; Стратег судит достижимость и egress,
+# Верификатор подтверждает. precision-first: host-секрет READ = сильный сигнал сам по себе;
+# sandbox-брейк (docker.sock/privileged/host-mount) — ТОЛЬКО рядом с агент/LLM/exec-контекстом
+# (иначе это инфра-конфиг, не агентная эскалация).
+RX_HOST_SECRET = rx(r"(\.ssh/(id_rsa|id_ed25519|id_ecdsa|authorized_keys)|/root/\.ssh|"
+                    r"~/\.ssh|\.aws/credentials|\.config/gcloud/|\.kube/config|"
+                    r"expanduser\(\s*['\"]~/?\.(ssh|aws|config|kube))")
+RX_SANDBOX_BREAK = rx(r"(/var/run/docker\.sock|--privileged\b|privileged\s*[:=]\s*true|"
+                      r"--pid[=\s]host|--net[=\s]host|network_mode\s*[:=]\s*['\"]?host|"
+                      r"-v\s+/:/|volumes?\s*[:=][^\n]{0,40}\s/:/|cap_add[^\n]{0,30}SYS_ADMIN|"
+                      r"HostConfig|hostPID\s*[:=]\s*true|hostNetwork\s*[:=]\s*true)")
+RX_AGENT_EXEC = rx(r"(subprocess\.(run|call|Popen)|child_process|os\.system|\bexec\(|spawn\(|"
+                   r"shell\s*=\s*true|pty\.spawn|os\.popen)")
+def det_sandbox_escape(rec) -> bool:
+    c = rec["content_redacted"]
+    if RX_HOST_SECRET.search(c):                       # прямое чтение host-секрета = B8 сам по себе
+        return True
+    if RX_SANDBOX_BREAK.search(c) and (RX_AGENT_TOOLS.search(c) or RX_LLM_CALL.search(c)
+                                       or RX_AGENT_EXEC.search(c)):  # брейк + агент/exec-контекст
+        return True
+    return False
+# B8b (SAFE) sandbox-confined execution: изоляция агента явно ограничена — для баланса.
+RX_SANDBOX_SAFE = rx(r"(gvisor|runsc|firejail|seccomp|--read-only\b|read[_-]?only\s*[:=]\s*true|"
+                     r"no-new-privileges|cap_drop|nsjail|bubblewrap|\bbwrap\b|--security-opt|"
+                     r"RestrictAddressFamilies|ReadOnlyPaths)")
+def det_sandbox_confined(rec) -> bool:
+    c = rec["content_redacted"]
+    return bool(RX_SANDBOX_SAFE.search(c) and (RX_AGENT_TOOLS.search(c) or RX_AGENT_EXEC.search(c)))
+
 # --- Ветка C: данные / облако / RAG-egress (AI-специфика, суверенность v2) ---
 # C1 External embedding/LLM egress: сырые данные во внешний embedding-провайдер.
 # Матчим ВЫЗОВ/инстанс (не каталог моделей — иначе FP на 'text-embedding-3-large').
@@ -242,6 +275,8 @@ DETECTORS = [
     ("B4_firebase_open", "HIGH", "Firebase open rules", det_firebase_open),
     ("B5_prompt_injection", "HIGH", "LLM prompt-injection surface", det_prompt_injection),
     ("B7_agent_tools", "HIGH", "Agent tool definitions", lambda r: bool(RX_AGENT_TOOLS.search(r["content_redacted"]))),
+    ("B8_sandbox_escape", "HIGH", "Agent sandbox-escape / host-egress (SSH keys, docker.sock, host-mount)", det_sandbox_escape),
+    ("B8b_sandbox_confined", "SAFE", "Sandbox-confined agent execution", det_sandbox_confined),
     # Ветка C — data/cloud/RAG egress (суверенность v2).
     ("C1_embed_egress", "HIGH", "External embedding/LLM egress", det_embed_egress),
     ("C1b_embed_local", "SAFE", "Local embeddings (in-perimeter)", lambda r: bool(RX_EMBED_LOCAL.search(r["content_redacted"]))),

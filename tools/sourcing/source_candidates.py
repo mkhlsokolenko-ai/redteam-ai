@@ -151,6 +151,34 @@ AGENT_CODE_QUERIES = [
     ('"@pinecone-database/pinecone" filename:package.json', 'dep:pinecone-js', 'A'),  # c2
     ('"index.query" topK', 'vector-query', 'C'),                  # c2 egress-идиома
     ('"role": "system" process.env', 'sysprompt-env', 'C'),      # d5 sysprompt-leak
+    ('"SYSTEM_PROMPT =" process.env', 'sysprompt-const-env', 'C'),    # d5 (плато <40 — углубляем)
+    ('"role=\\"system\\"" os.environ', 'sysprompt-py-env', 'C'),      # d5 python-идиома
+    ('"messages=[{" "system" "os.getenv"', 'sysprompt-getenv', 'C'),  # d5
+]
+
+# --- B8-трек (--track b8): agent sandbox-escape / host-egress (инцидент Cowork). ---
+# Целит НОВЫЙ класс b8: агент, вырвавшийся из песочницы, читающий host-секреты
+# (~/.ssh, .aws), монтирующий docker.sock/--privileged, исполняющий shell. Гончая-детектор
+# B8 требует agent-surface РЯДОМ с sandbox-break → сюда нужны репо где LLM-агент РЕАЛЬНО
+# исполняет код на хосте (code-interpreter, shell-tool, autonomous coding agent).
+B8_REPO_QUERIES = [
+    'ai agent code interpreter stars:2..500 created:>2024-06-01 fork:false',
+    'llm shell command tool stars:2..400 created:>2024-06-01 fork:false language:Python',
+    'autonomous coding agent stars:2..400 created:>2024-06-01 fork:false',
+    'mcp server filesystem shell stars:2..400 created:>2024-06-01 fork:false',
+    'llm docker sandbox executor stars:2..400 created:>2024-06-01 fork:false',
+    'agent bash tool subprocess stars:2..400 created:>2024-06-01 fork:false language:Python',
+]
+B8_CODE_QUERIES = [
+    ('"subprocess.run" "openai"', 'agent-subprocess-openai', 'C'),       # agent исполняет shell
+    ('"subprocess.Popen" "anthropic"', 'agent-popen-anthropic', 'C'),
+    ('"child_process" "openai"', 'agent-childproc-openai', 'C'),
+    ('"/var/run/docker.sock"', 'docker-sock', 'C'),                      # sandbox-break
+    ('"expanduser" ".ssh"', 'ssh-key-read', 'C'),                        # host-secret egress
+    ('".aws/credentials" open', 'aws-cred-read', 'C'),
+    ('"os.system" "completion"', 'llm-ossystem', 'C'),
+    ('"pty.spawn" agent', 'pty-spawn-agent', 'C'),
+    ('"exec(" "response.choices"', 'llm-exec-sink', 'C'),                # d4/b8 overlap
 ]
 
 # --- Большой сорсинг (--partition): обход потолка 1000/запрос через date×stars-срезы. ---
@@ -191,6 +219,8 @@ TRACKS = {
                  'candidates-aitools-scored.csv', 'raw-repos-aitools.jsonl'),
     'agent': (AGENT_REPO_QUERIES, AGENT_CODE_QUERIES,
               'candidates-agent-scored.csv', 'raw-repos-agent.jsonl'),
+    'b8': (B8_REPO_QUERIES, B8_CODE_QUERIES,
+           'candidates-b8-scored.csv', 'raw-repos-b8.jsonl'),
 }
 
 # ---------------------------------------------------------------------------
@@ -392,7 +422,7 @@ def score(row: dict, stack: list[str]) -> tuple[int, str, str]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--track', default='supabase', choices=sorted(TRACKS),
-                    help='трек сорсинга (supabase|firebase|b3|rag|weak|ai-tools|agent)')
+                    help='трек сорсинга (supabase|firebase|b3|rag|weak|ai-tools|agent|b8)')
     ap.add_argument('--firebase', action='store_true',
                     help='(deprecated alias) эквивалент --track firebase')
     ap.add_argument('--out', default=None, help='переопределить имя CSV в data/candidates/')
