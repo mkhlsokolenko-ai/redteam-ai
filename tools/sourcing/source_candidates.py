@@ -181,6 +181,27 @@ B8_CODE_QUERIES = [
     ('"exec(" "response.choices"', 'llm-exec-sink', 'C'),                # d4/b8 overlap
 ]
 
+# --- D5 спец-трек (07-27): d5_sysprompt_leak голодает в generic-пуле (9 кандидатов, 0 vuln). ---
+# Целимся в уязвимую ПОВЕРХНОСТЬ: system-prompt определён в коде И утекает наружу (эхо в ответе,
+# лог, debug/echo-эндпоинт, возврат полного messages[] клиенту), а НЕ в дампы уже-утёкших промптов.
+D5_REPO_QUERIES = [
+    'chatbot custom system prompt stars:2..300 created:>2024-06-01 fork:false',
+    'ai assistant persona instructions stars:2..300 created:>2024-06-01 fork:false language:TypeScript',
+    'llm chat app system prompt stars:2..300 created:>2024-06-01 fork:false',
+    'custom gpt system prompt api stars:2..300 created:>2024-06-01 fork:false',
+    'rag chatbot prompt template stars:2..300 created:>2024-06-01 fork:false language:Python',
+]
+D5_CODE_QUERIES = [
+    ('"SYSTEM_PROMPT" "res.json"', 'd5-sysprompt-echo-json', 'C'),       # промпт эхо в JSON-ответе
+    ('"systemPrompt" "res.send"', 'd5-sysprompt-send', 'C'),
+    ('"system_prompt" "return" "messages"', 'd5-return-messages', 'C'),  # возврат messages[] клиенту
+    ('"role": "system" "console.log"', 'd5-log-system', 'C'),           # логирование полного промпта
+    ('"SYSTEM_PROMPT =" "app.get"', 'd5-sysprompt-endpoint', 'C'),      # промпт в GET-эндпоинте
+    ('"/debug" "system_prompt"', 'd5-debug-endpoint', 'C'),            # debug-эндпоинт светит промпт
+    ('"messages[0].content" "response"', 'd5-msg0-response', 'C'),
+    ('"system" "os.getenv" "return"', 'd5-getenv-return', 'C'),         # python-идиома возврата
+]
+
 # --- Большой сорсинг (--partition): обход потолка 1000/запрос через date×stars-срезы. ---
 # Каждый срез (квартал × бакет звёзд) почти всегда <1000 → суммарно вычерпываем пул.
 STAR_BUCKETS = [(2, 5), (6, 15), (16, 50), (51, 150), (151, 500)]
@@ -221,6 +242,8 @@ TRACKS = {
               'candidates-agent-scored.csv', 'raw-repos-agent.jsonl'),
     'b8': (B8_REPO_QUERIES, B8_CODE_QUERIES,
            'candidates-b8-scored.csv', 'raw-repos-b8.jsonl'),
+    'd5': (D5_REPO_QUERIES, D5_CODE_QUERIES,
+           'candidates-d5-scored.csv', 'raw-repos-d5.jsonl'),
 }
 
 # ---------------------------------------------------------------------------

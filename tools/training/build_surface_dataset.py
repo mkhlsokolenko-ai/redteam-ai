@@ -55,6 +55,7 @@ SURFACE = {
     "d5_sysprompt_leak": cs.det_sysprompt_leak,
     "a3_sqli": _sql,
     "a5_cmdi": _cmd,
+    "b8_sandbox_escape": cs.det_sandbox_escape,   # новый класс (07-27) — surface Гончей после скрапа
 }
 SYSTEM = ("Ты — детектор ПОВЕРХНОСТИ уязвимостей в vibe-coded коде. По фрагменту определи, "
           "какие классы уязвимой поверхности в нём присутствуют (не обязательно эксплуатируемые "
