@@ -37,6 +37,8 @@ sys.path.insert(0, str(ROOT / "tools" / "context"))
 import coverage_scan as cs
 import collect_env as k1
 import dataflow_bundle as k2
+sys.path.insert(0, str(ROOT / "tools" / "cascade"))
+from pool_rerank import score_row  # re-ranker A∩B: приоритет vibe∩LLM-кандидатов
 
 LABELS = ROOT / "data" / "labeled" / "recall_pool_labels.jsonl"
 TRACES = ROOT / "data" / "training" / "strateg_traces.jsonl"
@@ -73,8 +75,11 @@ def load_done():
     return done
 
 
-def stage_hound(per_class, classes, max_per_repo, done, seed=7):
-    """Гончая-recall-гейт: детекторы по строкам пула, диверсити по репо, лимит/класс."""
+def stage_hound(per_class, classes, max_per_repo, done, seed=7, rank=False):
+    """Гончая-recall-гейт: детекторы по строкам пула, диверсити по репо, лимит/класс.
+    rank=True: вместо слепого shuffle сортируем хиты re-ranker'ом (A∩B) —
+    сначала на суд Стратега идут vibe∩LLM-файлы из сырых репо (дефицитные классы наполняются
+    из самых богатых репозиториев). Порядок сканирования детерминирован, ранк детерминирован."""
     import random
     rng = random.Random(seed)
     buckets = {c: [] for c in classes}
@@ -110,7 +115,12 @@ def stage_hound(per_class, classes, max_per_repo, done, seed=7):
     # диверсити по репо + отсев уже обработанных
     cands = []
     for c in classes:
-        rng.shuffle(raw[c])
+        if rank:
+            # детерминированный tie-break (rng), затем стабильная сортировка по score убыв.
+            rng.shuffle(raw[c])
+            raw[c].sort(key=lambda r: score_row(r, c), reverse=True)
+        else:
+            rng.shuffle(raw[c])
         for r in raw[c]:
             repo, fp = r.get("repo", ""), r.get("file_path", "")
             if (repo, fp, c) in done:
@@ -142,6 +152,8 @@ def main():
     ap.add_argument("--classes", help="через запятую (default все 11)")
     ap.add_argument("--strateg-url", default="http://127.0.0.1:8901")
     ap.add_argument("--verifier-url", default="http://127.0.0.1:8900")
+    ap.add_argument("--rank", action="store_true",
+                    help="re-ranker A∩B: приоритет vibe∩LLM-кандидатов вместо slepого shuffle")
     args = ap.parse_args()
     classes = args.classes.split(",") if args.classes else list(CLASS_TO_DET)
 
@@ -156,7 +168,7 @@ def main():
     done = load_done()
     print(f">>> RECALL-POOL: классы={len(classes)}, уже обработано {len(done)}", flush=True)
     print(">>> [1/4] 🐕 Гончая-recall-гейт по сырому пулу...", flush=True)
-    cands = stage_hound(args.max_per_class, classes, args.max_per_repo, done)
+    cands = stage_hound(args.max_per_class, classes, args.max_per_repo, done, rank=args.rank)
     if not cands:
         print("нет новых кандидатов (всё обработано).")
         return

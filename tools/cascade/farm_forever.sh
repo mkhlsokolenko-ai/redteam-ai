@@ -10,7 +10,8 @@ while true; do
   i=$((i+1))
   echo "===== [farm-forever] запуск #$i $(date +%H:%M:%S) ====="
   py tools/cascade/recall_pool.py \
-     --max-per-class 800 --max-per-repo 4 \
+     --max-per-class 800 --max-per-repo 4 --rank \
+     --classes d5_sysprompt_leak,d4_insecure_output,a3_sqli,c2_vector_egress,c1_embed_egress,b7_agent_tools,c5_public_share,d3_rag_ingest,b2_idor,d2_ssrf \
      --strateg-url http://127.0.0.1:8901 \
      --verifier-url http://127.0.0.1:8900
   rc=$?
