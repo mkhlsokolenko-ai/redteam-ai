@@ -110,6 +110,49 @@ WEAK_CODE_QUERIES = [
     ('"role: \\"system\\"" "process.env"', 'sysprompt-env', 'C'),     # d5 sysprompt-leak
 ]
 
+# --- AI-TOOLS-трек (--track ai-tools): ось A — артефакты Клода/Курсора/etc = «vibe-coded». ---
+# Наличие .cursorrules/CLAUDE.md/.mcp.json/lovable-tagger — прямой отпечаток «сгенерено ИИ-тулой»,
+# то есть халтурная поверхность (ось A стратегии A∩B). Классы отбирает уже Гончая на пуле.
+AITOOLS_REPO_QUERIES = [
+    'cursor app supabase stars:2..400 created:>2024-06-01 fork:false',
+    '"built with" v0 nextjs stars:2..400 created:>2024-06-01 fork:false',
+    'windsurf app stars:2..400 created:>2024-06-01 fork:false',
+    'bolt.new app stars:2..400 created:>2024-06-01 fork:false',
+    'replit agent app stars:2..400 created:>2024-06-01 fork:false',
+]
+AITOOLS_CODE_QUERIES = [
+    ('"You are" path:.cursorrules', 'cursorrules', 'A'),          # Cursor
+    ('rules path:.cursor/rules', 'cursor-rules-dir', 'A'),        # Cursor (новый формат)
+    ('Commands filename:CLAUDE.md', 'claude-md', 'A'),            # Claude Code
+    ('mcpServers filename:.mcp.json', 'mcp-config', 'A'),         # Claude/MCP
+    ('windsurfrules', 'windsurf-rules', 'A'),                     # Windsurf
+    ('"lovable-tagger" filename:package.json', 'dep:lovable-tagger', 'A'),  # Lovable
+    ('componentTagger filename:vite.config.ts', 'lovable:componentTagger', 'A'),
+    ('model filename:.aider.conf.yml', 'aider-conf', 'A'),        # Aider
+    ('"github/copilot-instructions" OR filename:copilot-instructions.md', 'copilot-instr', 'A'),  # Copilot
+]
+
+# --- AGENT-трек (--track agent): ось B — носители moat-классов (LLM/RAG/agent/MCP). ---
+# Прямо целит дефицитные классы: c1/c2 (векторные БД), b7 (агент-фреймворки), d5 (sys-prompt).
+AGENT_REPO_QUERIES = [
+    'ai agent langchain stars:2..500 created:>2024-06-01 fork:false language:Python',
+    'llm rag chatbot stars:2..500 created:>2024-06-01 fork:false language:TypeScript',
+    'mcp server tools stars:2..400 created:>2024-06-01 fork:false',
+    'autonomous agent crewai stars:2..400 created:>2024-01-01 fork:false',
+    'vector database rag stars:2..400 created:>2024-06-01 fork:false',
+]
+AGENT_CODE_QUERIES = [
+    ('"@anthropic-ai/sdk" filename:package.json', 'dep:anthropic-sdk', 'A'),   # d5/b7 surface
+    ('"from crewai" import', 'crewai-import', 'A'),               # b7 agent-tools
+    ('"from langgraph" import', 'langgraph-import', 'A'),         # b7
+    ('"import autogen"', 'autogen-import', 'A'),                  # b7
+    ('chromadb filename:requirements.txt', 'dep:chromadb', 'A'),  # c2 vector-egress
+    ('weaviate-client filename:requirements.txt', 'dep:weaviate', 'A'),  # c2
+    ('"@pinecone-database/pinecone" filename:package.json', 'dep:pinecone-js', 'A'),  # c2
+    ('"index.query" topK', 'vector-query', 'C'),                  # c2 egress-идиома
+    ('"role": "system" process.env', 'sysprompt-env', 'C'),      # d5 sysprompt-leak
+]
+
 # --- Большой сорсинг (--partition): обход потолка 1000/запрос через date×stars-срезы. ---
 # Каждый срез (квартал × бакет звёзд) почти всегда <1000 → суммарно вычерпываем пул.
 STAR_BUCKETS = [(2, 5), (6, 15), (16, 50), (51, 150), (151, 500)]
@@ -144,6 +187,10 @@ TRACKS = {
             'candidates-rag-scored.csv', 'raw-repos-rag.jsonl'),
     'weak': (WEAK_REPO_QUERIES, WEAK_CODE_QUERIES,
              'candidates-weak-scored.csv', 'raw-repos-weak.jsonl'),
+    'ai-tools': (AITOOLS_REPO_QUERIES, AITOOLS_CODE_QUERIES,
+                 'candidates-aitools-scored.csv', 'raw-repos-aitools.jsonl'),
+    'agent': (AGENT_REPO_QUERIES, AGENT_CODE_QUERIES,
+              'candidates-agent-scored.csv', 'raw-repos-agent.jsonl'),
 }
 
 # ---------------------------------------------------------------------------
@@ -345,7 +392,7 @@ def score(row: dict, stack: list[str]) -> tuple[int, str, str]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--track', default='supabase', choices=sorted(TRACKS),
-                    help='трек сорсинга (supabase|firebase|b3)')
+                    help='трек сорсинга (supabase|firebase|b3|rag|weak|ai-tools|agent)')
     ap.add_argument('--firebase', action='store_true',
                     help='(deprecated alias) эквивалент --track firebase')
     ap.add_argument('--out', default=None, help='переопределить имя CSV в data/candidates/')
