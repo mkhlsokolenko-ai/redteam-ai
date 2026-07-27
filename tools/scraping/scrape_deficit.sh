@@ -8,7 +8,9 @@
 export HOME="/c/Users/Михаил Соколенко"
 export PYTHONIOENCODING=utf-8 PYTHONUTF8=1
 cd "$HOME/Desktop/RedTeam" || exit 1
-TRACKS="b8 agent weak rag"
+# Фокус на ЧИСТЫЙ дефицит (07-27): d4/b8/a3/d5. weak=a3/d4/d5, d5=спец-трек, b8=sandbox.
+# agent/rag убраны — кормят c1/c2/d3/b7 (уже околонормовые), не тратим gh-search бюджет.
+TRACKS="b8 weak d5"
 
 echo "########## ФАЗА 1: СОРСИНГ (gh search) $(date +%H:%M:%S) ##########"
 for t in $TRACKS; do
@@ -17,8 +19,8 @@ for t in $TRACKS; do
 done
 
 echo "########## ФАЗА 2: СКРАП КОНТЕНТА (git clone) $(date +%H:%M:%S) ##########"
-declare -A CSV=( [b8]=candidates-b8-scored.csv [agent]=candidates-agent-scored.csv \
-                 [weak]=candidates-weak-scored.csv [rag]=candidates-rag-scored.csv )
+declare -A CSV=( [b8]=candidates-b8-scored.csv [weak]=candidates-weak-scored.csv \
+                 [d5]=candidates-d5-scored.csv )
 for t in $TRACKS; do
   echo "===== scrape_repos $t ====="
   py tools/scraping/scrape_repos.py \

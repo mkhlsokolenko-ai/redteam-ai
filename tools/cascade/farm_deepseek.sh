@@ -34,8 +34,8 @@ while true; do
   i=$((i+1))
   echo "===== [farm-deepseek/B] запуск #$i $(date +%H:%M:%S) ====="
   py tools/cascade/recall_pool.py \
-     --max-per-class 300 --max-per-repo 3 --rank --drop-noise \
-     --classes d5_sysprompt_leak,d4_insecure_output,b8_sandbox_escape \
+     --max-per-class 500 --max-per-repo 3 --rank --drop-noise \
+     --classes d5_sysprompt_leak,d4_insecure_output,b8_sandbox_escape,a3_sqli \
      --strateg-url http://127.0.0.1:8902 \
      --verifier-url http://127.0.0.1:8900 \
      --judge-tag deepseek \
