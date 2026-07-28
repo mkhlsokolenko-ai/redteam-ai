@@ -1,0 +1,7 @@
+{
+  "n_eval": 120,
+  "json_valid": 119,
+  "vuln_true_rate": 0.5462184873949579,
+  "has_chain": 65,
+  "collapse_warning": false
+}

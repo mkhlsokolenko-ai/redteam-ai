@@ -1,0 +1,58 @@
+{
+  "exact": 0.537077033837293,
+  "n_eval": 1389,
+  "per_class": {
+    "a5_cmdi": [
+      8,
+      32
+    ],
+    "b2_idor": [
+      30,
+      90
+    ],
+    "d3_rag_ingest": [
+      88,
+      205
+    ],
+    "d2_ssrf": [
+      27,
+      89
+    ],
+    "c1_embed_egress": [
+      51,
+      82
+    ],
+    "c2_vector_egress": [
+      60,
+      113
+    ],
+    "b7_agent_tools": [
+      124,
+      229
+    ],
+    "d5_sysprompt_leak": [
+      4,
+      25
+    ],
+    "a3_sqli": [
+      22,
+      76
+    ],
+    "d4_insecure_output": [
+      0,
+      8
+    ],
+    "b5_prompt_injection": [
+      19,
+      72
+    ],
+    "b8_sandbox_escape": [
+      0,
+      8
+    ],
+    "c3_cloud_misconfig": [
+      0,
+      1
+    ]
+  }
+}
