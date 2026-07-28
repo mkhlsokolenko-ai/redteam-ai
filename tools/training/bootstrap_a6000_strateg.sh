@@ -18,6 +18,7 @@ MODEL="${MODEL:-Qwen/Qwen3-32B}"
 OUT="${OUT:-data/models/strateg-32b-adapter}"
 EPOCHS="${EPOCHS:-2}"
 MAXLEN="${MAXLEN:-4096}"
+BITS="${BITS:-8}"          # Стратег: 8-bit int8 (точнее); поставь BITS=4 для nf4-QLoRA на мелком GPU
 VENV="${VENV:-.venv-train}"
 LOG="${LOG:-train-strateg.log}"
 # CUDA-индекс для torch: cu121 по умолчанию; переопредели TORCH_INDEX под драйвер бокса.
@@ -58,7 +59,7 @@ python -c "from huggingface_hub import snapshot_download;snapshot_download('$MOD
 say "старт QLoRA детачед под nohup → $LOG"
 mkdir -p "$(dirname "$OUT")"
 nohup python tools/training/train_strateg_qlora.py \
-    --model "$MODEL" --epochs "$EPOCHS" --max-length "$MAXLEN" --out "$OUT" \
+    --model "$MODEL" --epochs "$EPOCHS" --max-length "$MAXLEN" --bits "$BITS" --out "$OUT" \
     > "$LOG" 2>&1 &
 PID=$!
 echo "$PID" > .train-strateg.pid

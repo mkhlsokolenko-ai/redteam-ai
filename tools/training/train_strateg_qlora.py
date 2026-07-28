@@ -50,11 +50,13 @@ def main():
     ap.add_argument("--grad-accum", type=int, default=16)  # эфф. batch = 16
     ap.add_argument("--lora-r", type=int, default=16)
     ap.add_argument("--eval-n", type=int, default=120, help="сколько val-примеров прогнать в eval")
+    ap.add_argument("--bits", type=int, default=8, choices=[4, 8],
+                    help="битность базы: 8=int8 (точнее, ~32GB VRAM под 32B), 4=nf4-QLoRA (~18GB)")
     args = ap.parse_args()
 
     tr = load(DATA / "strateg_train.jsonl")
     va = load(DATA / "strateg_val.jsonl")
-    print(f"train={len(tr)} val={len(va)} | модель={args.model} 4-bit QLoRA")
+    print(f"train={len(tr)} val={len(va)} | модель={args.model} {args.bits}-bit LoRA")
     if not tr:
         raise SystemExit("пустой train — сначала запусти build_strateg_corpus.py")
     ds = Dataset.from_list([{"messages": r["messages"]} for r in tr])
@@ -63,9 +65,12 @@ def main():
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
 
-    bnb = BitsAndBytesConfig(
-        load_in_4bit=True, bnb_4bit_quant_type="nf4",
-        bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True)
+    if args.bits == 8:
+        bnb = BitsAndBytesConfig(load_in_8bit=True)          # int8: точнее, ~32GB VRAM под 32B
+    else:
+        bnb = BitsAndBytesConfig(                            # nf4-QLoRA: ~18GB VRAM
+            load_in_4bit=True, bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True)
     model = AutoModelForCausalLM.from_pretrained(
         args.model, quantization_config=bnb, device_map="auto",
         dtype=torch.bfloat16, attn_implementation="sdpa")
