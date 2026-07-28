@@ -27,6 +27,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data" / "training"
 TRACE_GLOB = str(ROOT / "data" / "training" / "strateg_traces*.jsonl")
+# Негативы (REFUTED-bundle, vuln=false) — ОТДЕЛЬНЫЙ glob (имя 'neg' не матчит TRACE_GLOB).
+# Анти-коллапс §0.5: без них корпус = 100% позитивы -> судья схлопывается в «всё уязвимо».
+NEG_GLOB = str(ROOT / "data" / "training" / "strateg_neg_traces*.jsonl")
 
 # ПАРИТЕТ с tools/executor/serve_strateg_deepseek.py::SYS — при правке там синхронизировать здесь.
 SYS = (
@@ -62,6 +65,12 @@ _HARD = re.compile(
 _SOFT = re.compile(
     r"(^|/)(tests?|__tests__|e2e|spec|test[_-]cases?|examples?|samples?|demos?|mocks?)(/|$)"
     r"|(^|[-/])(sample|samples|example|demo)$", re.I)
+# GENERATED — машинно-сгенерированный / бенчмарк-код (эволюционные генерации, text2sql-бенчи).
+# Не рукописный код автора → уязвимость там не «наш класс», а артефакт генератора/датасета.
+# УРОК (07-28): a3 тянул bird_evaluation (BIRD text2sql-харнесс), d4 — autoresearch/gen_N/src_before.
+_GENERATED = re.compile(
+    r"autoresearch|(^|/)generations?(/|$)|(^|/)gen_\d+(/|$)|(^|/)src_(before|after)(/|$)"
+    r"|bird_evaluation|text2sql|text-to-sql|(^|/)archive-(reset-)?\d{6,}", re.I)
 
 
 def is_noise(repo: str, file_path: str) -> str | None:
@@ -76,6 +85,8 @@ def is_noise(repo: str, file_path: str) -> str | None:
         return "env-template"      # .env.example = плейсхолдеры, не живые секреты
     if _HARD.search(p):
         return "fixture"
+    if _GENERATED.search(p):
+        return "generated/benchmark"
     if "/api/" not in p and _SOFT.search(p):
         return "test/demo-dir"     # реальные /api/-эндпоинты сюда НЕ попадают
     return None
@@ -102,14 +113,41 @@ def load_traces() -> list[dict]:
     return recs
 
 
+def load_neg_traces() -> list[dict]:
+    """REFUTED-bundle (vuln=false). Схема: {repo,file_path,class,bundle,vuln,reason,...}."""
+    recs, seen = [], set()
+    for f in sorted(set(glob.glob(NEG_GLOB))):
+        for line in open(f, encoding="utf-8"):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            if not r.get("bundle"):
+                continue
+            key = (r.get("repo"), r.get("file_path"), r.get("class"))
+            if key in seen:
+                continue
+            seen.add(key)
+            r["_neg"] = True
+            recs.append(r)
+    return recs
+
+
 def to_sft(r: dict) -> dict:
     cls = r.get("class", "")
-    tgt = {
-        "vuln": True,
-        "severity": r.get("severity", ""),
-        "reason": r.get("reason", ""),
-        "attack_chain": r.get("attack_chain", []),
-    }
+    if r.get("_neg"):
+        # Негатив: судья должен вернуть vuln=false, пустой attack_chain.
+        tgt = {"vuln": False, "severity": "", "reason": r.get("reason", ""), "attack_chain": []}
+    else:
+        tgt = {
+            "vuln": True,
+            "severity": r.get("severity", ""),
+            "reason": r.get("reason", ""),
+            "attack_chain": r.get("attack_chain", []),
+        }
     return {"messages": [
         {"role": "system", "content": SYS.format(cls=cls)},
         {"role": "user", "content": (r.get("bundle") or "")[:12000]},
@@ -127,7 +165,9 @@ def main():
     random.seed(42)
 
     recs = load_traces()
-    print(f"уникальных CONFIRMED-трейсов (repo,file,class): {len(recs)}")
+    negs = load_neg_traces()
+    print(f"уникальных CONFIRMED-трейсов (позитивы): {len(recs)} | REFUTED-трейсов (негативы): {len(negs)}")
+    recs = recs + negs
 
     # === ШАГ-ФИЛЬТР ШУМА (явный, логируемый) ===
     clean, dropped = [], []
@@ -182,11 +222,20 @@ def main():
     dump("strateg_train.jsonl", train)
     dump("strateg_val.jsonl", val)
 
+    n_neg = sum(1 for r in clean if r.get("_neg"))
+    n_pos = len(clean) - n_neg
+    frac = n_neg / max(len(clean), 1)
     print(f"\nTRAIN: {len(train)} | VAL: {len(val)}  -> {OUT}/strateg_[train|val].jsonl")
+    print(f"БАЛАНС: позитивов {n_pos} / негативов {n_neg} (нег-доля {frac:.1%})")
+    if frac < 0.15:
+        print(f"  ⚠️ АНТИ-КОЛЛАПС: нег-доля {frac:.1%} < 15% — судья рискует схлопнуться в «всё уязвимо».")
+        print(f"     Нужно добрать негативов (P1: пересбор bundle REFUTED-кейсов) до ~25%.")
     print("чистых по классам (train+val):")
     for c, grp in sorted(by.items(), key=lambda x: -len(x[1])):
+        npos = sum(1 for r in grp if not r.get("_neg"))
+        nneg = len(grp) - npos
         floor = "  ✅floor" if len(grp) >= 40 else ""
-        print(f"  {c:24} {len(grp)}{floor}")
+        print(f"  {c:24} {len(grp):>4}  (поз {npos} / нег {nneg}){floor}")
 
 
 if __name__ == "__main__":

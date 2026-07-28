@@ -1,7 +1,9 @@
 #!/bin/bash
 # Линия B нонстоп-фарма: судья=DeepSeek (шим :8902) -> тот же Верификатор-8B (:8900).
-# Вторая параллельная линия разметки для ДЕФИЦИТНЫХ/исчерпанных классов (d5/d4/b8), пока
-# 32B-Стратег (Линия A, farm_forever.sh) тянет остальные 8. Обе копят CONFIRMED параллельно.
+# Вторая параллельная линия разметки. РЕТАРГЕТ 27.07 21:50: {d5,d4,b8,a3} ИСЧЕРПАНЫ в пуле
+# (Гончая находит 0 новых — нужен скрап+переобучение Гончей). Пока пул сух — льём на ЖИВЫЕ
+# дефицит-moat-классы c2/d2/c5/c1 (raw-пул есть), чтобы не жечь циклы вхолостую. 32B (Линия A)
+# тянет всё серийно, но до c2/d2 доберётся через часы — B параллелит их через DeepSeek.
 #
 # Анти-коллапс §0.5 СОХРАНЁН: судья(DeepSeek) ≠ гейт(Qwen-8B) ≠ обучаемый(32B) — 3 семейства.
 # Раздельные файлы меток/трейсов (--labels/--traces) + done-set Линии A (--extra-done) =
@@ -28,6 +30,7 @@ if [ -z "${ROUTERAI_API_KEY:-}" ]; then
 fi
 LABELS_B="data/labeled/recall_pool_labels_deepseek.jsonl"
 TRACES_B="data/training/strateg_traces_deepseek.jsonl"
+NEG_TRACES_B="data/training/strateg_neg_traces_deepseek.jsonl"
 LABELS_A="data/labeled/recall_pool_labels.jsonl"
 i=0
 while true; do
@@ -35,11 +38,11 @@ while true; do
   echo "===== [farm-deepseek/B] запуск #$i $(date +%H:%M:%S) ====="
   py tools/cascade/recall_pool.py \
      --max-per-class 500 --max-per-repo 3 --rank --drop-noise \
-     --classes d5_sysprompt_leak,d4_insecure_output,b8_sandbox_escape,a3_sqli \
+     --classes c2_vector_egress,d2_ssrf,c5_public_share,c1_embed_egress \
      --strateg-url http://127.0.0.1:8902 \
      --verifier-url http://127.0.0.1:8900 \
      --judge-tag deepseek \
-     --labels "$LABELS_B" --traces "$TRACES_B" --extra-done "$LABELS_A"
+     --labels "$LABELS_B" --traces "$TRACES_B" --neg-traces "$NEG_TRACES_B" --extra-done "$LABELS_A"
   rc=$?
   echo "===== [farm-deepseek/B] recall_pool вышел rc=$rc $(date +%H:%M:%S); рестарт через 30с ====="
   sleep 30

@@ -48,6 +48,9 @@ except Exception:
 
 LABELS = ROOT / "data" / "labeled" / "recall_pool_labels.jsonl"
 TRACES = ROOT / "data" / "training" / "strateg_traces.jsonl"
+# Негативы для баланса QLoRA-корпуса: bundle REFUTED-кейсов (Верификатор опроверг Стратега) →
+# таргет vuln=false. Имя НЕ матчит glob 'strateg_traces*.jsonl' сборщика — не слипнется с позитивами.
+NEG_TRACES = ROOT / "data" / "training" / "strateg_neg_traces.jsonl"
 LABELS.parent.mkdir(parents=True, exist_ok=True)
 TRACES.parent.mkdir(parents=True, exist_ok=True)
 
@@ -182,17 +185,21 @@ def main():
     ap.add_argument("--labels", default=None,
                     help="переопределить файл меток (Линия B: свой файл, чтобы не драться за один)")
     ap.add_argument("--traces", default=None, help="переопределить файл трейсов Стратега")
+    ap.add_argument("--neg-traces", default=None,
+                    help="переопределить файл негатив-трейсов (Линия B: свой, чтобы не драться)")
     ap.add_argument("--extra-done", default="",
                     help="доп. файлы меток через запятую в done-set (Линия B грузит метки Линии A)")
     args = ap.parse_args()
     classes = args.classes.split(",") if args.classes else list(CLASS_TO_DET)
 
     # Линия B: свои файлы вывода (раздельная запись) + учёт done-set другой линии.
-    global LABELS, TRACES
+    global LABELS, TRACES, NEG_TRACES
     if args.labels:
         LABELS = Path(args.labels); LABELS.parent.mkdir(parents=True, exist_ok=True)
     if args.traces:
         TRACES = Path(args.traces); TRACES.parent.mkdir(parents=True, exist_ok=True)
+    if args.neg_traces:
+        NEG_TRACES = Path(args.neg_traces); NEG_TRACES.parent.mkdir(parents=True, exist_ok=True)
     extra_done = [p.strip() for p in args.extra_done.split(",") if p.strip()]
 
     # health-чек эндпоинтов (локальные модели, не прокси)
@@ -215,8 +222,9 @@ def main():
 
     lf = open(LABELS, "a", encoding="utf-8")
     tf = open(TRACES, "a", encoding="utf-8")
+    nf = open(NEG_TRACES, "a", encoding="utf-8")
     n = len(cands)
-    conf = ref = unc = skip = err = traces = 0
+    conf = ref = unc = skip = err = traces = negs = 0
     t_start = time.time()
     for i, h in enumerate(cands, 1):
         repo, fp, cls, row = h["repo"], h["file_path"], h["class"], h["row"]
@@ -250,6 +258,13 @@ def main():
                     tf.flush(); traces += 1
             elif vj.get("verdict") == "REFUTED":
                 ref += 1
+                # баланс корпуса: bundle, что Стратег счёл vuln, а независимый Верификатор ОПРОВЕРГ →
+                # чистый негатив vuln=false (reason Верификатора = почему не уязвимость). Против коллапса.
+                nf.write(json.dumps({"repo": repo, "file_path": fp, "class": cls,
+                                     "bundle": bundle[:12000], "vuln": False,
+                                     "reason": rec["verifier_reason"], "judge": args.judge_tag,
+                                     "refuted_by": "verifier-8b"}, ensure_ascii=False) + "\n")
+                nf.flush(); negs += 1
             else:
                 unc += 1
         else:
@@ -261,12 +276,13 @@ def main():
             print(f"[{i}/{n}] {cls:20} S={'V' if sj.get('vuln') else '.'} -> "
                   f"{rec['verifier_verdict']:22} | CONF {conf} REF {ref} UNC {unc} SKIP {skip} ERR {err} "
                   f"| трейсов {traces} | {el/i:.1f}с/шт", flush=True)
-    lf.close(); tf.close()
+    lf.close(); tf.close(); nf.close()
     print(f"\n=== RECALL-POOL ИТОГ ===")
     print(f"обработано {n} | CONFIRMED {conf} · REFUTED {ref} · UNCERTAIN {unc} · "
           f"SKIP(safe) {skip} · ERR {err}")
     print(f"attack-chain трейсов (независимо подтверждённых) -> {traces}")
-    print(f"метки -> {LABELS}\nтрейсы Стратега -> {TRACES}")
+    print(f"негатив-трейсов (REFUTED, vuln=false) -> {negs}")
+    print(f"метки -> {LABELS}\nтрейсы Стратега -> {TRACES}\nнегативы -> {NEG_TRACES}")
 
 
 if __name__ == "__main__":

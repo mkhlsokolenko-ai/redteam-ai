@@ -1,0 +1,12 @@
+# Гончая-v3 surface-LoRA — стек обучения (24GB bf16 GPU: L4/A10/4090/A6000; НЕ T4).
+# torch ставится отдельно с CUDA-индексом (см. setup_hound_box.sh), тут — остальное.
+# API-требования из train_hound_surface.py:
+#   - SFTConfig(max_length=..., packing=...) и SFTTrainer(processing_class=...) → trl>=0.12
+#   - Qwen2.5-Coder-3B-Instruct → transformers>=4.46
+transformers>=4.46,<4.50
+trl>=0.12,<0.15
+peft>=0.13,<0.16
+datasets>=2.21
+accelerate>=0.34
+sentencepiece>=0.2.0
+protobuf>=4.25

@@ -22,8 +22,8 @@ def load(p): return [json.loads(l) for l in open(p, encoding="utf-8")]
 
 
 def main():
-    tr = load("data/surface_train.jsonl")
-    va = load("data/surface_val.jsonl")
+    tr = load("data/training/surface_train.jsonl")
+    va = load("data/training/surface_val.jsonl")
     print(f"train={len(tr)} val={len(va)}")
     ds = Dataset.from_list([{"messages": r["messages"]} for r in tr])
 
