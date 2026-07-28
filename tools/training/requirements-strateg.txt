@@ -1,0 +1,12 @@
+# Red Team AI — QLoRA-дообучение Стратега-32B (арендованный A6000-бокс).
+# Нижние границы: Qwen3 требует transformers>=4.51; SFTConfig(max_length=) — TRL>=0.19.
+# torch ставится ОТДЕЛЬНО в bootstrap под CUDA бокса (не пиннем здесь — зависит от драйвера).
+transformers>=4.53.0
+trl>=0.19.0
+peft>=0.13.0
+bitsandbytes>=0.44.0
+accelerate>=1.1.0
+datasets>=3.0.0
+# ускорение загрузки 65GB базы с HF:
+hf_transfer>=0.1.8
+huggingface_hub>=0.26.0
