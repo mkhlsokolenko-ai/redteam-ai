@@ -84,10 +84,86 @@ def do_benchmarkjava(src: Path, o) -> int:
     return n
 
 
+EXT_LANG = {".tf": "terraform", ".json": "json", ".yaml": "yaml", ".yml": "yaml"}
+# облачные IaC-платформы kics, отображаемые на c3_cloud_misconfig
+KICS_PLATFORMS = ["terraform", "cloudFormation", "azureResourceManager", "googleDeploymentManager"]
+
+
+def _stride_sample(items, cap):
+    """Детерминированный прореживающий сэмпл (без random): равномерно cap штук."""
+    items = sorted(items)
+    if cap <= 0 or len(items) <= cap:
+        return items
+    step = len(items) / cap
+    return [items[int(i * step)] for i in range(cap)]
+
+
+def do_kics(src: Path, o, cap_pos: int, cap_neg: int) -> int:
+    """Из kics assets/queries: по 1 positive + 1 negative на query (test/), c3_cloud_misconfig."""
+    root = src / "kics" / "assets" / "queries"
+    pos_files, neg_files = [], []
+    for plat in KICS_PLATFORMS:
+        pdir = root / plat
+        if not pdir.exists():
+            continue
+        for test in pdir.rglob("test"):
+            if not test.is_dir():
+                continue
+            def first(kind):
+                cands = [p for p in test.iterdir()
+                         if p.is_file() and p.name.startswith(kind)
+                         and "expected" not in p.name and "result" not in p.name
+                         and p.suffix in EXT_LANG]
+                return sorted(cands)[0] if cands else None
+            fp, fn = first("positive"), first("negative")
+            if fp:
+                pos_files.append(fp)
+            if fn:
+                neg_files.append(fn)
+    n = 0
+    for f, is_pos in ([(x, True) for x in _stride_sample(pos_files, cap_pos)] +
+                      [(x, False) for x in _stride_sample(neg_files, cap_neg)]):
+        code = f.read_text(encoding="utf-8", errors="ignore")
+        if not code.strip():
+            continue
+        ref = str(f.relative_to(root)).replace("\\", "/")
+        emit(o, {
+            "code": code, "file_path": f.name, "language": EXT_LANG.get(f.suffix, "text"),
+            "classes": ["c3_cloud_misconfig"] if is_pos else [],
+            "label": "positive" if is_pos else "negative",
+            "label_source": "curated-kics", "provenance_ref": ref, "cwe": "1032",
+        })
+        n += 1
+    return n
+
+
+def do_terragoat(src: Path, o, cap: int) -> int:
+    """terragoat: намеренно уязвимый Terraform (все ресурс-файлы = позитивы c3). Без негативов."""
+    root = src / "terragoat" / "terraform"
+    skip = {"variables.tf", "provider.tf", "providers.tf", "outputs.tf", "versions.tf", "backend.tf"}
+    files = [p for p in root.rglob("*.tf") if p.name not in skip]
+    n = 0
+    for f in _stride_sample(files, cap):
+        code = f.read_text(encoding="utf-8", errors="ignore")
+        if not code.strip() or "resource" not in code:
+            continue
+        ref = str(f.relative_to(root.parent)).replace("\\", "/")
+        emit(o, {
+            "code": code, "file_path": f.name, "language": "terraform",
+            "classes": ["c3_cloud_misconfig"], "label": "positive",
+            "label_source": "curated-terragoat", "provenance_ref": ref, "cwe": "1032",
+        })
+        n += 1
+    return n
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="data/bench/provenance/sources")
     ap.add_argument("--out", default="data/bench/provenance/normalized/classic_static.jsonl")
+    ap.add_argument("--c3-cap-pos", type=int, default=200)
+    ap.add_argument("--c3-cap-neg", type=int, default=200)
+    ap.add_argument("--terragoat-cap", type=int, default=30)
     args = ap.parse_args()
     src = Path(args.src)
     outp = Path(args.out)
@@ -97,6 +173,8 @@ def main():
     with open(outp, "w", encoding="utf-8") as o:
         counts["securityeval"] = do_securityeval(src, o)
         counts["benchmarkjava"] = do_benchmarkjava(src, o)
+        counts["kics"] = do_kics(src, o, args.c3_cap_pos, args.c3_cap_neg)
+        counts["terragoat"] = do_terragoat(src, o, args.terragoat_cap)
 
     # сводка по классам/лейблам
     per = {}
