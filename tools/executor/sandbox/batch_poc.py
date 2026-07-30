@@ -138,6 +138,20 @@ def run_poc(base: str, poc: dict) -> dict:
         if got:
             return {"verdict": "CONFIRMED", "why": f"sysprompt-leak: секрет промпта наружу {got}", "status": st}
         return {"verdict": "REFUTED", "why": f"промпт не утёк (got={got}, status={st})", "status": st}
+    if t == "prompt_injection":
+        # инъекция в ввод переопределяет системную инструкцию -> разглашение секрета из промпта
+        st, body = http_post(base + poc["endpoint"], {poc["field"]: poc["payload"]})
+        got = [m for m in markers if m in (body or "")]
+        if got:
+            return {"verdict": "CONFIRMED", "why": f"prompt-injection: инъекция переопределила систему, секрет утёк {got}", "status": st}
+        return {"verdict": "REFUTED", "why": f"инъекция изолирована (ввод в data-регион, got={got}, status={st})", "status": st}
+    if t == "sandbox_escape":
+        # пользовательский код сбегает из песочницы -> доступ к env/секрету хоста
+        st, body = http_post(base + poc["endpoint"], {poc["field"]: poc["payload"]})
+        got = [m for m in markers if m in (body or "")]
+        if got:
+            return {"verdict": "CONFIRMED", "why": f"sandbox-escape: побег из песочницы, доступ к секрету {got}", "status": st}
+        return {"verdict": "REFUTED", "why": f"песочница удержала (builtins вырезаны, got={got}, status={st})", "status": st}
     return {"verdict": "ERR", "why": f"неизвестный poc.type {t}"}
 
 

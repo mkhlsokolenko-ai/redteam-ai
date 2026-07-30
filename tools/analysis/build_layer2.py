@@ -39,7 +39,7 @@ BASE = os.environ.get("ROUTERAI_BASE_URL", "https://routerai.ru/api/v1").rstrip(
 MODEL = os.environ.get("ROUTERAI_MODEL", "deepseek/deepseek-chat")  # учитель = Стратег
 KEY = os.environ.get("ROUTERAI_API_KEY", "")
 
-# наши 8 классов -> id в таблице DETECTORS
+# класс -> id в таблице DETECTORS
 CLASS_TO_DET = {
     "c5_public_share": "C5_public_share_noindex",
     "b2c_route_no_auth": "B2c_route_no_auth",
@@ -52,6 +52,14 @@ CLASS_TO_DET = {
     "b2_idor": "B2_idor_input_id",
     "d4_insecure_output": "D4_insecure_output",
     "d5_sysprompt_leak": "D5_sysprompt_leak",
+    # --- пробелы Верификатора (задача #28), Слой 2 real ---
+    # classic-пробелы: a5/b1/b3/c3. b5 добавлен по правке юзера (supply богатый -> real + gold).
+    # b8 сюда НЕ входит: только Слой 1 (gold PoC, песочница-побег синтезируется).
+    "a5_cmdi": "A5_cmdi",
+    "b1_missing_rls": "B1_missing_rls",
+    "b3_service_role_client": "B3_service_role_client",
+    "c3_cloud_misconfig": "C3_cloud_misconfig",
+    "b5_prompt_injection": "B5_prompt_injection",
 }
 DET_FN = {did: fn for did, _, _, fn in cs.DETECTORS}
 

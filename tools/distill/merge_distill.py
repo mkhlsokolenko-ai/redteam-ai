@@ -79,8 +79,14 @@ def main():
     ap.add_argument("--out-train", required=True)
     ap.add_argument("--out-val", required=True)
     ap.add_argument("--hardneg-cap", type=int, default=200, help="макс hard-neg на класс (mode both)")
+    ap.add_argument("--exclude-pos-classes", default="",
+                    help="через запятую: НЕ лить дистилл-ПОЗИТИВЫ этих weak_class (диагностика "
+                         "регресса: подозрительные метки убираем, hard-neg по классу остаётся)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
+    excl_pos = {c for c in args.exclude_pos_classes.split(",") if c}
+    if excl_pos:
+        print(f"[merge] ИСКЛЮЧАЮ дистилл-позитивы классов: {sorted(excl_pos)} (hard-neg остаётся)")
 
     random.seed(bd.SEED)
     base_uniq, key2idx = load_train_uniques(Path(args.base_train))
@@ -107,6 +113,8 @@ def main():
                 pos_leak += 1
                 continue
             wc = r["weak_class"]
+            if wc in excl_pos:                      # диагностика: гасим подозрительные позитивы
+                continue
             if k in key2idx:                        # уже в корпусе → union-дополнение метки
                 cls = base_uniq[key2idx[k]][1]
                 if wc not in cls:
