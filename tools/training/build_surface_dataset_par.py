@@ -29,10 +29,14 @@ SCRAPED = ROOT / "data" / "scraped"
 OUT = ROOT / "data" / "training"
 MAX_CODE = 4000
 VAL_FRAC = 0.15
-CAP_PER_CLASS = 1500       # чтобы b2c не доминировал
+CAP_PER_CLASS = 1500       # НЕ трогаем (val должен остаться идентичен baseline для честного before/after); ребаланс = ТОЛЬКО апсемпл рара в train
 CLEAN_SAMPLE = 3000        # файлов без поверхности (негативы → [])
 CLEAN_PER_WORKER = 600     # верхняя граница clean-кандидатов с одного шарда
 SEED = 42
+# --- v3.1 ребаланс (train-only апсемпл рара) ---
+FLOOR = 500                # целевой пол по классу в train
+MAX_UP = 10                # не раздувать класс более чем в 10x (иначе чистая память дублей)
+WORKERS_CAP = 8            # 8 воркеров (просьба юзера: 8 из ядер, быстрее)
 
 
 def _sql(r): return bool(cs.RX_SQLI.search(r["content_redacted"]))
@@ -127,13 +131,40 @@ def scan_shard(idx_path):
     return pos, clean, scanned
 
 
+def rebalance_train(train):
+    """v3.1: апсемпл рара ТОЛЬКО в train (после сплита — дубли не текут в val).
+    target = min(FLOOR, uniq*MAX_UP): рара с достаточной базой тянем к FLOOR,
+    сверх-редкие (c3=6 уник) не раздуваем 80x (кап 10x), иначе чистая память.
+    Мультилейбл: дубль примера инкрементит ВСЕ его классы (учитываем при подсчёте)."""
+    idx = collections.defaultdict(list)
+    cnt = collections.Counter()
+    for i, (code, cls) in enumerate(train):
+        for c in cls:
+            idx[c].append(i); cnt[c] += 1
+    extra = []
+    for c in sorted(SURFACE, key=lambda c: cnt[c]):   # от самых редких к частым
+        uniq = len(idx[c])
+        if uniq == 0:
+            continue
+        target = min(FLOOR, uniq * MAX_UP)
+        while cnt[c] < target:
+            code, cls = train[random.choice(idx[c])]
+            extra.append((code, cls))
+            for cc in cls:
+                cnt[cc] += 1
+    print(f"[ребаланс] train +{len(extra)} дублей рара; post-train по классам:")
+    for c in sorted(SURFACE, key=lambda c: cnt[c]):
+        print(f"    {c:24} {cnt[c]}")
+    return train + extra
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     random.seed(SEED)
     files = stable_files()
     if not files:
         print("!! нет data/scraped/files*.jsonl", file=sys.stderr); sys.exit(1)
-    workers = min(len(files), max(2, (os.cpu_count() or 4)))
+    workers = min(len(files), WORKERS_CAP, max(2, (os.cpu_count() or 4)))
     print(f"[par] шардов: {len(files)} | воркеров: {workers}")
 
     all_pos, all_clean, scanned = [], [], 0
@@ -176,6 +207,7 @@ def main():
         grp.sort(key=lambda x: sha(x[0]))
         nv = max(1, int(len(grp) * VAL_FRAC)) if len(grp) >= 4 else 0
         val += grp[:nv]; train += grp[nv:]
+    train = rebalance_train(train)   # v3.1: апсемпл рара, train-only
     random.shuffle(train)
 
     with (OUT / "surface_train.jsonl").open("w", encoding="utf-8") as f:

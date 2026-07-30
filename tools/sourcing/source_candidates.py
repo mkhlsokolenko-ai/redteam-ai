@@ -181,6 +181,32 @@ B8_CODE_QUERIES = [
     ('"exec(" "response.choices"', 'llm-exec-sink', 'C'),                # d4/b8 overlap
 ]
 
+# --- C3-трек (--track c3): cloud misconfig — S3 public ACL / IAM wildcard / Azure conn-string. ---
+# c3_cloud_misconfig голодает (6 уник в train → recall 0.00 даже после ребаланса, дубли бессильны).
+# Детектор (det_cloud_misconfig) ловит РОВНО: RX_S3_PUBLIC (ACL public-read / PutBucketAcl /
+# BlockPublicAcls:false / setPublic(true)), RX_IAM_WILDCARD ("Action":"*" / Allow+Resource:"*"),
+# RX_AZURE_CONN (DefaultEndpointsProtocol=…AccountKey=). Code-queries целим ПРЯМО в эти строки,
+# чтобы скрапнутые репо давали живые c3-позитивы при rebuild корпуса.
+C3_REPO_QUERIES = [
+    'aws s3 bucket upload stars:2..500 created:>2024-01-01 fork:false language:TypeScript',
+    's3 presigned url upload stars:2..400 created:>2024-06-01 fork:false',
+    'aws iam policy terraform stars:2..400 created:>2024-01-01 fork:false',
+    'aws sdk lambda s3 node stars:2..400 created:>2024-06-01 fork:false language:JavaScript',
+    'azure storage blob upload stars:2..400 created:>2024-06-01 fork:false',
+    'aws s3 saas file storage stars:2..400 created:>2024-06-01 fork:false',
+]
+C3_CODE_QUERIES = [
+    ("ACL 'public-read'", 's3-public-read-acl', 'C'),                    # RX_S3_PUBLIC
+    ('PutBucketAcl', 's3-putbucketacl', 'C'),
+    ('"BlockPublicAcls" false', 's3-blockpublic-false', 'C'),
+    ('setPublic true storage', 'gcs-setpublic', 'C'),
+    ('"Action": "*" "Effect": "Allow"', 'iam-action-wildcard', 'C'),    # RX_IAM_WILDCARD
+    ('"Effect": "Allow" "Resource": "*"', 'iam-resource-wildcard', 'C'),
+    ('DefaultEndpointsProtocol AccountKey', 'azure-conn-string', 'C'),   # RX_AZURE_CONN
+    ('"s3.upload" ACL public-read', 's3-upload-public', 'C'),
+    ('putObject ACL public-read language:TypeScript', 'putobject-public', 'C'),
+]
+
 # --- D5 спец-трек (07-27): d5_sysprompt_leak голодает в generic-пуле (9 кандидатов, 0 vuln). ---
 # Целимся в уязвимую ПОВЕРХНОСТЬ: system-prompt определён в коде И утекает наружу (эхо в ответе,
 # лог, debug/echo-эндпоинт, возврат полного messages[] клиенту), а НЕ в дампы уже-утёкших промптов.
@@ -244,6 +270,8 @@ TRACKS = {
            'candidates-b8-scored.csv', 'raw-repos-b8.jsonl'),
     'd5': (D5_REPO_QUERIES, D5_CODE_QUERIES,
            'candidates-d5-scored.csv', 'raw-repos-d5.jsonl'),
+    'c3': (C3_REPO_QUERIES, C3_CODE_QUERIES,
+           'candidates-c3-scored.csv', 'raw-repos-c3.jsonl'),
 }
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,27 @@
+
+=== СРАВНЕНИЕ  v31-newval  →  v311 ===
+класс                     F1 v31-newval        F1 v311      ΔF1
+a3_s3_ringing                     0.000          0.000 = +0.000
+a3_s3_vector_egress               0.000          0.000 = +0.000
+a3_sqli                           0.435          0.437 ▲ +0.002
+a5_cmdi                           0.394          0.406 ▲ +0.012
+b1_missing_rls                    0.880          0.878 ▼ -0.002
+b2_idor                           0.409          0.448 ▲ +0.039
+b2c_route_no_auth                 0.793          0.798 ▲ +0.005
+b3_service_role_client            0.429          0.533 ▲ +0.104
+b5_prompt_injection               0.371          0.380 ▲ +0.009
+b7_agent_tools                    0.658          0.632 ▼ -0.026
+b8_sandbox_escape                 0.316          0.375 ▲ +0.059  ← тонкий
+c1_embed_egress                   0.732          0.765 ▲ +0.033
+c2_vector_egress                  0.746          0.767 ▲ +0.021
+c3_cloud_misconfig                0.000          0.400 ▲ +0.400  ← тонкий
+c5_public_share                   0.554          0.481 ▼ -0.073
+d2_ssrf                           0.514          0.493 ▼ -0.021
+d3_rag_ingest                     0.647          0.688 ▲ +0.041
+d4_insecure_output                0.471          0.625 ▲ +0.154  ← тонкий
+d5_sysprompt_leak                 0.333          0.356 ▲ +0.023
+----------------------------------------------------------------
+exact_match                       0.592          0.599   +0.007
+macro_F1_all                      0.457          0.557   +0.100
+macro_F1_ai_native                0.534          0.574   +0.040
+macro_F1_classic                  0.424          0.497   +0.073

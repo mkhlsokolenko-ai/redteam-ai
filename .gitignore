@@ -71,6 +71,7 @@ data/training/
 data/models/*
 !data/models/hound-surface-adapter/
 !data/models/hound-surface-adapter-v3/
+!data/models/hound-surface-adapter-v311/
 !data/models/strateg-32b-adapter/
 !data/models/verifier-8b-adapter/
 !data/models/eval-v2.json

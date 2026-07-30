@@ -152,16 +152,19 @@ def shallow_clone(url: str, dest: Path) -> bool:
     return True
 
 
-def load_candidates(csv_path: Path, verdicts: set[str], limit: int) -> list[dict]:
+def load_candidates(csv_path: Path, verdicts: set[str], limit: int,
+                    offset: int = 0) -> list[dict]:
     rows = list(csv.DictReader(csv_path.open(encoding="utf-8")))
     rows = [r for r in rows if r["verdict"] in verdicts]
     rows.sort(key=lambda r: -int(r["fit_score_/12"]))
-    return rows[:limit]
+    return rows[offset:offset + limit]   # offset — «нырнуть глубже» топ-N (добор новых уник)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=40)
+    ap.add_argument("--offset", type=int, default=0,
+                    help="пропустить N топ-кандидатов (нырнуть глубже уже скрапнутых)")
     ap.add_argument("--verdicts", default="TARGET,MARGINAL",
                     help="через запятую: TARGET,MARGINAL,WEAK")
     ap.add_argument("--candidates", default=str(CAND_CSV),
@@ -176,8 +179,9 @@ def main() -> None:
     suffix = f"-{label}" if label else ""
 
     verdicts = {v.strip() for v in args.verdicts.split(",") if v.strip()}
-    cands = load_candidates(Path(args.candidates), verdicts, args.limit)
-    print(f"Кандидатов к скрапингу: {len(cands)} (verdicts={verdicts}, limit={args.limit})")
+    cands = load_candidates(Path(args.candidates), verdicts, args.limit, args.offset)
+    print(f"Кандидатов к скрапингу: {len(cands)} "
+          f"(verdicts={verdicts}, offset={args.offset}, limit={args.limit})")
 
     files_path = OUT_DIR / f"files{suffix}.jsonl"
     manifest_path = OUT_DIR / f"manifest{suffix}.jsonl"

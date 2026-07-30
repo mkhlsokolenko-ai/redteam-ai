@@ -1,0 +1,26 @@
+
+=== СРАВНЕНИЕ  baseline-newval  →  v31 ===
+класс                     F1 baseline-n         F1 v31      ΔF1
+a3_sqli                           0.319          0.478 ▲ +0.159
+a5_cmdi                           0.340          0.500 ▲ +0.160
+b1_missing_rls                    0.000          0.874 ▲ +0.874
+b2_idor                           0.237          0.425 ▲ +0.188
+b2c_route_no_auth                 0.000          0.804 ▲ +0.804
+b3_service_role_client            0.000          0.439 ▲ +0.439
+b5_prompt_injection               0.333          0.449 ▲ +0.116
+b7_agent_tools                    0.636          0.718 ▲ +0.082
+b8_sandbox_escape                 0.000          0.200 ▲ +0.200  ← тонкий
+c1_embed_egress                   0.632          0.738 ▲ +0.106
+c2_vector_egress                  0.602          0.749 ▲ +0.147
+c3_cloud_misconfig                0.000          0.000 = +0.000  ← тонкий
+c5_public_share                   0.000          0.571 ▲ +0.571
+d2_ssrf                           0.360          0.507 ▲ +0.147
+d3_rag_ingest                     0.545          0.679 ▲ +0.134
+d4_insecure_output                0.000          0.571 ▲ +0.571  ← тонкий
+d5_sysprompt_injection            0.000          0.000 = +0.000
+d5_sysprompt_leak                 0.171          0.375 ▲ +0.204
+----------------------------------------------------------------
+exact_match                       0.385          0.637   +0.252
+macro_F1_all                      0.232          0.534   +0.302
+macro_F1_ai_native                0.365          0.560   +0.195
+macro_F1_classic                  0.251          0.382   +0.131

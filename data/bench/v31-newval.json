@@ -1,0 +1,169 @@
+{
+  "tag": "v31-newval",
+  "adapter": "hound-surface-adapter-v31",
+  "eval": "data/training/surface_val.jsonl",
+  "n": 2046,
+  "exact_match": 0.592,
+  "macro_F1_all": 0.457,
+  "macro_F1_ai_native": 0.534,
+  "macro_F1_classic": 0.424,
+  "thin_F1": {
+    "b8_sandbox_escape": 0.316,
+    "c3_cloud_misconfig": 0.0,
+    "d4_insecure_output": 0.471
+  },
+  "per_class": {
+    "a3_s3_ringing": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "a3_s3_vector_egress": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "a3_sqli": {
+      "tp": 30,
+      "fp": 12,
+      "fn": 66,
+      "P": 0.714,
+      "R": 0.312,
+      "F1": 0.435
+    },
+    "a5_cmdi": {
+      "tp": 13,
+      "fp": 7,
+      "fn": 33,
+      "P": 0.65,
+      "R": 0.283,
+      "F1": 0.394
+    },
+    "b1_missing_rls": {
+      "tp": 179,
+      "fp": 3,
+      "fn": 46,
+      "P": 0.984,
+      "R": 0.796,
+      "F1": 0.88
+    },
+    "b2_idor": {
+      "tp": 28,
+      "fp": 10,
+      "fn": 71,
+      "P": 0.737,
+      "R": 0.283,
+      "F1": 0.409
+    },
+    "b2c_route_no_auth": {
+      "tp": 193,
+      "fp": 22,
+      "fn": 79,
+      "P": 0.898,
+      "R": 0.71,
+      "F1": 0.793
+    },
+    "b3_service_role_client": {
+      "tp": 9,
+      "fp": 1,
+      "fn": 23,
+      "P": 0.9,
+      "R": 0.281,
+      "F1": 0.429
+    },
+    "b5_prompt_injection": {
+      "tp": 26,
+      "fp": 18,
+      "fn": 70,
+      "P": 0.591,
+      "R": 0.271,
+      "F1": 0.371
+    },
+    "b7_agent_tools": {
+      "tp": 130,
+      "fp": 27,
+      "fn": 108,
+      "P": 0.828,
+      "R": 0.546,
+      "F1": 0.658
+    },
+    "b8_sandbox_escape": {
+      "tp": 3,
+      "fp": 3,
+      "fn": 10,
+      "P": 0.5,
+      "R": 0.231,
+      "F1": 0.316
+    },
+    "c1_embed_egress": {
+      "tp": 56,
+      "fp": 10,
+      "fn": 31,
+      "P": 0.848,
+      "R": 0.644,
+      "F1": 0.732
+    },
+    "c2_vector_egress": {
+      "tp": 91,
+      "fp": 5,
+      "fn": 57,
+      "P": 0.948,
+      "R": 0.615,
+      "F1": 0.746
+    },
+    "c3_cloud_misconfig": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 6,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c5_public_share": {
+      "tp": 23,
+      "fp": 3,
+      "fn": 34,
+      "P": 0.885,
+      "R": 0.404,
+      "F1": 0.554
+    },
+    "d2_ssrf": {
+      "tp": 37,
+      "fp": 13,
+      "fn": 57,
+      "P": 0.74,
+      "R": 0.394,
+      "F1": 0.514
+    },
+    "d3_rag_ingest": {
+      "tp": 112,
+      "fp": 11,
+      "fn": 111,
+      "P": 0.911,
+      "R": 0.502,
+      "F1": 0.647
+    },
+    "d4_insecure_output": {
+      "tp": 4,
+      "fp": 2,
+      "fn": 7,
+      "P": 0.667,
+      "R": 0.364,
+      "F1": 0.471
+    },
+    "d5_sysprompt_leak": {
+      "tp": 7,
+      "fp": 4,
+      "fn": 24,
+      "P": 0.636,
+      "R": 0.226,
+      "F1": 0.333
+    }
+  }
+}
