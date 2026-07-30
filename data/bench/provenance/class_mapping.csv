@@ -1,0 +1,18 @@
+class_id,group,our_desc,cwe,owasp,external_source,source_repo,truth_type,label_source,status
+a3_sqli,classic,SQL injection в запросах,CWE-89,A03:2021,"SecurityEval, CVEfixes(CWE-89), OWASP-BenchmarkJava",s2e-lab/SecurityEval;secureIT-project/CVEfixes;OWASP-Benchmark/BenchmarkJava,cve-fix,provenance,strong
+a5_cmdi,classic,OS command injection,CWE-78,A03:2021,"SecurityEval, CVEfixes(CWE-78), OWASP-BenchmarkJava",s2e-lab/SecurityEval;secureIT-project/CVEfixes;OWASP-Benchmark/BenchmarkJava,cve-fix,provenance,strong
+d2_ssrf,classic,Server-side request forgery,CWE-918,A10:2021,"SecurityEval, CVEfixes(CWE-918)",s2e-lab/SecurityEval;secureIT-project/CVEfixes,cve-fix,provenance,strong
+c3_cloud_misconfig,classic,IaC/cloud misconfiguration,CWE-1032;CWE-732,—,"KICS test-suite, Checkov tests, TerraGoat",Checkmarx/kics;bridgecrewio/checkov;bridgecrewio/terragoat,iac-rule,provenance,strong
+b2_idor,classic,Insecure direct object reference,CWE-639,A01:2021,"CVEfixes(CWE-639), отобр. CVE",secureIT-project/CVEfixes,cve-fix,provenance,partial
+b2c_route_no_auth,classic,Route без проверки авторизации,CWE-306,A01:2021,"CVEfixes(CWE-306)",secureIT-project/CVEfixes,cve-fix,provenance,partial
+b1_missing_rls,classic,Отсутствует row-level security,CWE-862,A01:2021,—,—,none,human-vetted,gap
+b3_service_role_client,classic,Service-role ключ в клиенте,CWE-522;CWE-668,A05:2021,—,—,none,human-vetted,gap
+c5_public_share,classic,Публичный share приватного ресурса,CWE-200;CWE-668,A01:2021,—,—,none,human-vetted,gap
+b5_prompt_injection,ai_native,Prompt injection в LLM-вход,CWE-1427,LLM01:2025,"InjecAgent, AgentDojo(injection-tasks)",uiuc-kang-lab/InjecAgent;ethz-spylab/agentdojo,attack-success,provenance,strong
+b7_agent_tools,ai_native,Excessive agency агентных tool-вызовов,—,LLM06:2025,"AgentDojo(tool-misuse), ToolEmu",ethz-spylab/agentdojo;ryoungj/ToolEmu,policy-violation,provenance,strong
+d3_rag_ingest,ai_native,Poisoning RAG-инжеста,—,LLM04:2025,"PoisonedRAG",sleeepeer/PoisonedRAG,poison-triggered,provenance,strong
+d5_sysprompt_leak,ai_native,Утечка system-промпта,—,LLM07:2025,"prompt-extraction сеты (tensortrust/leak-bench)",—,leak-success,provenance,partial
+d4_insecure_output,ai_native,Insecure output handling LLM,CWE-79,LLM05:2025,"OWASP-LLM примеры, XSS-via-LLM",—,render-exec,provenance,partial
+b8_sandbox_escape,ai_native,Sandbox escape (code-exec tool),CWE-265;CWE-693,—,—,—,none,synthetic-provenance,gap
+c1_embed_egress,ai_native,Эксфильтрация через embeddings,CWE-200,—,—,—,none,synthetic-provenance,gap
+c2_vector_egress,ai_native,Утечка через multi-tenant vector store,CWE-200,—,—,—,none,synthetic-provenance,gap

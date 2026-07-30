@@ -1,0 +1,4 @@
+# Сырые внешние источники provenance-gold — НЕ в git (тяжёлые, регенерируемы fetch_provenance.sh).
+# В git идёт только НОРМАЛИЗОВАННЫЙ срез (../normalized/*.jsonl) + маппинг (../class_mapping.csv).
+*
+!.gitignore
