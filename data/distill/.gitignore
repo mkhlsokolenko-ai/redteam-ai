@@ -1,0 +1,6 @@
+# Тяжёлые сырые файлы дистилляции — держим на диске, НЕ в git (LFS у потолка 1G).
+# Регенерируемы / бэкапятся локально. Компактное топливо склейки (verdicts_*, *_verified, ds_positives) — коммитим.
+candidates_distill.jsonl
+candidates_labeled.jsonl
+candidates_labeled_ds.jsonl
+candidates_labeled_prose_sample.jsonl
