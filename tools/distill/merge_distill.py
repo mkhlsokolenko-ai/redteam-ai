@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""
+Red Team AI — ДИСТИЛЛЯЦИЯ Стадия 3: слияние подтверждённого дистиллята в surface-корпус.
+
+Вход: candidates_verified.jsonl (Стадия 2). Берём ТОЛЬКО agree=true (оба судьи).
+Правило меток (durable): метка дистиллир-файла = coverage_scan(файл) ∪ {weak_class}
+(Гончая мульти-лейбл — НЕ заменяем др. классы). Дистиллят льём ТОЛЬКО в TRAIN
+(как ребаланс-апсемпл), **VAL копируется байт-в-байт** — иначе before/after v3.1.1↔v3.1.2
+бессмыслен (см. коммент CAP в build_surface_dataset_par: val обязан быть идентичен).
+
+Фазы (ablation, решение юзера):
+  --mode positives : train = uniq(v3.1.1-train) + 244 позитива → re-rebalance
+  --mode both      : + hard-negatives (vuln=false: weak-regex сработал, но ОБА судьи «нет»
+                     → метка = coverage_scan БЕЗ weak_class = precision-золото), cap/класс
+
+Логику берём из билдера (SURFACE/to_sft/sha/rebalance_train/_safe/MAX_CODE) — паритет.
+
+Запуск (локально; coverage_scan не требует пула):
+  py tools/distill/merge_distill.py --mode positives \
+     --out-train data/training/surface_train.v312p1.jsonl \
+     --out-val   data/training/surface_val.v312.jsonl
+"""
+from __future__ import annotations
+import argparse, json, random, sys, collections
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "training"))
+import build_surface_dataset_par as bd  # SURFACE, to_sft, sha, rebalance_train, _safe, MAX_CODE, SEED, FLOOR, MAX_UP
+
+
+def code_norm(code: str) -> str:
+    return (code or "")[:bd.MAX_CODE].strip()
+
+
+def surface_of(code: str, file_path: str, language: str, repo: str):
+    """coverage_scan по тому же 4000-окну, что уходит в пример (паритет с билдером)."""
+    rec = {"content_redacted": code[:bd.MAX_CODE], "file_path": file_path or "",
+           "language": language or "", "repo": repo or ""}
+    return [c for c, det in bd.SURFACE.items() if bd._safe(det, rec)]
+
+
+def load_train_uniques(path: Path):
+    """Дедуп v3.1.1-train по sha(code) → уники (code, classes). Восстанавливает
+    пре-ребаланс набор (дубли апсемпла схлопываются), включая clean-негативы [].
+    Возвращает (список[[code,cls]], key2idx) — key2idx для union-дополнения меток."""
+    key2idx, out = {}, []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            r = json.loads(line)
+            code = r["messages"][1]["content"]        # user = code[:MAX_CODE]
+            cls = list(r["meta"]["classes"])
+            k = bd.sha(code.strip())
+            if k in key2idx:
+                continue
+            key2idx[k] = len(out)
+            out.append([code, cls])
+    return out, key2idx
+
+
+def load_val_keys(path: Path):
+    """sha(code) всех val-примеров — чтобы НИКОГДА не лить дистиллят-файл, попавший
+    в val, в train (иначе train/val-утечка → бенч завышен)."""
+    keys = set()
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            r = json.loads(line)
+            keys.add(bd.sha(r["messages"][1]["content"].strip()))
+    return keys
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", choices=["positives", "both"], required=True)
+    ap.add_argument("--verified", default="data/distill/candidates_verified.jsonl")
+    ap.add_argument("--labeled", default="data/distill/candidates_labeled.jsonl")
+    ap.add_argument("--base-train", default="data/training/surface_train.jsonl")
+    ap.add_argument("--base-val", default="data/training/surface_val.jsonl")
+    ap.add_argument("--out-train", required=True)
+    ap.add_argument("--out-val", required=True)
+    ap.add_argument("--hardneg-cap", type=int, default=200, help="макс hard-neg на класс (mode both)")
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+
+    random.seed(bd.SEED)
+    base_uniq, key2idx = load_train_uniques(Path(args.base_train))
+    seen = set(key2idx)
+    val_keys = load_val_keys(Path(args.base_val))
+    print(f"[merge] база train уник: {len(base_uniq)} (из {args.base_train}); "
+          f"val ключей: {len(val_keys)}")
+
+    # --- позитивы (agree=true): union-метка ---
+    # k уже в train  → ДОПОЛНЯЕМ его метку {∪ weak_class} (мульти-лейбл, не теряем сигнал)
+    # k в val        → ПРОПУСК (иначе train/val-утечка → нечестный бенч)
+    # иначе          → новый пример
+    pos_add, pos_by, pos_aug, pos_leak = [], collections.Counter(), 0, 0
+    with open(args.verified, encoding="utf-8") as f:
+        for line in f:
+            r = json.loads(line)
+            if not r.get("agree"):
+                continue
+            code = code_norm(r.get("code"))
+            if not code:
+                continue
+            k = bd.sha(code)
+            if k in val_keys:
+                pos_leak += 1
+                continue
+            wc = r["weak_class"]
+            if k in key2idx:                        # уже в корпусе → union-дополнение метки
+                cls = base_uniq[key2idx[k]][1]
+                if wc not in cls:
+                    base_uniq[key2idx[k]][1] = sorted(set(cls) | {wc})
+                    pos_aug += 1
+                continue
+            surf = surface_of(code, r.get("file_path"), r.get("language"), r.get("repo"))
+            final = sorted(set(surf) | {wc})
+            seen.add(k)
+            pos_add.append((code, final))
+            pos_by[wc] += 1
+    print(f"[merge] +позитивов(новых): {len(pos_add)}  дополнено-в-train: {pos_aug}  "
+          f"val-утечек-отброшено: {pos_leak}  по классам: {dict(pos_by)}")
+
+    neg_add, neg_by = [], collections.Counter()
+    if args.mode == "both":
+        # hard-negatives: vuln=false из Стадии 1, cap на класс, метка = coverage_scan (БЕЗ weak_class)
+        buckets = collections.defaultdict(list)
+        with open(args.labeled, encoding="utf-8") as f:
+            for line in f:
+                r = json.loads(line)
+                if r.get("vuln"):
+                    continue
+                buckets[r.get("weak_class", "?")].append(r)
+        for cls in sorted(buckets):
+            random.shuffle(buckets[cls])
+            for r in buckets[cls][:args.hardneg_cap]:
+                code = code_norm(r.get("code"))
+                if not code:
+                    continue
+                k = bd.sha(code)
+                if k in seen or k in val_keys:   # уже в train ИЛИ в val → пропуск (антиутечка)
+                    continue
+                surf = surface_of(code, r.get("file_path"), r.get("language"), r.get("repo"))
+                final = sorted(set(surf))   # weak_class НЕ добавляем — подтверждённо отсутствует
+                seen.add(k)
+                neg_add.append((code, final))
+                neg_by[cls] += 1
+        print(f"[merge] +hard-neg: {len(neg_add)}  по классам: {dict(neg_by)}")
+
+    merged_uniq = base_uniq + pos_add + neg_add
+    print(f"[merge] уник до ребаланса: {len(merged_uniq)} "
+          f"(база {len(base_uniq)} +поз {len(pos_add)} +нег {len(neg_add)})")
+
+    train = bd.rebalance_train(merged_uniq)
+    random.shuffle(train)
+
+    if args.dry_run:
+        per = collections.Counter()
+        for _c, cls in train:
+            for c in cls:
+                per[c] += 1
+        print("[dry-run] TRAIN по классам после ребаланса:")
+        for c in sorted(bd.SURFACE, key=lambda k: per[k]):
+            print(f"    {c:24} {per[c]}")
+        print(f"[dry-run] TRAIN итог: {len(train)} (val не трогаем)")
+        return
+
+    # запись train + КОПИЯ val байт-в-байт
+    with open(args.out_train, "w", encoding="utf-8") as f:
+        for code, cls in train:
+            f.write(json.dumps(bd.to_sft(code, cls), ensure_ascii=False) + "\n")
+    nval = 0
+    with open(args.base_val, encoding="utf-8") as src, open(args.out_val, "w", encoding="utf-8") as dst:
+        for line in src:
+            dst.write(line); nval += 1
+    print(f"[merge] TRAIN → {args.out_train} ({len(train)})")
+    print(f"[merge] VAL  → {args.out_val} ({nval}, копия base)")
+
+
+if __name__ == "__main__":
+    main()
