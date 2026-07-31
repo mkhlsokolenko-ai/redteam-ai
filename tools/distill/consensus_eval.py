@@ -7,6 +7,9 @@ Red Team AI — консенсус-евал дистилляционного т�
   * Стратег-32B      (verdicts_strateg.jsonl,  поле vuln)
   * deepseek-chat    (verdicts_deepseek.jsonl, поле vuln)   ← декоррелир. от Qwen (§0.5)
   * Верификатор-8B   (candidates_verified / ds_verified, поле verifier_vuln)
+  * Sonnet-4.6       (verdicts_sonnet.jsonl, поле vuln) — АРБИТР на 606 спорных
+                     (disagree Стратег↔deepseek + ds_only_pos); ломает ничью с приоритетом:
+                     POS => GOLD, NEG => HARDNEG (precision-топливо).
 
 Соединяем по sha. Классифицируем КАЖДУЮ пару (код, класс) в тир:
   GOLD      — оба учителя POS и Верификатор POS (или verifier недоступен, но оба POS)
@@ -58,6 +61,7 @@ def main():
     # 1) вердикты учителей по sha
     strateg = {r["sha"]: r for r in load_jsonl(d / "verdicts_strateg.jsonl")}
     deepseek = {r["sha"]: r for r in load_jsonl(d / "verdicts_deepseek.jsonl")}
+    sonnet = {r["sha"]: r for r in load_jsonl(d / "verdicts_sonnet.jsonl")}  # арбитр (606)
     # 2) вердикты верификатора по sha (из двух verified-файлов)
     verifier = {}
     for fn in ("candidates_verified.jsonl", "ds_verified.jsonl"):
@@ -76,7 +80,7 @@ def main():
             meta.setdefault(sha, {"weak_class": r.get("weak_class"), "repo": r.get("repo"),
                                   "file_path": r.get("file_path")})
     code_by_sha = {}
-    for fn in ("candidates_verified.jsonl", "ds_verified.jsonl"):
+    for fn in ("candidates_verified.jsonl", "ds_verified.jsonl", "verdicts_sonnet.jsonl"):
         for r in load_jsonl(d / fn):
             if r.get("code"):
                 code_by_sha[r["sha"]] = (r["code"], r.get("language"))
@@ -98,18 +102,31 @@ def main():
         s_v = bool(s["vuln"]) if s else None
         d_v = bool(dd["vuln"]) if dd else None
         v_v = verifier.get(sha)  # True/False/None
+        sn = sonnet.get(sha)
+        sonnet_v = bool(sn["vuln"]) if sn else None   # арбитр на 606 (disagree+ds_only_pos)
         cls = meta[sha]["weak_class"]
         toxic = 1 if cls in TOXIC_CLASSES else 0
         npos = sum(1 for x in (s_v, d_v) if x is True)
 
         rec = {"sha": sha, "weak_class": cls, "toxic_class": toxic,
                "repo": meta[sha]["repo"], "file_path": meta[sha]["file_path"],
-               "strateg_vuln": s_v, "deepseek_vuln": d_v, "verifier_vuln": v_v}
+               "strateg_vuln": s_v, "deepseek_vuln": d_v, "verifier_vuln": v_v,
+               "sonnet_vuln": sonnet_v}
         if sha in code_by_sha:
             rec["code"], rec["language"] = code_by_sha[sha]
 
-        # решение
-        if npos == 0:
+        # решение — АРБИТР Sonnet имеет приоритет на своих 606 (decorrelation §0.5):
+        # POS => GOLD (мульти-судья подтвердил), NEG => HARDNEG (precision-топливо).
+        # Ничьей учителей больше нет — арбитр её ломает решительно.
+        if sonnet_v is not None:
+            rec["arbitrated"] = True
+            if sonnet_v:
+                tier = "GOLD"; rec["reason"] = "Sonnet-арбитр POS (ломает ничью учителей)"
+                tiers["ARBITER_POS"] += 1
+            else:
+                tier = "HARDNEG"; rec["reason"] = "Sonnet-арбитр NEG → hard-negative (precision)"
+                tiers["ARBITER_NEG"] += 1
+        elif npos == 0:
             # оба (или единств. доступный) сказали NEG → hard-negative
             if s_v is False and d_v is False:
                 tier = "HARDNEG"
@@ -166,6 +183,8 @@ def main():
     print("ТИРЫ (все sha):")
     for k in ("GOLD", "SILVER", "HARDNEG", "POISONED", "DROP_TOXIC", "SKIP_UNLABELED"):
         print(f"  {k:14s}: {tiers.get(k,0)}")
+    print(f"  → из них АРБИТР Sonnet: POS={tiers.get('ARBITER_POS',0)} (→GOLD)  "
+          f"NEG={tiers.get('ARBITER_NEG',0)} (→HARDNEG precision)")
     print(f"  → KEEP(clean)={len(clean)}   ВЫБРОШЕНО(poison+toxic)={len(poison)}")
     print("-" * 64)
     print("PER-CLASS (позитивные тиры; * toxic=выкидываем, + winner):")
