@@ -9,7 +9,7 @@ bf16 LoRA на Qwen2.5-Coder-3B. Eval — per-class surface recall (предск
 Запуск (на сервере в venv):  ~/rt/bin/python train_hound_surface.py
 Выход: ~/hound-surface-adapter/ + eval-surface.json
 """
-import json, re, collections, torch
+import json, re, collections, argparse, torch
 from datasets import Dataset
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from peft import LoraConfig
@@ -22,9 +22,17 @@ def load(p): return [json.loads(l) for l in open(p, encoding="utf-8")]
 
 
 def main():
-    tr = load("data/training/surface_train.jsonl")
-    va = load("data/training/surface_val.jsonl")
-    print(f"train={len(tr)} val={len(va)}")
+    # пути параметризованы: дефолты = baseline (v3.1.1) → honest ablation сохранён;
+    # Фаза-2 запускается с --train dis-corpus --out hound-surface-adapter-v312ds-sonnet.
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--train", default="data/training/surface_train.jsonl")
+    ap.add_argument("--val", default="data/training/surface_val.jsonl")
+    ap.add_argument("--out", default="hound-surface-adapter", help="каталог адаптера")
+    ap.add_argument("--eval-out", default="eval-surface.json")
+    args = ap.parse_args()
+    tr = load(args.train)
+    va = load(args.val)
+    print(f"train={len(tr)} val={len(va)}  [{args.train}]")
     ds = Dataset.from_list([{"messages": r["messages"]} for r in tr])
 
     tok = AutoTokenizer.from_pretrained(MODEL)
@@ -41,7 +49,7 @@ def main():
     #  - per_device 4→8: крупнее/меньше форвардов → лучше утилизация GPU (была ~32%);
     #  - gradient_checkpointing OFF: не нужен при таком запасе VRAM, снимает ~25-30% пересчёта;
     #  - dataloader_num_workers: 16 простаивавших ядер EPYC кормят GPU без затыка.
-    cfg = SFTConfig(output_dir="hound-surface", num_train_epochs=5,
+    cfg = SFTConfig(output_dir=args.out + "-ckpt", num_train_epochs=5,
                     per_device_train_batch_size=8, gradient_accumulation_steps=1,
                     learning_rate=2e-4, warmup_ratio=0.03, lr_scheduler_type="cosine",
                     bf16=True, logging_steps=25, save_strategy="epoch",
@@ -52,8 +60,8 @@ def main():
     trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds,
                          peft_config=lora, processing_class=tok)
     trainer.train()
-    trainer.save_model("hound-surface-adapter")
-    print("=== адаптер: hound-surface-adapter ===")
+    trainer.save_model(args.out)
+    print(f"=== адаптер: {args.out} ===")
 
     # ---- EVAL: per-class surface recall (стратифицированная подвыборка ~800, БАТЧ) ----
     model.eval()
@@ -92,8 +100,8 @@ def main():
     print(f"\nexact-match (весь набор классов совпал): {exact}/{len(va_eval)} = {exact/len(va_eval):.2f}")
     json.dump({"exact": exact/len(va_eval), "n_eval": len(va_eval),
                "per_class": {c: [tp[c], gt[c]] for c in gt}},
-              open("eval-surface.json", "w"), ensure_ascii=False, indent=2)
-    print("метрики → eval-surface.json")
+              open(args.eval_out, "w"), ensure_ascii=False, indent=2)
+    print(f"метрики → {args.eval_out}")
 
 
 if __name__ == "__main__":

@@ -30,6 +30,12 @@ BASE = os.environ.get("ROUTERAI_BASE_URL", "https://routerai.ru/api/v1").rstrip(
 MODEL = os.environ.get("ROUTERAI_MODEL", "anthropic/claude-sonnet-4.6")  # арбитр, независим от Qwen/deepseek
 KEY = os.environ.get("ROUTERAI_API_KEY", "")
 
+# ПРЯМОЙ Anthropic (кибербез-одобрен 2026-07-31): дешевле/выше rate-limit, кошелёк Anthropic.
+# Включается --direct: ANTHROPIC_API_KEY, endpoint /v1/messages (иная схема, чем OpenAI-compat RouterAI).
+DIRECT = False
+ANTHROPIC_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-6")
+
 # ПАРИТЕТ с strateg_label.SYS_VERDICT / deepseek_label.SYS_VERDICT — тот же вопрос.
 SYS_VERDICT = (
     "Ты — независимый судья AppSec (арбитр для разметки). Дают целевой файл + окружение. "
@@ -65,18 +71,32 @@ def load_done(out_path: Path):
     return done
 
 
-def teacher(cls: str, code: str):
-    """Sonnet verdict-only. -> (vuln:bool|None, parsed:bool)."""
+def _build_req(cls: str, code: str):
+    """Готовит HTTP-запрос под текущий маршрут (DIRECT Anthropic vs RouterAI OpenAI-compat)."""
+    user = (code or "")[:12000]
+    if DIRECT:
+        body = json.dumps({"model": ANTHROPIC_MODEL, "max_tokens": 20,
+                           "system": SYS_VERDICT.format(cls=cls),
+                           "messages": [{"role": "user", "content": user}]}).encode()
+        return urllib.request.Request(
+            "https://api.anthropic.com/v1/messages", data=body,
+            headers={"x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01",
+                     "Content-Type": "application/json"})
     body = json.dumps({"model": MODEL, "temperature": 0,
                        "messages": [{"role": "system", "content": SYS_VERDICT.format(cls=cls)},
-                                    {"role": "user", "content": (code or "")[:12000]}]}).encode()
-    req = urllib.request.Request(BASE + "/chat/completions", data=body,
-                                 headers={"Authorization": "Bearer " + KEY,
-                                          "Content-Type": "application/json"})
+                                    {"role": "user", "content": user}]}).encode()
+    return urllib.request.Request(BASE + "/chat/completions", data=body,
+                                  headers={"Authorization": "Bearer " + KEY,
+                                           "Content-Type": "application/json"})
+
+
+def teacher(cls: str, code: str):
+    """Sonnet verdict-only. -> (vuln:bool|None, parsed:bool)."""
     for a in range(4):
         try:
-            with urllib.request.urlopen(req, timeout=90) as r:
-                txt = json.loads(r.read())["choices"][0]["message"]["content"]
+            with urllib.request.urlopen(_build_req(cls, code), timeout=90) as r:
+                resp = json.loads(r.read())
+            txt = resp["content"][0]["text"] if DIRECT else resp["choices"][0]["message"]["content"]
             v = extract_json(txt)
             if isinstance(v, dict) and "vuln" in v:
                 return bool(v["vuln"]), True
@@ -91,15 +111,21 @@ def main():
     ap.add_argument("--candidates", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--workers", type=int, default=4, help="конкурентных воркеров (SLA routerai/Sonnet)")
+    ap.add_argument("--direct", action="store_true",
+                    help="прямой api.anthropic.com (ANTHROPIC_API_KEY, кибербез-одобрен) вместо RouterAI")
     args = ap.parse_args()
-
-    if not KEY:
+    global DIRECT
+    DIRECT = args.direct
+    if DIRECT and not ANTHROPIC_KEY:
+        sys.exit("НЕТ ANTHROPIC_API_KEY (--direct)")
+    if not DIRECT and not KEY:
         sys.exit("НЕТ ROUTERAI_API_KEY (нужен gh auth + сеть; см. run_sonnet_label.sh)")
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     done = load_done(out_path)
-    print(f">>> АРБИТР = {MODEL} через {BASE} (независим от Стратега/deepseek)", flush=True)
+    route = f"DIRECT {ANTHROPIC_MODEL} @ api.anthropic.com" if DIRECT else f"{MODEL} @ {BASE}"
+    print(f">>> АРБИТР = {route} (независим от Стратега/deepseek)", flush=True)
     print(f"[sonnet-label] уже размечено: {len(done)}", file=sys.stderr, flush=True)
 
     cands = []
@@ -135,7 +161,7 @@ def main():
                    "weak_class": r["weak_class"], "repo": r.get("repo", ""),
                    "language": r.get("language", ""), "code": r.get("code", ""),
                    "vuln": bool(vuln), "parsed": parsed, "src": r.get("src", ""),
-                   "teacher": MODEL}
+                   "teacher": (ANTHROPIC_MODEL if DIRECT else MODEL)}
             with _io_lock:
                 w.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 w.flush()

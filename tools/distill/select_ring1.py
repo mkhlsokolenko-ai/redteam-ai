@@ -86,6 +86,9 @@ def main():
                     help="СВЕЖИЙ select_candidates по дефициту (НЕ candidates_distill — тот исчерпан)")
     ap.add_argument("--out", default="data/distill/ring1_target.jsonl")
     ap.add_argument("--recall-gate", type=float, default=0.5)
+    ap.add_argument("--classes", default="",
+                    help="явный список дефицит-классов через запятую (override v7b; для "
+                         "Кольца-1-lite без GPU, когда база занята тренью)")
     ap.add_argument("--cap", type=int, default=400, help="кап на класс (баланс)")
     ap.add_argument("--exclude", nargs="*", default=[
         "data/distill/verdicts_strateg.jsonl",
@@ -93,7 +96,11 @@ def main():
         "data/distill/verdicts_sonnet.jsonl"])
     args = ap.parse_args()
 
-    deficit, rec = deficit_classes(args.v7b, args.recall_gate)
+    if args.classes:
+        deficit = {c for c in args.classes.split(",") if c}; rec = {}
+        print(f"[ring1] дефицит ПЕРЕОПРЕДЕЛЁН вручную ({len(deficit)}): {sorted(deficit)}", file=sys.stderr)
+    else:
+        deficit, rec = deficit_classes(args.v7b, args.recall_gate)
     if not deficit:
         print("[ring1] дефицит-классов нет (7B закрыла recall) — Кольцо-1 не нужно.", file=sys.stderr)
         Path(args.out).write_text("", encoding="utf-8")
