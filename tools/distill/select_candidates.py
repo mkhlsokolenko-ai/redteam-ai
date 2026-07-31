@@ -113,7 +113,10 @@ def main():
     ap.add_argument("--cap-mid", type=int, default=500)
     ap.add_argument("--cap-lo", type=int, default=400)
     ap.add_argument("--max-size", type=int, default=12000, help="макс. размер файла (символов)")
+    ap.add_argument("--out", default=str(OUT),
+                    help="выходной jsonl (дефолт=candidates_distill; Кольцо-1 → candidates_ring1)")
     args = ap.parse_args()
+    out_path = Path(args.out)
 
     def cap_for(cls):
         return args.cap_hungry if cls in HUNGRY else args.cap_mid if cls in MID else args.cap_lo
@@ -158,14 +161,14 @@ def main():
                     kept_sha.add(sha)
                     break   # один кандидат — один класс (по первому слабому сигналу)
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     total = 0
-    with open(OUT, "w", encoding="utf-8") as w:
+    with open(out_path, "w", encoding="utf-8") as w:
         for cls in sorted(kept, key=lambda c: -len(kept[c])):
             for r in kept[cls]:
                 w.write(json.dumps(r, ensure_ascii=False) + "\n")
                 total += 1
-    print(f"[select] просканировано {scanned}, отобрано {total} кандидатов → {OUT}", file=sys.stderr)
+    print(f"[select] просканировано {scanned}, отобрано {total} кандидатов → {out_path}", file=sys.stderr)
     for cls in sorted(kept, key=lambda c: -len(kept[c])):
         print(f"  {cls:28s} {len(kept[cls]):5d}", file=sys.stderr)
 
