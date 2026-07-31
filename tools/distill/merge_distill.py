@@ -12,6 +12,10 @@ Red Team AI — ДИСТИЛЛЯЦИЯ Стадия 3: слияние подтв
   --mode positives : train = uniq(v3.1.1-train) + 244 позитива → re-rebalance
   --mode both      : + hard-negatives (vuln=false: weak-regex сработал, но ОБА судьи «нет»
                      → метка = coverage_scan БЕЗ weak_class = precision-золото), cap/класс
+  --mode consensus : ИСТОЧНИК = consensus_clean (Sonnet-арбитраж, §consensus_eval).
+                     GOLD→позитив (union-метка), HARDNEG-с-кодом→precision-негатив (arbiter-NEG).
+                     Объёмные both-NEG без кода пропускаются (их берёт mode both из --labeled).
+                     Это Фаза-2 дистилляции: 606 спорных, очищенных 3-м судьёй.
 
 Логику берём из билдера (SURFACE/to_sft/sha/rebalance_train/_safe/MAX_CODE) — паритет.
 
@@ -69,10 +73,24 @@ def load_val_keys(path: Path):
     return keys
 
 
+def load_consensus(path: Path):
+    """consensus_clean.jsonl (consensus_eval с Sonnet-арбитром): по строке (sha, tier,
+    weak_class, code?, ...). GOLD→позитив, HARDNEG→негатив. Часть HARDNEG (both-NEG) без
+    кода — merge их пропустит (объёмные hard-neg берём из --labeled в mode both)."""
+    if not path.exists():
+        sys.exit(f"нет consensus-файла: {path} (сначала py tools/distill/consensus_eval.py)")
+    for line in open(path, encoding="utf-8"):
+        line = line.strip()
+        if line:
+            yield json.loads(line)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["positives", "both"], required=True)
+    ap.add_argument("--mode", choices=["positives", "both", "consensus"], required=True)
     ap.add_argument("--verified", default="data/distill/candidates_verified.jsonl")
+    ap.add_argument("--consensus", default="data/distill/consensus_clean.jsonl",
+                    help="mode consensus: GOLD→позитив, HARDNEG(с кодом)→precision-негатив")
     ap.add_argument("--labeled", default="data/distill/candidates_labeled.jsonl")
     ap.add_argument("--base-train", default="data/training/surface_train.jsonl")
     ap.add_argument("--base-val", default="data/training/surface_val.jsonl")
@@ -95,65 +113,89 @@ def main():
     print(f"[merge] база train уник: {len(base_uniq)} (из {args.base_train}); "
           f"val ключей: {len(val_keys)}")
 
-    # --- позитивы (agree=true): union-метка ---
-    # k уже в train  → ДОПОЛНЯЕМ его метку {∪ weak_class} (мульти-лейбл, не теряем сигнал)
-    # k в val        → ПРОПУСК (иначе train/val-утечка → нечестный бенч)
-    # иначе          → новый пример
+    # общий контракт добавок (union-метка позитивов, антиутечка, code_norm):
+    #   k уже в train → ДОПОЛНЯЕМ метку {∪ weak_class}; k в val → ПРОПУСК; иначе новый пример.
     pos_add, pos_by, pos_aug, pos_leak = [], collections.Counter(), 0, 0
-    with open(args.verified, encoding="utf-8") as f:
-        for line in f:
-            r = json.loads(line)
-            if not r.get("agree"):
-                continue
-            code = code_norm(r.get("code"))
-            if not code:
-                continue
-            k = bd.sha(code)
-            if k in val_keys:
-                pos_leak += 1
-                continue
-            wc = r["weak_class"]
-            if wc in excl_pos:                      # диагностика: гасим подозрительные позитивы
-                continue
-            if k in key2idx:                        # уже в корпусе → union-дополнение метки
-                cls = base_uniq[key2idx[k]][1]
-                if wc not in cls:
-                    base_uniq[key2idx[k]][1] = sorted(set(cls) | {wc})
-                    pos_aug += 1
-                continue
-            surf = surface_of(code, r.get("file_path"), r.get("language"), r.get("repo"))
-            final = sorted(set(surf) | {wc})
-            seen.add(k)
-            pos_add.append((code, final))
-            pos_by[wc] += 1
-    print(f"[merge] +позитивов(новых): {len(pos_add)}  дополнено-в-train: {pos_aug}  "
-          f"val-утечек-отброшено: {pos_leak}  по классам: {dict(pos_by)}")
-
     neg_add, neg_by = [], collections.Counter()
-    if args.mode == "both":
-        # hard-negatives: vuln=false из Стадии 1, cap на класс, метка = coverage_scan (БЕЗ weak_class)
-        buckets = collections.defaultdict(list)
-        with open(args.labeled, encoding="utf-8") as f:
+
+    def add_positive(code, wc, file_path=None, language=None, repo=None):
+        """union-логика позитива (file_path/lang/repo нужны surface-детекторам, напр. b2c route)."""
+        nonlocal pos_aug, pos_leak
+        k = bd.sha(code)
+        if k in val_keys:
+            pos_leak += 1; return False
+        if wc in excl_pos:
+            return False
+        if k in key2idx:                        # уже в корпусе → union-дополнение метки
+            cls = base_uniq[key2idx[k]][1]
+            if wc not in cls:
+                base_uniq[key2idx[k]][1] = sorted(set(cls) | {wc}); pos_aug += 1
+            return False
+        surf = surface_of(code, file_path, language, repo)
+        seen.add(k); pos_add.append((code, sorted(set(surf) | {wc}))); pos_by[wc] += 1
+        return True
+
+    if args.mode == "consensus":
+        # ИСТОЧНИК = consensus_clean (Sonnet-арбитраж). GOLD→позитив, HARDNEG(с кодом)→precision-негатив.
+        nocode = collections.Counter(); gold = hardn = 0
+        for r in load_consensus(Path(args.consensus)):
+            tier = r.get("tier"); wc = r.get("weak_class")
+            code = code_norm(r.get("code"))
+            if tier == "GOLD":
+                gold += 1
+                if not code:
+                    nocode["GOLD"] += 1; continue
+                add_positive(code, wc, r.get("file_path"), r.get("language"), r.get("repo"))
+            elif tier == "HARDNEG":
+                hardn += 1
+                if not code:
+                    nocode["HARDNEG"] += 1; continue      # both-NEG без кода — объём берём из --labeled (mode both)
+                k = bd.sha(code)
+                if k in seen or k in val_keys:
+                    continue
+                surf = surface_of(code, r.get("file_path"), r.get("language"), r.get("repo"))
+                seen.add(k); neg_add.append((code, sorted(set(surf)))); neg_by[wc] += 1
+        print(f"[merge] consensus: GOLD={gold} HARDNEG={hardn}  без кода(пропущено, no silent): {dict(nocode)}")
+        print(f"[merge] +позитивов(новых): {len(pos_add)}  дополнено-в-train: {pos_aug}  "
+              f"val-утечек-отброшено: {pos_leak}  по классам: {dict(pos_by)}")
+        print(f"[merge] +hard-neg(precision, с кодом): {len(neg_add)}  по классам: {dict(neg_by)}")
+    else:
+        # --- позитивы (agree=true из verified): union-метка ---
+        with open(args.verified, encoding="utf-8") as f:
             for line in f:
                 r = json.loads(line)
-                if r.get("vuln"):
+                if not r.get("agree"):
                     continue
-                buckets[r.get("weak_class", "?")].append(r)
-        for cls in sorted(buckets):
-            random.shuffle(buckets[cls])
-            for r in buckets[cls][:args.hardneg_cap]:
                 code = code_norm(r.get("code"))
                 if not code:
                     continue
-                k = bd.sha(code)
-                if k in seen or k in val_keys:   # уже в train ИЛИ в val → пропуск (антиутечка)
-                    continue
-                surf = surface_of(code, r.get("file_path"), r.get("language"), r.get("repo"))
-                final = sorted(set(surf))   # weak_class НЕ добавляем — подтверждённо отсутствует
-                seen.add(k)
-                neg_add.append((code, final))
-                neg_by[cls] += 1
-        print(f"[merge] +hard-neg: {len(neg_add)}  по классам: {dict(neg_by)}")
+                add_positive(code, r["weak_class"], r.get("file_path"), r.get("language"), r.get("repo"))
+        print(f"[merge] +позитивов(новых): {len(pos_add)}  дополнено-в-train: {pos_aug}  "
+              f"val-утечек-отброшено: {pos_leak}  по классам: {dict(pos_by)}")
+
+        if args.mode == "both":
+            # hard-negatives: vuln=false из Стадии 1, cap на класс, метка = coverage_scan (БЕЗ weak_class)
+            buckets = collections.defaultdict(list)
+            with open(args.labeled, encoding="utf-8") as f:
+                for line in f:
+                    r = json.loads(line)
+                    if r.get("vuln"):
+                        continue
+                    buckets[r.get("weak_class", "?")].append(r)
+            for cls in sorted(buckets):
+                random.shuffle(buckets[cls])
+                for r in buckets[cls][:args.hardneg_cap]:
+                    code = code_norm(r.get("code"))
+                    if not code:
+                        continue
+                    k = bd.sha(code)
+                    if k in seen or k in val_keys:   # уже в train ИЛИ в val → пропуск (антиутечка)
+                        continue
+                    surf = surface_of(code, r.get("file_path"), r.get("language"), r.get("repo"))
+                    seen.add(k)
+                    neg_add.append((code, sorted(set(surf))))
+                    neg_by[cls] += 1
+            print(f"[merge] +hard-neg: {len(neg_add)}  по классам: {dict(neg_by)}")
 
     merged_uniq = base_uniq + pos_add + neg_add
     print(f"[merge] уник до ребаланса: {len(merged_uniq)} "
