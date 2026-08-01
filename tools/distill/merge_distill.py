@@ -93,6 +93,10 @@ def main():
                     help="mode consensus: GOLD→позитив, HARDNEG(с кодом)→precision-негатив")
     ap.add_argument("--ring1", default="",
                     help="Раунд A: влить Кольцо-1 (verdicts_sonnet_ring1.jsonl): vuln→поз, !vuln→precision-нег")
+    ap.add_argument("--pos-extra", default="",
+                    help="ФИКС Раунда A: через запятую verdict-файлы, из которых льём ТОЛЬКО "
+                         "позитивы (vuln=true), БЕЗ негативов (Кольцо-1 негативы задавили recall). "
+                         "Union-дедуп по sha. Пример: data/distill/verdicts_gpt.jsonl,...ring1.jsonl")
     ap.add_argument("--labeled", default="data/distill/candidates_labeled.jsonl")
     ap.add_argument("--base-train", default="data/training/surface_train.jsonl")
     ap.add_argument("--base-val", default="data/training/surface_val.jsonl")
@@ -174,6 +178,21 @@ def main():
                     surf = surface_of(code, r.get("file_path"), r.get("language"), r.get("repo"))
                     seen.add(k); neg_add.append((code, sorted(set(surf)))); neg_by[wc] += 1; r1n += 1
             print(f"[merge] Кольцо-1 влито: +поз(нов) {r1p}  +hard-neg {r1n}  (без кода {r1skip})")
+        # ДОП-ПОЗИТИВЫ (ФИКС Раунда A): union-позитивы из нескольких источников, БЕЗ негативов.
+        px = pxfiles = 0
+        for pf in [f for f in args.pos_extra.split(",") if f.strip()]:
+            pxfiles += 1
+            for r in load_consensus(Path(pf.strip())):
+                if not bool(r.get("vuln")):
+                    continue
+                code = code_norm(r.get("code"))
+                if not code or not r.get("weak_class"):
+                    continue
+                if add_positive(code, r["weak_class"], r.get("file_path"), r.get("language"), r.get("repo")):
+                    px += 1
+        if pxfiles:
+            print(f"[merge] +доп-позитивы (pos-only union из {pxfiles} файлов): {px} новых  "
+                  f"(дополнено-в-train учтено в pos_aug)")
         print(f"[merge] consensus: GOLD={gold} HARDNEG={hardn}  без кода(пропущено, no silent): {dict(nocode)}")
         print(f"[merge] +позитивов(новых): {len(pos_add)}  дополнено-в-train: {pos_aug}  "
               f"val-утечек-отброшено: {pos_leak}  по классам: {dict(pos_by)}")
