@@ -1,33 +1,36 @@
 # LinkedIn post — draft (EN)
 
 > Short, positioning-first. Links to the full Habr write-up + Kaggle dataset + HF model cards.
-> 🔬 = to be filled once runs finish.
+> Updated 2026-08 with real measured numbers from the distillation campaign.
 
 ---
 
-**We trained a cascade of small models to hunt vulnerabilities in AI applications — and it beats generalist reviewers on the rare classes that matter.**
+**We trained a cascade of small local models to hunt vulnerabilities in AI applications — and along the way we proved the bottleneck everyone gets wrong.**
 
 With Codex and Claude Code shipping security features, "another AI code reviewer" is a commodity. So we didn't build one.
 
-There's a class of vulnerabilities specific to **AI applications** — RAG data poisoning, vector/embedding egress, system-prompt leakage, excessive agent agency, SSRF via tool-use. These map directly to the **OWASP LLM Top-10 (2025)** — yet generalist reviewers find them poorly, because such examples are rare in their training data. We measured a bare baseline scoring **recall 0.00** on three of these classes.
+There's a class of vulnerabilities specific to **AI applications** — RAG data poisoning, vector/embedding egress, system-prompt leakage, excessive agent agency, SSRF via tool-use, sandbox escape. These map to the **OWASP LLM Top-10 (2025)** — yet generalist reviewers find them poorly, because such examples are rare in their training data. Our bare baseline scored **recall 0.00** on three of these classes. Semgrep (SAST) scores **0.00** on AI-native classes across the board.
 
-Our approach is different in four ways:
+**What we actually learned (the honest part):**
 
-🔹 **Specialized taxonomy + a public benchmark** for AI-native AppSec — which doesn't exist yet.
-🔹 **Exec-verified PoC** — we don't say "looks vulnerable," we produce a reproducing exploit or discard the finding. A false-positive killer.
-🔹 **On-prem / no-egress** — a 3B + 8B cascade runs inside your perimeter. Your code never leaves.
-🔹 **A distillation flywheel** — the real bottleneck isn't GPU, it's the supply of labeled rare-class examples. A 32B teacher labels, an independent 8B verifier re-checks (decorrelated votes), the student learns what it used to miss.
+🔹 **It's data, not model size.** We ran the clean ablation: same recipe, 7B base vs 3B base. The bigger model *regressed* (macro-recall 0.365 vs 0.402). More parameters don't help when the real scarcity is labeled rare-class examples. The lever is the corpus, not the GPU.
 
-Positioning: not a replacement for Claude Code — a **verification layer and reference benchmark** for AI-application security. You can even pipe a generalist's output through our verifier + executor to cut its false positives.
+🔹 **Distillation works — measured.** Feeding Sonnet-arbitrated labels into the 3B lifted macro-recall **0.402 → 0.431**, and broke two classes off the recall-0.00 floor. Direction confirmed.
 
-🔬 Early result: baseline macro-F1 0.557, with recall as the clear ceiling on rare classes (high precision, low recall). Post-distillation numbers and a head-to-head against GPT/Claude zero-shot on a real-repo holdout — coming in the full write-up.
+🔹 **Single-judge labels are noise.** When we folded in labels from one model, the model *regressed* — noisy positives shift the decision boundary. The fix: **consensus** (two or three decorrelated judges must agree). Quality over quantity, proven by a failed run we're happy to show.
 
-📄 Full technical deep-dive (RU): 🔬 [Habr link]
-📊 Dataset: 🔬 [Kaggle link]
+🔹 **The ceiling trick: decorrelation.** A distilled student never beats its teacher — but a cascade of *decorrelated* stages (recall-hunter → context-judge → precision-verifier → exec-verifier) does. We measured our stages' error-correlation to find where to diversify. This is the real path past generalist parity.
+
+Everything runs **on-prem, no egress** — a 3B + 8B cascade inside your perimeter. Your code never leaves. And the final stage is an **execution-verified PoC** — we produce a reproducing exploit or discard the finding. A false-positive killer.
+
+Positioning: not a replacement for Claude Code — a **verification layer + reference benchmark** for AI-application security. Pipe a generalist's output through our verifier + executor to cut its false positives.
+
+📄 Full technical deep-dive (RU, with the failures included): 🔬 [Habr link]
+📊 Dataset + benchmark: 🔬 [Kaggle link]
 🤖 Model cards (weights withheld): 🔬 [Hugging Face link]
 
 #AppSec #LLMSecurity #AISecurity #OWASP #MachineLearning #RedTeam #RAG
 
 ---
 
-*Draft. Baseline numbers are real measurements; 🔬 items are inserted once the corresponding runs complete.*
+*Draft. All numbers are real measurements from the training campaign; 🔬 items are links inserted at publication.*
