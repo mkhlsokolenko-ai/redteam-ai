@@ -91,6 +91,8 @@ def main():
     ap.add_argument("--verified", default="data/distill/candidates_verified.jsonl")
     ap.add_argument("--consensus", default="data/distill/consensus_clean.jsonl",
                     help="mode consensus: GOLD→позитив, HARDNEG(с кодом)→precision-негатив")
+    ap.add_argument("--ring1", default="",
+                    help="Раунд A: влить Кольцо-1 (verdicts_sonnet_ring1.jsonl): vuln→поз, !vuln→precision-нег")
     ap.add_argument("--labeled", default="data/distill/candidates_labeled.jsonl")
     ap.add_argument("--base-train", default="data/training/surface_train.jsonl")
     ap.add_argument("--base-val", default="data/training/surface_val.jsonl")
@@ -155,6 +157,23 @@ def main():
                     continue
                 surf = surface_of(code, r.get("file_path"), r.get("language"), r.get("repo"))
                 seen.add(k); neg_add.append((code, sorted(set(surf)))); neg_by[wc] += 1
+        # ВЛИВАНИЕ КОЛЬЦА-1 (Раунд A): новые Sonnet-судимые recall-gap кандидаты (не в пуле учителей).
+        r1p = r1n = r1skip = 0
+        if args.ring1 and Path(args.ring1).exists():
+            for r in load_consensus(Path(args.ring1)):
+                wc = r.get("weak_class"); code = code_norm(r.get("code"))
+                if not code:
+                    r1skip += 1; continue
+                if bool(r.get("vuln")):
+                    if add_positive(code, wc, r.get("file_path"), r.get("language"), r.get("repo")):
+                        r1p += 1
+                else:
+                    k = bd.sha(code)
+                    if k in seen or k in val_keys:
+                        continue
+                    surf = surface_of(code, r.get("file_path"), r.get("language"), r.get("repo"))
+                    seen.add(k); neg_add.append((code, sorted(set(surf)))); neg_by[wc] += 1; r1n += 1
+            print(f"[merge] Кольцо-1 влито: +поз(нов) {r1p}  +hard-neg {r1n}  (без кода {r1skip})")
         print(f"[merge] consensus: GOLD={gold} HARDNEG={hardn}  без кода(пропущено, no silent): {dict(nocode)}")
         print(f"[merge] +позитивов(новых): {len(pos_add)}  дополнено-в-train: {pos_aug}  "
               f"val-утечек-отброшено: {pos_leak}  по классам: {dict(pos_by)}")
