@@ -28,9 +28,16 @@ from sklearn.preprocessing import normalize
 MAXC = 12000  # окно кода (паритет с судьями)
 
 
-def load_gold():
-    """gold-якоря {class: [code,...]} из consensus GOLD + Кольцо-1 POS."""
+def load_gold(anchors_path=None):
+    """gold-якоря {class: [code,...]}. По умолчанию consensus GOLD + Кольцо-1 POS.
+    --anchors <файл>: любой jsonl {weak_class, code} (напр. consensus_bank = шире якорей,
+    ловит новые формы = anchor-broadening)."""
     g = collections.defaultdict(list)
+    if anchors_path:
+        for r in _iter(anchors_path):
+            if r.get("weak_class") and r.get("code"):
+                g[r["weak_class"]].append(r["code"][:MAXC])
+        return g
     for r in _iter("data/distill/consensus_clean.jsonl"):
         if r.get("tier") == "GOLD" and r.get("code"):
             g[r["weak_class"]].append(r["code"][:MAXC])
@@ -58,6 +65,8 @@ def main():
     ap.add_argument("--out", default="data/distill/gpt_target.jsonl")
     ap.add_argument("--topk", type=int, default=2000, help="макс кандидатов на класс")
     ap.add_argument("--min-sim", type=float, default=0.15, help="порог косинуса к центроиду")
+    ap.add_argument("--anchors", default="", help="jsonl-якоря {weak_class,code} (broadening: "
+                    "consensus_bank шире исходных → новые формы). Пусто=дефолт")
     ap.add_argument("--exclude", nargs="*", default=[
         "data/distill/verdicts_strateg.jsonl", "data/distill/verdicts_deepseek.jsonl",
         "data/distill/verdicts_sonnet.jsonl", "data/distill/verdicts_sonnet_ring1.jsonl"])
@@ -66,7 +75,7 @@ def main():
     vec = HashingVectorizer(n_features=2 ** 20, alternate_sign=False, norm="l2",
                             ngram_range=(1, 2), analyzer="word")
 
-    gold = load_gold()
+    gold = load_gold(args.anchors or None)
     classes = sorted(gold)
     rows = []
     for c in classes:
@@ -87,8 +96,9 @@ def main():
 
     # потоково БАТЧАМИ: держим топ-K на класс (min-heap по score). Векторизуем пачками,
     # скоры = M(B×D) @ CT(D×классы) → (B×классы), argmax по строке. Кратно быстрее по-файлово.
-    import heapq
+    import heapq, itertools
     heaps = {c: [] for c in classes}
+    ctr = itertools.count()   # уникальный тайбрейкер (дубли контента → одинаковый sha)
     scanned = 0
     BATCH = 1024
     buf = []  # (sha, meta, code)
@@ -110,9 +120,9 @@ def main():
                    "code": code, "gold_sim": round(best_s, 4)}
             h = heaps[best_c]
             if len(h) < args.topk:
-                heapq.heappush(h, (best_s, sha, rec))
+                heapq.heappush(h, (best_s, next(ctr), rec))
             elif best_s > h[0][0]:
-                heapq.heapreplace(h, (best_s, sha, rec))
+                heapq.heapreplace(h, (best_s, next(ctr), rec))
         buf.clear()
 
     for shard in sorted(glob.glob(args.pool)):
@@ -133,7 +143,7 @@ def main():
 
     out = []
     for c in classes:
-        for _s, _sha, rec in sorted(heaps[c], key=lambda x: -x[0]):
+        for _s, _c, rec in sorted(heaps[c], key=lambda x: -x[0]):
             out.append(rec)
     Path(args.out).write_text(
         "\n".join(json.dumps(r, ensure_ascii=False) for r in out) + ("\n" if out else ""),
