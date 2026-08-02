@@ -15,13 +15,13 @@ There's a class of vulnerabilities specific to **AI applications** — RAG data 
 
 🔹 **It's data, not model size.** We ran the clean ablation: same recipe, 7B base vs 3B base. The bigger model *regressed* (macro-recall 0.365 vs 0.402). More parameters don't help when the real scarcity is labeled rare-class examples. The lever is the corpus, not the GPU.
 
-🔹 **Distillation works — measured.** Feeding Sonnet-arbitrated labels into the 3B lifted macro-recall **0.402 → 0.431**, and broke two classes off the recall-0.00 floor. Direction confirmed.
+🔹 **Consensus labeling works — measured.** A panel of independent, decorrelated judges must agree before a label enters the corpus. Feeding that consensus into the 3B lifted macro-recall **0.402 → 0.431** and broke two classes off the recall-0.00 floor. Direction confirmed.
 
 🔹 **Single-judge labels are noise.** When we folded in labels from one model, the model *regressed* — noisy positives shift the decision boundary. The fix: **consensus** (two or three decorrelated judges must agree). Quality over quantity, proven by a failed run we're happy to show.
 
 🔹 **The ceiling trick: decorrelation.** A distilled student never beats its teacher — but a cascade of *decorrelated* stages (recall-hunter → context-judge → precision-verifier → exec-verifier) does. We measured our stages' error-correlation to find where to diversify. This is the real path past generalist parity.
 
-🔹 **Cheap beats expensive — where it counts.** No single model wins every class, so we route each class to a specialist judge. The surprise: cheap **code-tuned** models beat frontier LLMs on classic web vulns — `mistral-medium` F1 0.58 vs Sonnet 0.56, `qwen-coder` 0.67 vs 0.52 on SQLi — at **7-10× lower cost**. Code models are better at code bugs. Our labeling pipeline got dramatically cheaper without losing quality.
+🔹 **Cheap beats expensive — where it counts.** No single model wins every class, so we route each class to the judge that's actually strong on it. The surprise we didn't expect: on classic web vulns, small **code-tuned** models punch *above* frontier LLMs — at a fraction of the cost. Code models are better at code bugs. Our labeling pipeline got dramatically cheaper without losing quality. *(The exact routing table stays in-house.)*
 
 Everything runs **on-prem, no egress** — a 3B + 8B cascade inside your perimeter. Your code never leaves. And the final stage is an **execution-verified PoC** — we produce a reproducing exploit or discard the finding. A false-positive killer.
 

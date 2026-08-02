@@ -107,3 +107,7 @@ docs/Red-Team-AI_repo-candidates-scored.csv
 data/ab_test/eval-*.json
 data/ab_test/perclass_experiment.txt
 data/ab_test/*_verdicts*.json
+
+# Транзитные per-class рабочие папки консенсус-роутера (wide/conf сырьё) — регенерируются;
+# консенсус-РЕЗУЛЬТАТ сохранён в consensus_bank.jsonl + _diag_recovery.jsonl
+data/distill/_route_*/

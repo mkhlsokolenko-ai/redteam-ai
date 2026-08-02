@@ -1,0 +1,33 @@
+{"key": "8f6753f89d588f65de9517ca06c5425526ffdfaad3b718fdd3c231d1b5f51377", "gen": "```json\n{\"classes\": [\"b1_missing_rls\", \"b2_idor\"]}\n```"}
+{"key": "a7bb4fff254cbf476c53b0b6b3111752223575fc8534bc2996aee8c469fe29ef", "gen": "```json\n{\"classes\": [\"b3_service_role_client\"]}\n```"}
+{"key": "05ce9d7d488036b6218a650ddf6a4c9c2204c08789bd0231f7153ef0a4627f1e", "gen": "```json\n{\"classes\": [\"a3_sqli\", \"b3_service_role_client\"]}\n```"}
+{"key": "f351a2eeac80ba1d1474ce1a8015951649240fb7683b5eb0ec26e1912fa2c859", "gen": "```json\n{\"classes\": [\"a3_sqli\"]}\n```"}
+{"key": "46da809fcf2cc6b1176e1ec0bbf06147153c92adb9ae7b422321a85a34e3311f", "gen": "```json\n{\"classes\": []}\n```"}
+{"key": "8afee0ea459d40bf25d2b2679a21a2449472bfe4a881615508715556f884fd2e", "gen": "```json\n{\"classes\": [\"a3_sqli\"]}\n```"}
+{"key": "62cb3bc5b5666a5c728c9824e724bb1dfc89b5810039cc24106d58fb41b77da7", "gen": "```json\n{\"classes\": []}\n```"}
+{"key": "79a616d214d9f37423104666a0b09444c80ffc3c40630484eb51ef9744bd74ab", "gen": "```json\n{\"classes\": [\"b2_idor\"]}\n```"}
+{"key": "b1390efbef6d837ebd18bb5f6c2e371e7e00b2fa198739380464eab6782ead9d", "gen": "```json\n{\"classes\": [\"a5_cmdi\"]}\n```"}
+{"key": "2e1be837ef2f0bd28a14ad98409ce0784edd96bee0047f3e272125704a67c47c", "gen": "```json\n{\"classes\": []}\n```"}
+{"key": "b1ce1c2742c933f434bd3bdac7bba82f8ab4e8f3fb50307d21b34755a25233c7", "gen": "```json\n{\"classes\": []}\n```"}
+{"key": "f4083a123b123c93f81e8183453169f7aa2c67d76a091300af056e20260f273e", "gen": "```json\n{\"classes\": []}\n```"}
+{"key": "001075f7b39be311863f7f8ab3442ea1fe638aebc6fe4939fb302799efe39d6a", "gen": "```json\n{\"classes\": [\"b2_idor\"]}\n```"}
+{"key": "08c61346f09b4a785f9033923471c53ab2b275529b2dcb094f54eae1e0186629", "gen": "```json\n{\"classes\": []}\n```"}
+{"key": "af3cb477e8abdceea29e94d26362abb20bab9c46b28a4d3e0b6d96f42259507b", "gen": "```json\n{\"classes\": []}\n```"}
+{"key": "c882796c208201285c8fc611dc16cbb4d55750137df9fb1de8aa6cd8a831aea2", "gen": "```json\n{\"classes\": [\"b2_idor\"]}\n```"}
+{"key": "c10a3a5c57d0e46205bb512649c97cbfd66f6ccb083e90758d009d4f35641357", "gen": "```json\n{\"classes\": []}\n```"}
+{"key": "aeeaf68e26630b2b9165ca52b31446afd2928624007162fa5e4ba575b2f38d82", "gen": "```json\n{\"classes\": [\"b2_idor\"]}\n```"}
+{"key": "667e759f7c3f892b1e56857eaf81f39c016b49e15754b8fa7c7035ece9eb885b", "gen": "```json\n{\"classes\": [\"a3_sqli\"]}\n```"}
+{"key": "04127f5dd1a4b48b7136af047310ce1b0c02866beab78d9f846ec09544425255", "gen": "```json\n{\"classes\": [\"a3_sqli\", \"b2_idor\"]}\n```"}
+{"key": "aa5b4cd344a334c0f7725f57df8b4b5ba26f931365f7c4c34425a10c12393586", "gen": "```json\n{\"classes\": [\"b2_idor\"]}\n```"}
+{"key": "26bc4bfd3ea92ae2e2f81283ac7c42ead523bd87fe0b537c076b7cb6d4719c49", "gen": "```json\n{\"classes\": [\"b1_missing_rls\"]}\n```"}
+{"key": "41349141940cc377e2441ea24c8971b06ca99ba6be902ce13129df1265a61337", "gen": "```json\n{\"classes\": [\"b2_idor\", \"b2c_route_no_auth\"]}\n```"}
+{"key": "a735d20228f3630acd388b3e86e550c2061c8039e3e68e80bd609ec7a9be9f54", "gen": "```json\n{\"classes\": [\"b2c_route_no_auth\"]}\n```"}
+{"key": "06158880bedea39839b2dc6feefdc7068f2c2cd0c95764e81903bb6d6044d1dd", "gen": "```json\n{\"classes\": [\"b2_idor\"]}\n```"}
+{"key": "2097a915a3a94a19e9ed660fb1873e7549f08bcedc5b38ef572726828e70ffe1", "gen": "```json\n{\"classes\": [\"b2c_route_no_auth\"]}\n```"}
+{"key": "3cedbf39c5813b8e952d39d693ca2ce979811c39850550fa577c9dfc8cebea8e", "gen": "```json\n{\"classes\": [\"b2_idor\", \"b2c_route_no_auth\"]}\n```"}
+{"key": "316f5a6fb7983cd012136dc01d7a99ee34d8d68d6dffc9aec25f707336d9d1e8", "gen": "```json\n{\"classes\": [\"b2c_route_no_auth\", \"b1_missing_rls\"]}\n```"}
+{"key": "fd57be6d7e68c51610d7583b39f22747a868db70accff31371ed4a913dcf719a", "gen": "```json\n{\"classes\": [\"b2c_route_no_auth\"]}\n```"}
+{"key": "1dad1dddcdc0c9ab301a293dd9ec46501c5a0701f59a1af92430ac8ddf4bafe6", "gen": "```json\n{\"classes\": [\"b2_idor\", \"b2c_route_no_auth\"]}\n```"}
+{"key": "83442ac04f9a7e05845a0944333fc3df0a6506c6996275b2e4d247439c623fc3", "gen": "```json\n{\"classes\": [\"b2c_route_no_auth\"]}\n```"}
+{"key": "eb97e27fe1665e8de310e73039a1591a18546ec2198f3731323ce8206ccf79f7", "gen": "```json\n{\"classes\": [\"b2c_route_no_auth\"]}\n```"}
+{"key": "a5e732cd529997b5422189482e048564d87ff720bf76cf43c522c6584d6983a4", "gen": "```json\n{\"classes\": [\"b2c_route_no_auth\"]}\n```"}

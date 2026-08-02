@@ -81,7 +81,12 @@ def main():
     ap.add_argument("--tag", required=True)
     ap.add_argument("--min-sim", type=float, default=0.0, help="фильтр gold_sim (0=все)")
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--wide", default="", help="ФОРС wide-модель для ВСЕХ классов (минуя ROUTE); "
+                    "для диагност-теста пересуда DeepSeek-негативов НЕ-DeepSeek-парой")
+    ap.add_argument("--confirm", default="", help="ФОРС confirm-модель для всех классов")
+    ap.add_argument("--bank", default=BANK, help="куда писать консенсус (тест -> отдельный файл)")
     args = ap.parse_args()
+    bank_path = args.bank
     if not os.environ.get("ROUTERAI_API_KEY"):
         sys.exit("нет ROUTERAI_API_KEY")
 
@@ -103,6 +108,10 @@ def main():
     consensus = []
     for cls, rows in sorted(by_cls.items(), key=lambda x: -len(x[1])):
         wide, conf = ROUTE[cls]
+        if args.wide:
+            wide = args.wide
+        if args.confirm:
+            conf = args.confirm
         cf = tmp / f"{cls}_cand.jsonl"
         cf.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8")
         wv = tmp / f"{cls}_wide.jsonl"; cv = tmp / f"{cls}_conf.jsonl"
@@ -125,17 +134,17 @@ def main():
         consensus += cons
         print(f"  КОНСЕНСУС {cls}: {len(cons)} (wide {len(wpos)} → confirm {len(cons)})", flush=True)
 
-    # union-дедуп в банк
-    seen = set(load(BANK))
+    # union-дедуп в банк (или тест-файл)
+    seen = set(load(bank_path))
     new = [c for c in consensus if c["sha"] not in seen]
-    with open(BANK, "a", encoding="utf-8") as w:
+    with open(bank_path, "a", encoding="utf-8") as w:
         for c in new:
             w.write(json.dumps(c, ensure_ascii=False) + "\n")
     by = collections.Counter(c["weak_class"] for c in new)
-    print(f"\n[route:{args.tag}] КОНСЕНСУС всего: {len(consensus)}  НОВЫХ в банк: {len(new)}")
+    print(f"\n[route:{args.tag}] КОНСЕНСУС всего: {len(consensus)}  НОВЫХ: {len(new)} -> {bank_path}")
     for c, n in by.most_common():
         print(f"    {c:24s} {n}")
-    print(f"[route:{args.tag}] БАНК ВСЕГО: {len(seen) + len(new)}")
+    print(f"[route:{args.tag}] ФАЙЛ ВСЕГО: {len(seen) + len(new)}")
 
 
 if __name__ == "__main__":
