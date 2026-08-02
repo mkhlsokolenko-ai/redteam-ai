@@ -22,30 +22,37 @@ from __future__ import annotations
 import argparse, json, os, subprocess, sys, collections
 from pathlib import Path
 
-# model-id RouterAI + порядок по цене ($/вызов): qwen2507 .0002 < deepseek .0008 <
-# glm5 .0016 < gemini .0035 < gpt .0048 < sonnet .0080
-QWEN="qwen/qwen3-235b-a22b-2507"; DS="deepseek/deepseek-chat"; GLM="z-ai/glm-5"
+# model-id RouterAI. Цена $/вызов: qwen2507 .0002 < qwen-coder/codestral/deepseek .0008 <
+# mistral-med .0011 < glm5 .0016 < gemini .0035 < gpt .0048 < sonnet .0080.
+# ОТКРЫТИЕ (2026-08): дешёвые КОД-специалисты бьют фронтир на КЛАССИКЕ (mistral-med 0.58 >
+# Sonnet 0.56; qwen-coder SQLi 0.67 > Sonnet 0.52) — за 7-10× меньше. Классика больше НЕ
+# нужна дорогим Sonnet/GPT. glm-4.6/4.7-flash = мусор (0.06, не парсят JSON) — исключены.
+QWEN="qwen/qwen3-235b-a22b-2507"; QWENC="qwen/qwen3-coder"; DS="deepseek/deepseek-chat"
+MIS="mistralai/mistral-medium-3.1"; COD="mistralai/codestral-2508"; GLM="z-ai/glm-5"
 GEM="google/gemini-2.5-pro"; GPT="openai/gpt-5.2-chat"; SON="anthropic/claude-sonnet-4.6"
 
-# class -> (wide=дешевле, confirm=дороже) из top-2 по held-out F1
+# class -> (wide=дешёвый, confirm=декоррелир.+точный). Пары cross-family (разные семьи =
+# разные слепые зоны). Классика — код-специалисты, AI-native — дешёвый wide + фронтир confirm.
 ROUTE = {
-    "a3_sqli":                (GPT, SON),   # классика: Sonnet 0.52 + GPT 0.31 (DeepSeek слеп)
-    "a5_cmdi":                (GPT, SON),   # Sonnet 0.40 + GPT 0.31
-    "b2_idor":                (GEM, SON),   # Gemini 0.48 + Sonnet 0.41
-    "d5_sysprompt_leak":      (GPT, SON),   # GPT 0.88 + Sonnet 0.80
-    "b1_missing_rls":         (QWEN, GLM),  # GLM 0.88 + Qwen 0.80
-    "b2c_route_no_auth":      (QWEN, DS),   # DeepSeek 0.76 + Qwen 0.71
-    "b3_service_role_client": (GPT, SON),   # GPT 0.88 + Sonnet 0.78
-    "b5_prompt_injection":    (DS, GLM),    # DeepSeek 0.62 + GLM 0.60
-    "b7_agent_tools":         (DS, GPT),    # GPT 0.78 + DeepSeek 0.71
-    "b8_sandbox_escape":      (DS, GLM),    # GLM 0.75 + DeepSeek 0.67
-    "c1_embed_egress":        (GPT, SON),   # Sonnet 0.80 + GPT 0.80
-    "c2_vector_egress":       (GLM, GEM),   # Gemini 0.80 + GLM 0.80
-    "c3_cloud_misconfig":     (QWEN, GEM),  # Gemini 0.79 + Qwen 0.76
-    "c5_public_share":        (QWEN, SON),  # Qwen 0.63 + Sonnet 0.57
-    "d2_ssrf":                (DS, GLM),    # DeepSeek 0.61 + GLM 0.58
-    "d3_rag_ingest":          (QWEN, DS),   # DeepSeek 0.71 + Qwen 0.61
-    "d4_insecure_output":     (GEM, GPT),   # Gemini 0.75 + GPT 0.57
+    # КЛАССИКА — дешёвые код-специалисты (бьют фронтир!), Qwen×Mistral cross-family
+    "a3_sqli":                (QWENC, MIS),  # qwen-coder 0.67 + mistral 0.55
+    "a5_cmdi":                (MIS, GPT),    # mistral 0.44 + gpt 0.31 (Mistral×OpenAI)
+    "b2_idor":                (MIS, GEM),    # mistral 0.64 + gemini 0.48 (Mistral×Google)
+    "b2c_route_no_auth":      (COD, QWENC),  # codestral 0.89 + qwen-coder 0.84
+    # AI-native — дешёвый wide + декоррелир. confirm (cross-family)
+    "b1_missing_rls":         (QWEN, GLM),   # qwen 0.80 + glm 0.88
+    "b3_service_role_client": (QWEN, GPT),   # qwen 0.78 + gpt 0.88 (дёшево vs Sonnet)
+    "b5_prompt_injection":    (DS, GLM),     # deepseek 0.62 + glm 0.60
+    "b7_agent_tools":         (DS, GPT),     # deepseek 0.71 + gpt 0.78
+    "b8_sandbox_escape":      (DS, GLM),     # deepseek 0.67 + glm 0.75
+    "c1_embed_egress":        (QWEN, GPT),   # qwen 0.70 + gpt 0.80 (дёшево vs Sonnet)
+    "c2_vector_egress":       (GLM, GEM),    # glm 0.80 + gemini 0.80
+    "c3_cloud_misconfig":     (QWEN, GEM),   # qwen 0.76 + gemini 0.79
+    "c5_public_share":        (QWEN, SON),   # qwen 0.63 + sonnet 0.57
+    "d2_ssrf":                (DS, GLM),     # deepseek 0.61 + glm 0.58
+    "d3_rag_ingest":          (QWEN, DS),    # qwen 0.61 + deepseek 0.71
+    "d4_insecure_output":     (GEM, GPT),    # gemini 0.75 + gpt 0.57
+    "d5_sysprompt_leak":      (DS, GPT),     # deepseek 0.75 + gpt 0.88 (дёшево-wide vs Sonnet)
 }
 BANK = "data/distill/consensus_bank.jsonl"
 
