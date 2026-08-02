@@ -21,6 +21,8 @@ There's a class of vulnerabilities specific to **AI applications** — RAG data 
 
 🔹 **The ceiling trick: decorrelation.** A distilled student never beats its teacher — but a cascade of *decorrelated* stages (recall-hunter → context-judge → precision-verifier → exec-verifier) does. We measured our stages' error-correlation to find where to diversify. This is the real path past generalist parity.
 
+🔹 **Cheap beats expensive — where it counts.** No single model wins every class, so we route each class to a specialist judge. The surprise: cheap **code-tuned** models beat frontier LLMs on classic web vulns — `mistral-medium` F1 0.58 vs Sonnet 0.56, `qwen-coder` 0.67 vs 0.52 on SQLi — at **7-10× lower cost**. Code models are better at code bugs. Our labeling pipeline got dramatically cheaper without losing quality.
+
 Everything runs **on-prem, no egress** — a 3B + 8B cascade inside your perimeter. Your code never leaves. And the final stage is an **execution-verified PoC** — we produce a reproducing exploit or discard the finding. A false-positive killer.
 
 Positioning: not a replacement for Claude Code — a **verification layer + reference benchmark** for AI-application security. Pipe a generalist's output through our verifier + executor to cut its false positives.
