@@ -30,7 +30,7 @@ try:
 except Exception:
     pass
 
-MODEL = "Qwen/Qwen2.5-Coder-3B-Instruct"
+MODEL = __import__("os").environ.get("HOUND_BASE", "Qwen/Qwen2.5-Coder-3B-Instruct")  # база из env (7B/Mistral-бенчи)
 # фолбэк-SYSTEM (совпадает с корпусом); по умолчанию берём байт-в-байт из --sys-ref
 SYS_FALLBACK = ('Ты — детектор ПОВЕРХНОСТИ уязвимостей в vibe-coded коде. По фрагменту '
                 'определи, какие классы уязвимой поверхности в нём присутствуют (не '

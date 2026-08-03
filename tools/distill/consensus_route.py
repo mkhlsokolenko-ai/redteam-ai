@@ -36,12 +36,12 @@ GEM="google/gemini-2.5-pro"; GPT="openai/gpt-5.2-chat"; SON="anthropic/claude-so
 ROUTE = {
     # КЛАССИКА — дешёвые код-специалисты (бьют фронтир!), Qwen×Mistral cross-family
     "a3_sqli":                (QWENC, MIS),  # qwen-coder 0.67 + mistral 0.55
-    "a5_cmdi":                (MIS, GPT),    # mistral 0.44 + gpt 0.31 (Mistral×OpenAI)
+    "a5_cmdi":                (MIS, QWENC),  # mistral 0.44 + qwen-coder (Track2: дёшево-код, не GPT)
     "b2_idor":                (MIS, GEM),    # mistral 0.64 + gemini 0.48 (Mistral×Google)
     "b2c_route_no_auth":      (COD, QWENC),  # codestral 0.89 + qwen-coder 0.84
     # AI-native — дешёвый wide + декоррелир. confirm (cross-family)
     "b1_missing_rls":         (QWEN, GLM),   # qwen 0.80 + glm 0.88
-    "b3_service_role_client": (QWEN, GPT),   # qwen 0.78 + gpt 0.88 (дёшево vs Sonnet)
+    "b3_service_role_client": (QWENC, COD),  # qwen-coder + codestral (Track2: signature=код-пара, не GPT)
     "b5_prompt_injection":    (DS, GLM),     # deepseek 0.62 + glm 0.60
     "b7_agent_tools":         (DS, GPT),     # deepseek 0.71 + gpt 0.78
     "b8_sandbox_escape":      (DS, GLM),     # deepseek 0.67 + glm 0.75

@@ -24,6 +24,9 @@ data/candidates/raw-repos*.jsonl
 data/analysis/b2c_sample.jsonl
 # Синтетика регенерируется из tools/synthetic/generate_synthetic.py (seeds в туле).
 data/synthetic/
+# Крупные промежуточные re-judge дампы (провенанс consensus_bank, ~55M) — на диске/боксе, не в git.
+data/distill/rejudge_natural.jsonl
+data/distill/rejudge_override.jsonl
 
 # === Python ===
 __pycache__/

@@ -15,7 +15,10 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 from peft import LoraConfig
 from trl import SFTTrainer, SFTConfig
 
-MODEL = "Qwen/Qwen2.5-Coder-3B-Instruct"
+import os
+# База параметризуется через env HOUND_BASE (дефолт = Qwen-3B baseline → honest ablation).
+# Смена базы (напр. Mistral-7B) = ЕДИНСТВЕННАЯ переменная при неизменных корпусе/гиперпараметрах.
+MODEL = os.environ.get("HOUND_BASE", "Qwen/Qwen2.5-Coder-3B-Instruct")
 
 
 def load(p): return [json.loads(l) for l in open(p, encoding="utf-8")]
@@ -29,6 +32,9 @@ def main():
     ap.add_argument("--val", default="data/training/surface_val.jsonl")
     ap.add_argument("--out", default="hound-surface-adapter", help="каталог адаптера")
     ap.add_argument("--eval-out", default="eval-surface.json")
+    ap.add_argument("--epochs", type=float, default=5, help="эпох (5=baseline; 2-3 против переобуч/precision-коллапса)")
+    ap.add_argument("--lora-r", type=int, default=32, help="LoRA rank (v3.1.1 baseline=16!)")
+    ap.add_argument("--lora-alpha", type=int, default=64, help="LoRA alpha (v3.1.1 baseline=32!)")
     args = ap.parse_args()
     tr = load(args.train)
     va = load(args.val)
@@ -41,7 +47,7 @@ def main():
     model = AutoModelForCausalLM.from_pretrained(
         MODEL, dtype=torch.bfloat16, device_map="auto", attn_implementation="sdpa")
 
-    lora = LoraConfig(r=32, lora_alpha=64, lora_dropout=0.05, task_type="CAUSAL_LM",
+    lora = LoraConfig(r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=0.05, task_type="CAUSAL_LM",
                       target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
                                       "gate_proj", "up_proj", "down_proj"])
     # 96ГБ Blackwell + 3B LoRA → VRAM в избытке. Ускорение БЕЗ смены динамики обучения:
@@ -49,7 +55,7 @@ def main():
     #  - per_device 4→8: крупнее/меньше форвардов → лучше утилизация GPU (была ~32%);
     #  - gradient_checkpointing OFF: не нужен при таком запасе VRAM, снимает ~25-30% пересчёта;
     #  - dataloader_num_workers: 16 простаивавших ядер EPYC кормят GPU без затыка.
-    cfg = SFTConfig(output_dir=args.out + "-ckpt", num_train_epochs=5,
+    cfg = SFTConfig(output_dir=args.out + "-ckpt", num_train_epochs=args.epochs,
                     per_device_train_batch_size=8, gradient_accumulation_steps=1,
                     learning_rate=2e-4, warmup_ratio=0.03, lr_scheduler_type="cosine",
                     bf16=True, logging_steps=25, save_strategy="epoch",

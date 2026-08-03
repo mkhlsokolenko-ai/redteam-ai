@@ -103,10 +103,15 @@ def main():
     ap.add_argument("--out-train", required=True)
     ap.add_argument("--out-val", required=True)
     ap.add_argument("--hardneg-cap", type=int, default=200, help="макс hard-neg на класс (mode both)")
+    ap.add_argument("--pos-cap", type=int, default=0, help="макс консенсус-позитивов НА КЛАСС из "
+                    "--pos-extra (0=без капа). БАЛАНС: над-представл. b2 не давит тонкие; срез "
+                    "репрезентативный (shuffle seeded), не first-N")
     ap.add_argument("--exclude-pos-classes", default="",
                     help="через запятую: НЕ лить дистилл-ПОЗИТИВЫ этих weak_class (диагностика "
                          "регресса: подозрительные метки убираем, hard-neg по классу остаётся)")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--no-rebalance", action="store_true", help="DIVERSITY-ONLY: не апсемплить "
+                    "редкие дублями (дубли раздувают prior→over-predict→precision-коллапс)")
     args = ap.parse_args()
     excl_pos = {c for c in args.exclude_pos_classes.split(",") if c}
     if excl_pos:
@@ -180,19 +185,27 @@ def main():
             print(f"[merge] Кольцо-1 влито: +поз(нов) {r1p}  +hard-neg {r1n}  (без кода {r1skip})")
         # ДОП-ПОЗИТИВЫ (ФИКС Раунда A): union-позитивы из нескольких источников, БЕЗ негативов.
         px = pxfiles = 0
+        # собираем все pos-extra записи → per-class КАП (баланс: над-представл. b2 не давит тонкие).
+        # Срез РЕПРЕЗЕНТАТИВНЫЙ (shuffle, seed задан выше стр.115), НЕ first-N (урок стратификации).
+        px_by_cls = collections.defaultdict(list)
         for pf in [f for f in args.pos_extra.split(",") if f.strip()]:
             pxfiles += 1
             for r in load_consensus(Path(pf.strip())):
-                if not bool(r.get("vuln")):
-                    continue
-                code = code_norm(r.get("code"))
-                if not code or not r.get("weak_class"):
-                    continue
-                if add_positive(code, r["weak_class"], r.get("file_path"), r.get("language"), r.get("repo")):
+                if bool(r.get("vuln")) and code_norm(r.get("code")) and r.get("weak_class"):
+                    px_by_cls[r["weak_class"]].append(r)
+        px_kept = {}
+        for cls in sorted(px_by_cls):
+            recs = px_by_cls[cls]
+            if args.pos_cap and len(recs) > args.pos_cap:
+                random.shuffle(recs)
+                recs = recs[:args.pos_cap]
+            for r in recs:
+                if add_positive(code_norm(r.get("code")), cls, r.get("file_path"), r.get("language"), r.get("repo")):
                     px += 1
+            px_kept[cls] = len(recs)
         if pxfiles:
-            print(f"[merge] +доп-позитивы (pos-only union из {pxfiles} файлов): {px} новых  "
-                  f"(дополнено-в-train учтено в pos_aug)")
+            print(f"[merge] +доп-позитивы (pos-only union из {pxfiles} файлов, cap/класс="
+                  f"{args.pos_cap or 'нет'}): {px} новых; срез по классам: {px_kept}")
         print(f"[merge] consensus: GOLD={gold} HARDNEG={hardn}  без кода(пропущено, no silent): {dict(nocode)}")
         print(f"[merge] +позитивов(новых): {len(pos_add)}  дополнено-в-train: {pos_aug}  "
               f"val-утечек-отброшено: {pos_leak}  по классам: {dict(pos_by)}")
@@ -239,7 +252,11 @@ def main():
     print(f"[merge] уник до ребаланса: {len(merged_uniq)} "
           f"(база {len(base_uniq)} +поз {len(pos_add)} +нег {len(neg_add)})")
 
-    train = bd.rebalance_train(merged_uniq)
+    if args.no_rebalance:
+        print("[merge] --no-rebalance: DIVERSITY-ONLY (без дубль-апсемпла редких — против over-predict)")
+        train = list(merged_uniq)
+    else:
+        train = bd.rebalance_train(merged_uniq)
     random.shuffle(train)
 
     if args.dry_run:

@@ -200,7 +200,13 @@ def main():
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--max-len", type=int, default=4096)
     ap.add_argument("--max-new", type=int, default=24)
+    ap.add_argument("--strateg-adapter", default="", help="переопределить Стратег-адаптер (напр. "
+                    "data/models/strateg-32b-adapter-v2gpt для декоррелир. GPT-судьи)")
     args = ap.parse_args()
+    if args.strateg_adapter:
+        global STRATEG_ADAPTER
+        STRATEG_ADAPTER = args.strateg_adapter
+        print(f"[phase2] Стратег-адаптер override: {STRATEG_ADAPTER}", flush=True)
 
     if args.stage == "assemble":
         assemble(args.inp, args.out); return

@@ -92,9 +92,9 @@ def is_noise(repo: str, file_path: str) -> str | None:
     return None
 
 
-def load_traces() -> list[dict]:
+def load_traces(trace_glob=TRACE_GLOB) -> list[dict]:
     recs, seen = [], set()
-    for f in sorted(set(glob.glob(TRACE_GLOB))):
+    for f in sorted(set(glob.glob(trace_glob))):
         for line in open(f, encoding="utf-8"):
             line = line.strip()
             if not line:
@@ -160,11 +160,16 @@ def main():
     ap.add_argument("--keep-noise", action="store_true", help="НЕ фильтровать (аудит-режим)")
     ap.add_argument("--cap-per-class", type=int, default=0, help="0=без капа; иначе ограничить класс")
     ap.add_argument("--val-frac", type=float, default=0.15)
+    ap.add_argument("--traces-glob", default=TRACE_GLOB, help="glob позитив-трейсов. Для "
+                    "ПЕРЕДИСТИЛЛЯЦИИ (декорреляция) = только чужой учитель, напр. "
+                    "data/training/strateg_traces_bank.jsonl (не смешивать со старыми Qwen-трейсами)")
+    ap.add_argument("--out-train", default="strateg_train.jsonl", help="имя train-файла в data/training/")
+    ap.add_argument("--out-val", default="strateg_val.jsonl", help="имя val-файла (baseline не затирать)")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     random.seed(42)
 
-    recs = load_traces()
+    recs = load_traces(args.traces_glob)
     negs = load_neg_traces()
     print(f"уникальных CONFIRMED-трейсов (позитивы): {len(recs)} | REFUTED-трейсов (негативы): {len(negs)}")
     recs = recs + negs
@@ -219,8 +224,8 @@ def main():
                 ex = to_sft(r)
                 f.write(json.dumps({"messages": ex["messages"]}, ensure_ascii=False) + "\n")
 
-    dump("strateg_train.jsonl", train)
-    dump("strateg_val.jsonl", val)
+    dump(args.out_train, train)
+    dump(args.out_val, val)
 
     n_neg = sum(1 for r in clean if r.get("_neg"))
     n_pos = len(clean) - n_neg
