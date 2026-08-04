@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""
+Red Team AI — 👁 АРГУС / HARVEST: непрерывный сбор РЕАЛЬНЫХ подтверждённых находок.
+
+Роль в маховике: широта классов для Мутанта. Сид-пул Мутанта тонкий (Экзекьютер на паре
+prod-репо дал b8/d3/d4) — Аргус его расширяет, прогоняя ПОТОК реальных репо через
+Semgrep Layer-0 → Экзекьютер и собирая confirmed real-seeds с lineage.
+
+Поток (без GPU в этом процессе — судит РАЗВЁРНУТЫЙ Экзекьютер по HTTP):
+  1) кандидаты: либо готовый Semgrep-json (--findings), либо скан каталога (--scan DIR)
+     кастомными правилами tools/semgrep-rules/ (greenfield AI-native).
+  2) для каждого уник (path,class): enclosing-функция (tree-sitter).
+  3) POST {class, code} → серв Экзекьютера (/executor) → exploitable?
+  4) exploitable=true → append в confirmed_seeds.jsonl с lineage (repo/path/line/class/ref),
+     дедуп против уже собранного. Эти сиды кормят Мутанта (mutant_exec.py --confirmed).
+
+Экзекьютер — РАЗВЁРНУТЫЙ сервис (serve_executor.py, :8904): Аргус не грузит модель,
+масштабируется параллельно, работает с любым выбранным судьёй (Mistral/Seed).
+
+Запуск:
+  # готовые Semgrep-кандидаты (напр. prodrepo_findings.json):
+  py tools/argus/argus_harvest.py --findings prodrepo_findings.json --src-prefix prodrepo \
+     --executor-url http://127.0.0.1:8904
+  # или скан каталога с репо:
+  py tools/argus/argus_harvest.py --scan /data/repos --executor-url http://127.0.0.1:8904
+"""
+from __future__ import annotations
+import argparse, json, os, subprocess, sys, urllib.request, warnings, collections
+warnings.filterwarnings("ignore")
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "bench"))
+from executor_rr_local import enclosing  # noqa: E402  (tree-sitter enclosing, общий с бенчем)
+
+RULES = str(ROOT / "tools" / "semgrep-rules")
+CODE_EXT = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs")
+
+
+def resolve_path(path, prefix):
+    for c in (path, f"{prefix}/{path}" if prefix else path, path.replace(f"{prefix}/", "") if prefix else path):
+        if os.path.exists(c):
+            return c
+    return path
+
+
+def semgrep_scan(target):
+    """Кастомные правила → список (path, line, class)."""
+    cfgs = []
+    for y in ("d5_sysprompt_leak.yaml", "ainative_moat.yaml", "d4b8c5.yaml"):
+        p = os.path.join(RULES, y)
+        if os.path.exists(p):
+            cfgs += ["--config", p]
+    if not cfgs:
+        cfgs = ["--config", RULES]
+    cmd = ["semgrep", "scan", *cfgs, "--json", "--quiet", "--no-git-ignore",
+           "--timeout", "30", "--max-target-bytes", "2000000", target]
+    env = dict(os.environ, PATH=os.environ.get("PATH", ""))
+    out = subprocess.run(cmd, capture_output=True, text=True, env=env).stdout
+    return json.loads(out) if out.strip() else {"results": []}
+
+
+def load_candidates(findings_json):
+    d = json.load(open(findings_json, encoding="utf-8")) if isinstance(findings_json, str) else findings_json
+    pairs = {}
+    for r in d.get("results", []):
+        cls = r.get("extra", {}).get("metadata", {}).get("class")
+        p = r.get("path", "")
+        if cls and p.endswith(CODE_EXT):
+            pairs.setdefault((p, cls), r["start"]["line"])
+    return [{"path": p, "cls": c, "line": ln} for (p, c), ln in pairs.items()]
+
+
+def judge(url, cls, code, timeout=180):
+    body = json.dumps({"class": cls, "code": code[:11000]}).encode()
+    req = urllib.request.Request(url.rstrip("/") + "/executor", data=body,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return bool(json.loads(r.read()).get("exploitable"))
+    except Exception:
+        return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--findings", help="готовый Semgrep-json (иначе --scan)")
+    ap.add_argument("--scan", help="каталог с репо — прогнать Semgrep кастомными правилами")
+    ap.add_argument("--src-prefix", default="", help="репо-корень для резолва путей")
+    ap.add_argument("--executor-url", default="http://127.0.0.1:8904")
+    ap.add_argument("--out", default=str(ROOT / "data" / "argus" / "confirmed_seeds.jsonl"))
+    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--ref", default="HEAD", help="метка версии кода (commit/HEAD) в lineage")
+    a = ap.parse_args()
+
+    if a.scan:
+        print(f"[argus] Semgrep-скан {a.scan}...", file=sys.stderr)
+        cand = load_candidates(semgrep_scan(a.scan))
+    elif a.findings:
+        cand = load_candidates(a.findings)
+    else:
+        sys.exit("нужен --findings ИЛИ --scan")
+    print(f"[argus] уник кандидатов (path,class)={len(cand)}", file=sys.stderr)
+
+    # дедуп против уже собранного
+    outp = Path(a.out); outp.parent.mkdir(parents=True, exist_ok=True)
+    seen = set()
+    if outp.exists():
+        for l in open(outp, encoding="utf-8"):
+            try:
+                r = json.loads(l); seen.add((r["path"], r["cls"], r["line"]))
+            except Exception:
+                pass
+
+    def work(c):
+        key = (c["path"], c["cls"], c["line"])
+        if key in seen:
+            return None
+        code = enclosing(resolve_path(c["path"], a.src_prefix), c["line"])
+        if not code or len(code.strip()) < 40:
+            return None
+        expl = judge(a.executor_url, c["cls"], code)
+        return (c, code, expl)
+
+    kept = collections.Counter(); per = collections.Counter(); n_new = 0
+    with open(outp, "a", encoding="utf-8") as f, ThreadPoolExecutor(max_workers=a.workers) as ex:
+        for fut in as_completed([ex.submit(work, c) for c in cand]):
+            res = fut.result()
+            if not res:
+                continue
+            c, code, expl = res
+            per[c["cls"]] += 1
+            if expl:  # РЕАЛЬНАЯ подтверждённая находка → сид для Мутанта
+                kept[c["cls"]] += 1; n_new += 1
+                f.write(json.dumps({
+                    "path": c["path"], "line": c["line"], "cls": c["cls"], "code": code,
+                    "source": "argus_harvest", "exploitable": True,
+                    "lineage": {"repo_ref": a.ref, "path": c["path"], "line": c["line"], "class": c["cls"]},
+                }, ensure_ascii=False) + "\n")
+                f.flush()
+
+    print(f"\n[argus] confirmed real-seeds +{n_new} → {outp}")
+    for cl in sorted(per):
+        print(f"  {cl:22} {kept[cl]}/{per[cl]}")
+    # для совместимости с mutant_exec --confirmed (ожидает {survivors:[{path,line,cls}]})
+    surv = [{"path": r["path"], "line": r["line"], "cls": r["cls"]}
+            for r in (json.loads(l) for l in open(outp, encoding="utf-8"))]
+    seedj = outp.with_suffix(".seeds.json")
+    json.dump({"n": len(surv), "exploitable": len(surv), "survivors": surv},
+              open(seedj, "w"), ensure_ascii=False, indent=1)
+    print(f"[argus] сиды для Мутанта → {seedj} (mutant_exec.py --confirmed {seedj.name})")
+
+
+if __name__ == "__main__":
+    main()
