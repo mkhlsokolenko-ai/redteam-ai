@@ -1,0 +1,21 @@
+# Red Team AI — inference + fine-tune stack (CUDA 12.x, Python 3.10+)
+#
+# torch НЕ здесь: ставится отдельно под нужный CUDA (крупный слой, отдельный индекс):
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+# (см. deploy/Dockerfile и docs/DEPLOYMENT.md). Проверенная связка бокса: torch 2.11+cu128.
+#
+transformers>=4.51           # inference + генерация (на боксе 5.14.1)
+peft>=0.14                   # LoRA/QLoRA адаптеры (Гончая, Верификатор)
+trl>=0.12                    # SFTTrainer (fine-tune)
+bitsandbytes>=0.45           # nf4 4-bit (Верификатор-8B, Экзекьютер-24B/36B)
+accelerate>=1.2              # device_map/шардинг
+datasets>=3.2                # корпус для трейна
+flask>=3.0                   # HTTP-шимы сервинга (serve_hound/verifier/executor)
+tree-sitter>=0.21,<0.22      # enclosing-функции (совместимо с tree-sitter-languages)
+tree-sitter-languages>=1.10  # предсобранные парсеры (py/ts/js) для Экзекьютера/Мутанта
+requests>=2.31
+semgrep>=1.90                # Layer-0 статические кандидаты (CLI + python)
+#
+# ОПЦИОНАЛЬНО (только если Экзекьютер = AWQ-квант вместо bnb-4bit):
+#   gptqmodel>=7.0  +  torchvision (под ту же CUDA, что torch)
+# По умолчанию Экзекьютер грузится bnb-4bit (bitsandbytes выше) — эти не нужны.

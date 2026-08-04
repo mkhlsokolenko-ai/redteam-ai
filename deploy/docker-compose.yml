@@ -1,0 +1,77 @@
+# Red Team AI — production каскад (3 локальные стадии на одной GPU, без egress).
+# Поднять: cd deploy && cp .env.example .env && ./deploy.sh   (или docker compose up -d)
+# VRAM (4-bit Экзекьютер): Гончая ~6 + Верификатор ~7 + Экзекьютер ~14 = ~27ГБ → одна 32-48ГБ карта.
+name: redteam-ai
+
+x-common: &common
+  image: redteam-ai:latest
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  restart: unless-stopped
+  volumes:
+    - ../data/models:/adapters:ro        # LoRA-адаптеры (git lfs pull), read-only
+    - hf-cache:/models/hf                # кэш баз HF (качается 1 раз)
+  networks: [rtnet]
+  # общая GPU для всех стадий (суммарно ~27ГБ 4-bit)
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: 1
+            capabilities: [gpu]
+
+services:
+  hound:                                 # 🐕 surface-гейт
+    <<: *common
+    environment:
+      RT_ROLE: hound
+      PORT: 8903
+      HOUND_BASE: ${HOUND_BASE:-Qwen/Qwen2.5-Coder-3B-Instruct}
+      HOUND_ADAPTER: /adapters/${HOUND_ADAPTER_DIR:-hound-surface-adapter-v312ds}
+    ports: ["127.0.0.1:8903:8903"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8903/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 30
+      start_period: 300s
+
+  verifier:                              # ⚔️ confirm/refute
+    <<: *common
+    environment:
+      RT_ROLE: verifier
+      PORT: 8900
+      VERIFIER_BASE: ${VERIFIER_BASE:-Qwen/Qwen3-8B}
+      VERIFIER_ADAPTER: /adapters/${VERIFIER_ADAPTER_DIR:-verifier-8b-adapter}
+    ports: ["127.0.0.1:8900:8900"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8900/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 30
+      start_period: 300s
+
+  executor:                              # 🎯 exploit-construction (финал)
+    <<: *common
+    environment:
+      RT_ROLE: executor
+      PORT: 8904
+      EXECUTOR_MODEL: ${EXECUTOR_MODEL:-unsloth/Mistral-Small-24B-Instruct-2501}
+      EXECUTOR_BITS: ${EXECUTOR_BITS:-4}
+      EXECUTOR_MAXNEW: ${EXECUTOR_MAXNEW:-512}
+    ports: ["127.0.0.1:8904:8904"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8904/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 40
+      start_period: 600s
+
+volumes:
+  hf-cache:
+
+networks:
+  rtnet:
+    driver: bridge

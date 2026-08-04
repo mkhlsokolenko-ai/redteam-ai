@@ -14,13 +14,13 @@ Boевая Гончая v3: Qwen2.5-Coder-3B-Instruct + surface-адаптер. 
   ~/rt/bin/python serve_hound.py --port 8902
 Health: GET /health -> "ok". Скоринг: POST /surface {"code": "..."} -> {"classes":[...]}
 """
-import argparse, json, re, torch
+import argparse, json, os, re, torch
 from flask import Flask, request, jsonify
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from peft import PeftModel
 
-BASE = "Qwen/Qwen2.5-Coder-3B-Instruct"
-ADAPTER = "/root/hound-surface-adapter"
+BASE = os.environ.get("HOUND_BASE", "Qwen/Qwen2.5-Coder-3B-Instruct")
+ADAPTER = os.environ.get("HOUND_ADAPTER", "/root/hound-surface-adapter")
 SYSTEM = ("Ты — детектор ПОВЕРХНОСТИ уязвимостей в vibe-coded коде. По фрагменту определи, "
           "какие классы уязвимой поверхности в нём присутствуют (не обязательно эксплуатируемые "
           "— это решит другой агент). Ответ строго JSON: {\"classes\": [<список class_id или пусто>]}.")

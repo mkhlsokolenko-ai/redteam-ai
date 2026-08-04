@@ -10,13 +10,13 @@ SSH-туннель (verifier наружу не торчит).
 Запуск (clare): ~/rt/bin/python serve_verifier.py --port 8900
 Health: GET /health -> ok
 """
-import argparse, json, re, torch
+import argparse, json, os, re, torch
 from flask import Flask, request, jsonify
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
 from peft import PeftModel
 
-MODEL = "Qwen/Qwen3-8B"
-ADAPTER = "/root/verifier-8b-adapter"
+MODEL = os.environ.get("VERIFIER_BASE", "Qwen/Qwen3-8B")
+ADAPTER = os.environ.get("VERIFIER_ADAPTER", "/root/verifier-8b-adapter")
 SYSTEM = (
     "Ты — верификатор уязвимостей. Тебе дают код (иногда со звеньями потока данных и "
     "окружением). Определи, есть ли РЕАЛЬНАЯ уязвимость указанного типа, учитывая контекст "

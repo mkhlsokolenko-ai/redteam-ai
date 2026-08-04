@@ -544,3 +544,30 @@ v3.1.3 (0.495) — на **5 эпох** (тренер хардкодил 5). Об
   fine-tune малой на raw (коллапс). **ПОРЯДОК (юзер «идём от шага 0»):** Слой0 первым (proof рефрейма)
   → Слой4 параллельно (публикация) → Слой2/3. Пруфы+ссылки: память [[research-detector-methods]],
   план [[new-round-plan]].
+- **[2026-08-04] ИНЖЕНЕРНЫЙ РАУНД: Слой-0 (static+triage) → real-repo валидация → ЭКЗЕКЬЮТЕР-ПРОРЫВ.**
+  **РЕФРЕЙМ (SOTA):** не заставлять малую модель рассуждать о taint — Semgrep-кандидаты → LLM-триаж
+  (Taint-Triage 7B F1 0.915). **Слой-0:** custom in-snippet правила для greenfield AI-native (никто из
+  статик-тулов не покрывает RAG/vector/embedding): candidate-recall на held-out d5 0→0.88, c1 0.88,
+  c2 1.00, d3 0.75. Триаж-Верификатор → execHybrid ai-F1 0.442. **Классика a3/a5/b2 = cross-file →
+  repo-level (Semgrep intra-file недостаточен, нужен CodeQL).** **REAL-REPO ВАЛИДАЦИЯ (make-or-break,
+  durable урок):** 5 живых репо → 588 находок → триаж → 13 выживших → ручная разметка **~2-3 TP,
+  ~13 FP → precision ~15%. СИНТЕТИКА (synthetic-gold) СИСТЕМАТИЧЕСКИ ЗАВЫШАЕТ** (0.55→0.15 на реале).
+  FP-систематика: from_documents(local), single-tenant demo, dev_prompt-setting, library, комменты.
+  Контекст (repo-wide grep v1 → 0/36 переусердствовал; tree-sitter local v2 → пермиссивнее) НЕ
+  пробил ~15% ни с одним из 3 судей (Верификатор/Gemma-zs/ft-Gemma) → казался фундам.пределом.
+  **RECALL-ТРЕК (реальные CVE): 6/7=86%** (LangGraph deser CVE-2026-28277, Open WebUI c2-authz НАШИМ
+  правилом, git-mcp cmdi НАШИМ AI-native-cmdi-правилом). **🎯 ЭКЗЕКЬЮТЕР-ПРОРЫВ (durable, переворот):
+  ~15% precision был НЕ фундамент, а ФРЕЙМИНГ СУДЬИ.** Экзекьютер = «ПОСТРОЙ эксплойт» (точка user-
+  ввода, путь→sink, отсутствующие guard'ы, PoC; НЕ эксплуатируемо если ввод не-user/guard есть/
+  library-demo-local) вместо binary «уязвимо ли?». **Sonnet-Экзекьютер: held-out 0.594→0.811 (тот же
+  Sonnet, только фрейминг!), real-repo 3/3 TP (~100% precision).** «Построй атаку» отсекает benign
+  (атака не строится на demo/local), сохраняя recall. **НО (юзер-поправка + честный тест): фрейминг
+  ТРЕБУЕТ СИЛЬНОЙ МОДЕЛИ.** Локальный Gemma-12B-Экзекьютер: held-out 0.817 (synthetic-завышено), но
+  **real-repo ~17% (12/36, ~2 TP — держал demo/local/library FP, 12B не дотянул reasoning).** Только
+  фронтир (Sonnet) reasoning'ит exploitability на живом коде корректно. **→ Экзекьютеру нужен бигер
+  ЛОКАЛЬНЫЙ (24-30B — память есть, 32B-Стратег убран) ИЛИ bounded-frontier (Hybrid).** Инструменты:
+  `tools/bench/{semgrep_candidates,layer0_prep,real_repo_triage,context_v2_triage,executor_v1,
+  executor_heldout,executor_heldout_local,executor_rr_local}.py`, `tools/semgrep-rules/*.yaml`,
+  `run_{realrepo,recall,repolevel}.sh`. Публикация: `docs/publications/ainative-benchmark-draft.md`
+  (first-mover). **ДВА DURABLE-УРОКА РАУНДА: (1) синтетика завышает precision — валидировать на реале;
+  (2) exploit-construction фрейминг > binary-judge, НО нужна сильная модель (24-30B локально / фронтир).**
