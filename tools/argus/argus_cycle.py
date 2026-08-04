@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """
-Red Team AI — 👁 АРГУС / CYCLE: ночной оркестратор маховика с EVAL-ГЕЙТОМ.
+Red Team AI — 👁 АРГУС / CYCLE: ЕЖЕНЕДЕЛЬНЫЙ оркестратор маховика с EVAL-ГЕЙТОМ.
+
+Каденс (решение пользователя): harvest копит находки НЕПРЕРЫВНО, а ретрейн-цикл — РАЗ В НЕДЕЛЮ.
+Дневной срез слишком тонкий (не двигает реальную метрику — см. урок синтетик); за неделю
+накапливается КОНКРЕТНЫЙ батч реальных находок → батч сытнее, выхлоп выше, ретрейн осмысленнее.
+Порог `--min-new`: если за период накопилось мало позитивов — цикл пропускает ретрейн (ждёт).
 
 Замыкает петлю ценности БЕЗОПАСНО. Стадии:
   1) GATHER   — собрать новые позитивы: Аргус-confirmed (argus_harvest) + Мутант-gold
@@ -87,6 +92,8 @@ def main():
     ap.add_argument("--lora-r", type=int, default=16)
     ap.add_argument("--lora-alpha", type=int, default=32)
     ap.add_argument("--margin", type=float, default=0.0, help="candidate ≥ prod + margin для промоушена")
+    ap.add_argument("--min-new", type=int, default=40, help="мин. новых позитивов за неделю для ретрейна "
+                    "(меньше → пропуск: тонкий срез не двигает метрику, ждём следующей недели)")
     ap.add_argument("--promote", action="store_true", help="реально промоутить (иначе dry-run гейта)")
     a = ap.parse_args()
 
@@ -117,8 +124,9 @@ def main():
             base_hashes.add(h)
             new_recs.append(to_surface_record(system, code, classes)); added += 1
     log(logf, f"[1/5] GATHER: +{added} новых позитивов (утечка-скип {skip_leak}, дубль-скип {skip_dup})")
-    if added == 0:
-        log(logf, "нет новых позитивов — цикл завершён без ретрейна"); return
+    if added < a.min_new:
+        log(logf, f"накоплено {added} < порога --min-new {a.min_new}: тонкий срез не двигает метрику "
+                  f"→ ретрейн ПРОПУЩЕН, ждём следующей недели (harvest продолжает копить)"); return
 
     # 2) MERGE
     new_train = wd / "surface_train.aug.jsonl"
