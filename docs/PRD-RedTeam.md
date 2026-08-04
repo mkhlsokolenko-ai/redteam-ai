@@ -63,7 +63,9 @@ prompt-injection, отравление RAG, утечки vector-store/эмбед
   Контекст v2 (tree-sitter, кандидат-локальный) → Экзекьютер (Mistral-24B, exploit-construction).
 - **FR-M1-2.** Выхлоп на находку: `{class, verdict(EXPLOITABLE/NOT), attack_chain, file:line, snippet, confidence}`.
 - **FR-M1-3.** Покрытие 17 классов (§таксономия ниже).
-- **FR-M1-4.** `EXECUTOR_MODE`: `balanced`(дефолт) / `discovery`(recall-first) / `strict`(CI-gate, мин.шум).
+- **FR-M1-4.** `EXECUTOR_MODE`: `balanced`(дефолт) / `discovery`(recall-first) / `strict`(CI-gate, мин.шум) / `reasoning`(CoT про источник ввода, precision).
+- **FR-M1-4b. ДВА ТИРА СКАНА (слабость в фичу):** **Fast** (быстрая проверка, standard-защита) для business-operations · **Thorough** (тщательная: reasoning + co-гейт-верификатор + глубокое рассуждение, медленно но точно) — включается ТОЛЬКО по флагнутым/business-critical репо. Медленный тщательный проход = не баг, а премиум-тир по критичности актива.
+- **FR-M1-4c. Верификатор-опция (thorough-тир):** декоррелир. co-гейт. Скорость тут = ГЛУБИНА РАССУЖДЕНИЯ (Qwen3-8B — thinking-модель, reasoning-верификация по природе генерит длинный CoT → ~30с/вызов; это не kernel-баг, а стоимость рассуждения) → медленно = точно = уместно в thorough-тире. Кандидаты: (a) Qwen-8B (декоррелир., reasoning), (b) **дообученная Gemma-14B (+3.1.3-clean)** — крупнее/точнее (оценить завтра). Fast-тир — БЕЗ reasoning-верификатора (только Гончая+быстрый Экзекьютер).
 - **FR-M1-5.** Полностью локальный инференс (bnb-4bit), ~27 ГБ VRAM, одна карта.
 
 ### M2 — Интерфейс решения / триаж
