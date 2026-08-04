@@ -525,3 +525,22 @@ v3.1.3 (0.495) — на **5 эпох** (тренер хардкодил 5). Об
   exploitability-confirm — правильный precision-фикс. **Артефакты:** `Red_Team-*.json` (все конфиги+
   6 фронтир+semgrep), `minibench_*.json` (7 баз), тулзы minibench_bases/specialist_scan/e2e_route/
   gemma_confirm/build_fulltable. Прод-веса на локали (верификатор-84М восстановлен из бокса). Бокс гасим.
+- **[2026-08-04] ВЕБ-РЕСЁРЧ SOTA → ПЛАН НОВОГО РАУНДА (4 инженерных слоя).** Выжали максимум
+  «головых» подходов; 4 параллельных ресёрч-агента (всё верифицировано против первоисточников).
+  **ГЛАВНЫЙ РЕФРЕЙМ:** НЕ заставлять малую модель рассуждать о taint — символьный движок
+  (Semgrep/CodeQL/Joern) считает source→sink, малая LLM ТРИАЖИТ срез. Пруф: Taint-Triage 7B
+  **F1 0.915** на taint (хопы посчитаны) бьёт фронтир (arXiv 2510.20739). Наш каскад уже этой формы.
+  Внешняя валидация: 2605.23243 «специализир. бьёт фронтир (0.873), методология не размер».
+  **СЛОИ:** (0) [СТАРТ] Semgrep taint→Верификатор-триаж SQLi/cmdi/SSRF (Semgrep Assistant 96%
+  согласия; Tencent «SA generates LLM confirms»=лучший) — precision-рычаг, БЕЗ обучения; IDOR=
+  enumerate-then-reason (семантика authz, не taint)=white-space. (1) cross-file контекст (RepoAudit/
+  LLMxCPG +15-40% F1)=рычаг RECALL. (2) [#1 Экзекьютер] PoC+двойной оракул (PoCGen ~5%FP/$0.02 на
+  малой; AXE вход CWE+file/line на ноуте; AIxCC-ATLANTIS N-version декоррелир=валидация). (3) [#2]
+  R2Vul 1.5B>32B через reasoning-дистилл+preference; **Small-Model-Gap: короткие CoT под ёмкость =
+  причина v3.1.2-регрессии**; LDAM/conformal (precision-коллапс); semantic-aug+CVE-2026 golds
+  (supply). (4) [ПАРАЛЛЕЛЬНО] **first-mover: НЕТ static code-detection бенчмарка AI-native классов**
+  — наш heldout_ALL+baselines в формате CASTLE/SecCodePLT, «SAST=0.00 AI-native, малая специализир.
+  выигрывает»; RAG/embedding-egress=слепое пятно всех=moat. **НЕ ДЕЛАТЬ:** GNN (C/C++ only, слив),
+  fine-tune малой на raw (коллапс). **ПОРЯДОК (юзер «идём от шага 0»):** Слой0 первым (proof рефрейма)
+  → Слой4 параллельно (публикация) → Слой2/3. Пруфы+ссылки: память [[research-detector-methods]],
+  план [[new-round-plan]].
