@@ -35,17 +35,25 @@ def main():
     ap.add_argument("--epochs", type=float, default=5, help="эпох (5=baseline; 2-3 против переобуч/precision-коллапса)")
     ap.add_argument("--lora-r", type=int, default=32, help="LoRA rank (v3.1.1 baseline=16!)")
     ap.add_argument("--lora-alpha", type=int, default=64, help="LoRA alpha (v3.1.1 baseline=32!)")
+    ap.add_argument("--batch", type=int, default=8, help="per_device batch (для крупных баз снижать)")
+    ap.add_argument("--accum", type=int, default=1, help="grad accumulation (эфф.батч=batch*accum)")
+    ap.add_argument("--grad-ckpt", action="store_true", help="gradient checkpointing (память крупных баз)")
     args = ap.parse_args()
     tr = load(args.train)
     va = load(args.val)
     print(f"train={len(tr)} val={len(va)}  [{args.train}]")
     ds = Dataset.from_list([{"messages": r["messages"]} for r in tr])
 
-    tok = AutoTokenizer.from_pretrained(MODEL)
+    tok = AutoTokenizer.from_pretrained(MODEL, trust_remote_code=True)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
-    model = AutoModelForCausalLM.from_pretrained(
-        MODEL, dtype=torch.bfloat16, device_map="auto", attn_implementation="sdpa")
+    try:
+        model = AutoModelForCausalLM.from_pretrained(
+            MODEL, dtype=torch.bfloat16, device_map="auto", trust_remote_code=True,
+            attn_implementation="sdpa")
+    except Exception:
+        model = AutoModelForCausalLM.from_pretrained(
+            MODEL, dtype=torch.bfloat16, device_map="auto", trust_remote_code=True)
 
     lora = LoraConfig(r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=0.05, task_type="CAUSAL_LM",
                       target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
@@ -56,11 +64,11 @@ def main():
     #  - gradient_checkpointing OFF: не нужен при таком запасе VRAM, снимает ~25-30% пересчёта;
     #  - dataloader_num_workers: 16 простаивавших ядер EPYC кормят GPU без затыка.
     cfg = SFTConfig(output_dir=args.out + "-ckpt", num_train_epochs=args.epochs,
-                    per_device_train_batch_size=8, gradient_accumulation_steps=1,
+                    per_device_train_batch_size=args.batch, gradient_accumulation_steps=args.accum,
                     learning_rate=2e-4, warmup_ratio=0.03, lr_scheduler_type="cosine",
                     bf16=True, logging_steps=25, save_strategy="epoch",
                     max_length=1024, packing=False,
-                    gradient_checkpointing=False,
+                    gradient_checkpointing=args.grad_ckpt,
                     dataloader_num_workers=8,
                     report_to="none")
     trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds,

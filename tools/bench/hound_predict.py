@@ -95,12 +95,17 @@ def main():
 
     SYS = sys_prompt(args.sys_ref)
     items = load_test(args.test)
-    tok = AutoTokenizer.from_pretrained(MODEL)
+    tok = AutoTokenizer.from_pretrained(MODEL, trust_remote_code=True)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     tok.padding_side = "left"
-    base = AutoModelForCausalLM.from_pretrained(
-        MODEL, dtype=torch.bfloat16, device_map="auto", attn_implementation="sdpa")
+    try:
+        base = AutoModelForCausalLM.from_pretrained(
+            MODEL, dtype=torch.bfloat16, device_map="auto", trust_remote_code=True,
+            attn_implementation="sdpa")
+    except Exception:
+        base = AutoModelForCausalLM.from_pretrained(
+            MODEL, dtype=torch.bfloat16, device_map="auto", trust_remote_code=True)
     model = PeftModel.from_pretrained(base, args.adapter) if args.adapter and args.adapter != "BASE" else base
     model.eval()
     print(f"[predict] adapter={args.adapter} test={args.test} n={len(items)} batch={args.batch}")
