@@ -619,3 +619,19 @@ v3.1.3 (0.495) — на **5 эпох** (тренер хардкодил 5). Об
   =~6 ai-native. Полный 17-класс real-repo = ОТКРЫТЫЙ GAP (CodeQL/классик-taint кандидаты ИЛИ классик-CVE
   репо).** Verifier=Mistral-24B (v-next), флуд режет strict-Mistral не Qwen (Qwen∩ срезал 2 TP). Коммиты
   ebd4b30/8907794. Инструменты: `executor_prompt_sweep/executor_frontier_prod`, `path_filter`.
+- **[2026-08-04] ⚠️ КОРРЕКЦИЯ ПРЕДЫДУЩЕЙ ЗАПИСИ (юзер настоял на строгом счёте — overclaim вскрыт).**
+  Прошлые «RedTeam находит ВСЕ 9, облако пропускает» и «Fable refuses» — **НЕВЕРНЫ.** Строгий пересчёт
+  + прямой прогон Anthropic через Claude Code (авторизованный RoE-триаж, 133 канд, GT-14 подтверждён
+  консенсусом Fable+Haiku): **(1) фронтир при ГЛУБОКОМ рассуждении (deep-agent, 60-140K токенов)
+  РАДИКАЛЬНО ТОЧНЕЕ.** Fable 5 **F1 1.00** (14/14, 0 FP), Haiku **F1 1.00** (дешёвый=флагман!), Opus
+  0.44 (строгий threat-model), Sonnet 0.00 (отверг агентный exec как «агент=trusted»). **RedTeam
+  one-shot = F1 0.30** (recall 0.64 ценой 37 FP). **(2) Fable НЕ рефузит** — RouterAI-content_filter =
+  артефакт харнесса; с авторизацией Fable лучший. **(3) Ранний вывод держался на убогом one-shot
+  RouterAI-харнессе**, занижавшем фронтир; при полном reasoning облако выигрывает всухую. **(4) Размер
+  не решает** (Haiku=Fable=1.00). **(5) GT спорен по threat-model:** Sonnet(агент trusted)=0 ↔
+  Fable/Haiku(агент угоняем indirect-prompt-injection)=14; верна модель Fable/Haiku. **ЧЕСТНЫЙ MOAT
+  RedTeam = ЛОКАЛЬНОСТЬ+no-egress+цена/скорость, НЕ ТОЧНОСТЬ.** «Мы точнее» заявлять НЕЛЬЗЯ. Оговорка:
+  не apples-to-apples (deep-agent vs one-shot); дай Mistral равный reasoning-бюджет — подтянется.
+  Отчёт `docs/REALREPO-BENCHMARK.md`. **УРОК (durable): one-shot-харнесс занижает фронтир — сравнивать
+  модели ТОЛЬКО в равном reasoning-режиме; синтетик врёт в ОБЕ стороны (льстит нам на held-out, вредит
+  фронтиру на убогом харнессе).**
