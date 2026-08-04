@@ -25,7 +25,7 @@ Semgrep Layer-0 → Экзекьютер и собирая confirmed real-seeds 
   py tools/argus/argus_harvest.py --scan /data/repos --executor-url http://127.0.0.1:8904
 """
 from __future__ import annotations
-import argparse, json, os, subprocess, sys, urllib.request, warnings, collections
+import argparse, json, os, re, subprocess, sys, urllib.request, warnings, collections
 warnings.filterwarnings("ignore")
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
