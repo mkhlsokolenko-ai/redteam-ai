@@ -471,3 +471,57 @@ v3.1.3 (0.495) — на **5 эпох** (тренер хардкодил 5). Об
   **DEFINITIVE тест = v3.1.3 на 2ep + r16/α32 (точный матч)** → в очереди после Стратега. Soup тоже
   требует одного ранга. УРОК усилен: конфиг тренера ДРЕЙФАНУЛ от того, что делал baseline — при
   ablation сверять adapter_config baseline, не только val.
+- **[2026-08-04] КАМПАНИЯ ДЕКОРРЕЛИР-ДЕТЕКТОРА → ФИНАЛЬНЫЙ ПАЙП + СКОРКАРД vs ФРОНТИР.**
+  Truly-clean ablation (2ep/r16/α32, точный матч) подтвердил: **3B-supply-fold РЕГРЕССИРУЕТ
+  (−0.109 mF1, precision 0.815→0.587)** — окончательно, 3 режима (aggressive/clean/div-cap300).
+  Причина: 3B без ёмкости под reasoning → supply=over-predict→precision-коллапс. **Рычаг НЕ fold.**
+  **ПРОВЕНАНС-КОРРЕКЦИЯ (юзер поймал дважды):** (1) classic-метки ставили ДЕШЁВЫЕ КОД-СПЕЦЫ
+  (consensus_route: qwen-coder SQLi 0.67>Sonnet 0.52, mistral-med b2 0.64), НЕ фронтир; wide+confirm.
+  (2) Слепота — в Qwen-СТУДЕНТЕ, не учителе (метки a3/a5/b2 есть — 407/571/450 — а 3B всё равно 0).
+  **МИНИ-БЕНЧ БАЗ (zero-shot judge, held-out, `minibench_bases.py`):** прогнал 12 моделей 6-30B.
+  a3/a5/b2 = 0 у ВСЕХ Qwen/Codestral-22B/Qwen3Coder-30B/MistralSmall-24B (размер НЕ решает!).
+  **🏆 НАХОДКА (юзер нашёл): `yuxinlu1/gemma-4-12B-coder` — ЕДИНСТВЕННАЯ, кто берёт a3/a5/b2
+  zero-shot (0.50/0.29/0.50, a3 P=0.67 РЕАЛЬНАЯ, macroR 0.880)**. Решает КОНКРЕТНАЯ модель, не размер.
+  **PATH-3 ПОДТВЕРЖДЁН ×2 (Mistral + Gemma):** дообучение декоррелир-модели на surface-корпусе
+  УБИВАЕТ zero-shot зрение (Gemma a3 0.50→**0.00**, mF1 0.286<Гончая 0.346). **Правило durable:
+  декоррелир-модели ТОЛЬКО zero-shot, НИКОГДА не дообучать под surface.** (Также: OOM 12B batch8
+  без grad-ckpt — тренер параметризован --batch/--accum/--grad-ckpt; НЕ зомби, карта чистая.)
+  **Gemma-unified (все 17 вслепую) флудит** (P 0.07, ~1700 FP) → Гончая-3B нужна как калибр-gate.
+  **РОКИРОВКА (юзер, `Gemma∩Гончая`):** rocFull mF1 0.404/**LOAD 0.032** (чистейший, но a3/a5/b2=0,
+  Гончая слепа→пересечение=0). Стена a3/a5/b2-precision локально НЕ пробивается.
+  **ЭКЗЕКЬЮТЕР = bounded-frontier confirm** (Sonnet на a3/a5/b2-флагах Gemma, `gemma_confirm`+
+  `sonnet_label` через RouterAI): **отсёк 88% флуда** (265→33), LOAD 0.105→**0.044**, a3 P 0.08→0.25.
+  Юзер-решение (AskUserQuestion): Ось-3 = **HYBRID** (egress ТОЛЬКО a3/a5/b2-сниппетов).
+  **ГОНЧАЯ-АДАПТЕР (durable):** боевая = **v312ds** (лучший OOD held-out mREC 0.404), НЕ v3.1.1
+  (v3.1.1 лучше in-distr 0.557 но OOD 0.344 — «прод-baseline, не тронут»). Финал юзает v312ds.
+  **ФИНАЛЬНЫЙ ПАЙП:** `Гончая-3B(v312ds) + Gemma-12B zero-shot(a3/a5/b2) + Верификатор-8B(17cls) +
+  Экзекьютер=Sonnet bounded-confirm`; Стратег-32B ВЫКИНУТ; 3 режима флагом `--strict`:
+  gemmapipe 0.416/LOAD0.105 (покрытие) · execHybrid 0.411/LOAD0.044 (sweet-spot) · rocFull 0.404/
+  LOAD0.032 (чистейший).
+
+  **СКОРКАРД execHybrid (полная цепочка) vs ФРОНТИР (held-out n=226, macro-F1):**
+
+  | модель | all | classic | ai-native | LOAD | egress |
+  |---|---|---|---|---|---|
+  | **НАШ execHybrid** | 0.411 | 0.385 | 0.442 | **0.044** | локально* |
+  | Sonnet-4.6 | 0.594 | 0.556 | 0.637 | 0.070 | облако |
+  | GPT-5.2 | 0.590 | 0.511 | 0.680 | 0.055 | облако |
+  | Qwen-235B | 0.559 | 0.513 | 0.611 | 0.051 | облако |
+  | DeepSeek | 0.544 | 0.459 | 0.640 | 0.042 | облако |
+  | Gemini-2.5 | 0.543 | 0.472 | 0.621 | 0.046 | облако |
+  | Semgrep(SAST) | 0.058 | 0.109 | 0.000 | 0.005 | локально |
+
+  \* egress только для a3/a5/b2-флагов (Экзекьютер). **Пер-класс:** 🟢 бьём/≈лучшие — Public Share
+  Exposure 0.61, RAG Ingestion Poisoning 0.62, Service-Role Key 0.80, Embedding Egress 0.77, Prompt
+  Injection 0.42; 🔴 хуже — SQL Injection 0.17, Command Injection 0.00, IDOR 0.00, System-Prompt Leak
+  0.00, Insecure Output 0.22 (reasoning/taint = фронтир/SAST). vs Semgrep ai-native **0.442 vs 0.000**.
+  **ЧЕСТНО:** аггрегат −0.13…−0.18 к фронтиру, НЕ бьём в среднем. Ценность = самый ТИХИЙ LOAD 0.044
+  + локальность + точечный паритет на ai-native egress/RAG/config, где облако не влезает в периметр
+  а SAST слеп. **Позиционирование:** «локальный тихий сканер, вровень с фронтиром на AI-native
+  egress/RAG/config, без egress, за копейки».
+  **УРОКИ durable:** размер модели НЕ решает classic (нужна конкретная gemma-coder); fine-tuning
+  убивает zero-shot зрение (×2); blind-scan вслепую всегда флудит (нужен gate ИЛИ confirm);
+  confirm-модель ОБЯЗАНА видеть класс (a3-слепые Mistral/Yi/Qwen ветируют TP); Экзекьютер=
+  exploitability-confirm — правильный precision-фикс. **Артефакты:** `Red_Team-*.json` (все конфиги+
+  6 фронтир+semgrep), `minibench_*.json` (7 баз), тулзы minibench_bases/specialist_scan/e2e_route/
+  gemma_confirm/build_fulltable. Прод-веса на локали (верификатор-84М восстановлен из бокса). Бокс гасим.
