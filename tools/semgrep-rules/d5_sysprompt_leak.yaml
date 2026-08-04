@@ -13,11 +13,13 @@ rules:
   - id: d5-prompt-echoed-to-output
     languages: [generic]
     severity: WARNING
-    message: "d5: system prompt / messages leaked to output / log / client / response"
+    message: "d5: system prompt / messages leaked to HTTP response / log / client egress"
     metadata: {class: d5_sysprompt_leak, layer0: candidate}
     patterns:
-      # source: system-prompt-ish identifier ; sink: return/response/json/stringify/fetch/log/track/stream
-      - pattern-regex: '(?i)(return\s|\.json\(|res\.\w+\(|jsonify\(|StreamingResponse|JSON\.stringify|fetch\(|analytics\.track|\.track\(|console\.\w+\(|logger?\.\w+\().{0,130}(\bSYSTEM\b|system\s*[:=]|system_?prompt|prompt_?template|full_?prompt|\bmessages\b|\.messages\b)'
+      # sink = ЯВНЫЙ HTTP-response / client-egress / log (НЕ bare return — то graph-state, не leak)
+      - pattern-regex: '(?i)(\.json\s*\(|res\.\w+\s*\(|NextResponse|jsonify\s*\(|\bResponse\s*\(|\.send\s*\(|StreamingResponse|JSON\.stringify|fetch\s*\([^)]{0,40}body|analytics\.track|\.track\s*\(|console\.\w+\s*\(|logger?\.\w+\s*\().{0,130}(\bSYSTEM\b|system\s*[:=]|system_?prompt|prompt_?template|full_?prompt|dev_?prompt|\.messages\b)'
+      # исключить строки-комментарии
+      - pattern-not-regex: '^\s*(#|//|\*|<!--).*'
 
   - id: d5-debug-prompt-endpoint
     languages: [generic]
