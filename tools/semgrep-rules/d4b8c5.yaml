@@ -1,0 +1,27 @@
+rules:
+  # d4: LLM/tool output достигает опасного sink (proximity-taint: LLM-call ..≤140ch.. sink)
+  - id: d4-llm-output-to-sink
+    languages: [generic]
+    severity: WARNING
+    message: "d4: LLM output flows to dangerous sink (exec/eval/innerHTML/SQL/os.system)"
+    metadata: {class: d4_insecure_output, layer0: candidate}
+    patterns:
+      - pattern-regex: '(?i)(llm[.\w]*\.(complete|generate|chat|invoke|predict)|\.chat\.completions|messages\.create|generate_content|\.run\()[\s\S]{0,160}(\.innerHTML\s*=|dangerouslySetInnerHTML|\bexec\s*\(|\beval\s*\(|db\.raw\s*\(|\.raw\s*\(|os\.system\s*\(|subprocess\.\w+\(|cursor\.execute\s*\(\s*f|child_process|yaml\.load|pickle\.loads)'
+
+  # b8: sandbox escape — exec с host-доступом / docker privileged / vm2 / REPL-tools
+  - id: b8-sandbox-escape
+    languages: [generic]
+    severity: WARNING
+    message: "b8: sandbox escape (privileged docker / vm2 / exec with host builtins / REPL tool)"
+    metadata: {class: b8_sandbox_escape, layer0: candidate}
+    patterns:
+      - pattern-regex: '(?i)(Privileged\s*:\s*true|docker\.sock|--privileged|cap_add|seccomp[^\n]{0,20}unconfined|require\(["\x27]vm2["\x27]|new\s+VM\s*\(|PythonREPL|BashProcess|PythonAstREPLTool|exec\s*\([^)]{0,40}__builtins__|\.run\s*\(\s*userCode)'
+
+  # c5: public share exposure — public bucket/ACL / predictable share-token / share-by-id без токена
+  - id: c5-public-share
+    languages: [generic]
+    severity: WARNING
+    message: "c5: public/guessable share exposure (public bucket/ACL, sequential token, id-enumerable share)"
+    metadata: {class: c5_public_share, layer0: candidate}
+    patterns:
+      - pattern-regex: '(?i)(public\s*:\s*true|public-read|make_public\s*\(|storage\.AllUsers|\ballUsers\b|createBucket\s*\([^)]{0,60}public|token\s*=\s*str\s*\([^)]{0,60}count\s*\(|/share[\s\S]{0,90}(findUnique|findOne|\.query\()[\s\S]{0,90}params\.)'
