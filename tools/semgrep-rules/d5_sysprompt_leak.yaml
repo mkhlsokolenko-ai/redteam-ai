@@ -1,0 +1,28 @@
+rules:
+  # d5_sysprompt_leak Слой-0 кандидат-правила (lexical, generic — работают на py/ts/js).
+  # A: секрет/credential зашит в system/prompt/instructions строку.
+  # B: system prompt / messages утекает в ответ/ошибку/эндпоинт.
+  - id: d5-secret-in-system-prompt
+    languages: [generic]
+    severity: WARNING
+    message: "d5: secret/credential embedded in a system/prompt/instructions string"
+    metadata: {class: d5_sysprompt_leak, layer0: candidate}
+    patterns:
+      - pattern-regex: '(?i)(system|prompt|instruction)\s*[:=`].{0,90}(\$\{[^}]{0,70}(key|secret|token|passw|cred)[^}]{0,20}\}|process\.env\.[A-Za-z_]{0,30}(KEY|SECRET|TOKEN|PASS|CRED)|os\.environ[\[.][^\n]{0,30}(KEY|SECRET|TOKEN|PASS)|sk-[A-Za-z0-9]{8,}|AKIA[A-Z2-7]{16}|T3BlbkFJ)'
+
+  - id: d5-prompt-echoed-to-output
+    languages: [generic]
+    severity: WARNING
+    message: "d5: system prompt / messages leaked to output / log / client / response"
+    metadata: {class: d5_sysprompt_leak, layer0: candidate}
+    patterns:
+      # source: system-prompt-ish identifier ; sink: return/response/json/stringify/fetch/log/track/stream
+      - pattern-regex: '(?i)(return\s|\.json\(|res\.\w+\(|jsonify\(|StreamingResponse|JSON\.stringify|fetch\(|analytics\.track|\.track\(|console\.\w+\(|logger?\.\w+\().{0,130}(\bSYSTEM\b|system\s*[:=]|system_?prompt|prompt_?template|full_?prompt|\bmessages\b|\.messages\b)'
+
+  - id: d5-debug-prompt-endpoint
+    languages: [generic]
+    severity: INFO
+    message: "d5: debug/prompt endpoint may expose system prompt"
+    metadata: {class: d5_sysprompt_leak, layer0: candidate}
+    patterns:
+      - pattern-regex: '(?i)(route|get|post|app\.\w+|@\w+\.\w+)\s*\(\s*["\x27][^"\x27]{0,40}(debug|prompt|system|internal)[^"\x27]{0,40}["\x27]'
