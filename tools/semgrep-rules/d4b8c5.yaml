@@ -17,6 +17,17 @@ rules:
     patterns:
       - pattern-regex: '(?i)(Privileged\s*:\s*true|docker\.sock|--privileged|cap_add|seccomp[^\n]{0,20}unconfined|require\(["\x27]vm2["\x27]|new\s+VM\s*\(|PythonREPL|BashProcess|PythonAstREPLTool|exec\s*\([^)]{0,40}__builtins__|\.run\s*\(\s*userCode)'
 
+  # b8/cmdi: agent-tool / MCP-handler command injection — внешний/tool ввод → shell exec
+  # (child_process.exec/execSync/execAsync/spawn с переменной; subprocess shell=True; os.system/popen)
+  - id: b8-tool-command-injection
+    languages: [generic]
+    severity: WARNING
+    message: "b8/cmdi: external/tool input reaches shell exec (child_process/subprocess-shell/os.system)"
+    metadata: {class: b8_sandbox_escape, layer0: candidate}
+    patterns:
+      - pattern-regex: '(?i)(\bexec(Sync|Async)?\s*\(\s*[A-Za-z_$][\w$.]*|\bspawn(Sync)?\s*\(\s*[A-Za-z_$][\w$.]*|require\(["\x27]child_process|from\s+["\x27]child_process|import\s+\{[^}]*\bexec\b|subprocess\.(run|call|Popen|check_output)\s*\([^)]{0,90}shell\s*=\s*True|os\.system\s*\(|os\.popen\s*\(|commands\.getoutput)'
+      - pattern-not-regex: '^\s*(#|//|\*).*'
+
   # c5: public share exposure — public bucket/ACL / predictable share-token / share-by-id без токена
   - id: c5-public-share
     languages: [generic]
