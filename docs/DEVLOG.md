@@ -600,3 +600,22 @@ v3.1.3 (0.495) — на **5 эпох** (тренер хардкодил 5). Об
   `run_{realrepo,recall,repolevel}.sh`. Публикация: `docs/publications/ainative-benchmark-draft.md`
   (first-mover). **ДВА DURABLE-УРОКА РАУНДА: (1) синтетика завышает precision — валидировать на реале;
   (2) exploit-construction фрейминг > binary-judge, НО нужна сильная модель (24-30B локально / фронтир).**
+- **[2026-08-04] 🎯 СЛЕПОЙ REAL-REPO ЗАМЕР vs 5 ФРОНТИР + SWEEP + PATH-PREFILTER (product-цифры).**
+  Held-out (synthetic) **balanced-V3 (деплой) = macro-F1 0.846 P0.772 R0.958 — ВЫШЕ soft 0.808 И
+  облачного Sonnet-exploit 0.811** (RedTeam консистентен, лидер на a3/a5/b2). **НО синтетик НЕ
+  переносится: balanced на prod флудит 201/305 (66%).** **SWEEP 10 промптов** (`executor_prompt_sweep.py`):
+  отклик на формулировку НЕМОНОТОНЕН → `EXECUTOR_MODE`: balanced=V3(P0.85/R0.73) · discovery=V8(R1.00/
+  F1 0.873) · strict=V6(P0.96/R0.46). **СЛЕПОЙ ЗАМЕР 3 prod-репо** (anything-llm/LibreChat/dify):
+  balanced 201 → strict 66 → **strict+PATH-PREFILTER 46** (`tools/analysis/path_filter.py` отсёк 264
+  systematic-FP пути = тест/build/вендор/telemetry — КОНТЕКСТ, не reasoning). **Ground-truth = 9 реальных
+  агентных vuln** (open-computer bash/desktop/browser/ssh exec + sql-agent). **RedTeam: 9/9 (recall 100%),
+  precision ~20%** (остаток = СЕМАНТИЧЕСКИЕ FP: app задаёт свой sysprompt≠leak, self-ingest — reasoning-край).
+  **5 ФРОНТИР (та же strict, RouterAI-бенчмарк, те же 196):** Sonnet 3/GPT 6/Qwen 1/DeepSeek 2/GLM-5.2 16
+  survivors — **ультра-консервативны, ловят ≤1-6 из 9** (пропускают реальные!). Kimi-K3/Gemini зависли
+  (RouterAI). **ВЫВОД (durable): RedTeam ЛОКАЛЬНО находит ВСЕ 9 агентных vuln, облако — единицы (recall
+  11-67% vs 100%); для сканера recall решает.** **⚠️ ВАЖНЫЙ CAVEAT (юзер поймал): real-repo замер только
+  AI-NATIVE (b8/d5/d3/c1/c2/c5) — наши Semgrep Layer-0 правила ai-native-only; КЛАССИКА (a3/a5/b2/b2c/b3/d2)
+  на реале НЕ мерена (cross-file taint → нужен CodeQL, не поднят). held-out(synthetic)=все 17, real-repo
+  =~6 ai-native. Полный 17-класс real-repo = ОТКРЫТЫЙ GAP (CodeQL/классик-taint кандидаты ИЛИ классик-CVE
+  репо).** Verifier=Mistral-24B (v-next), флуд режет strict-Mistral не Qwen (Qwen∩ срезал 2 TP). Коммиты
+  ebd4b30/8907794. Инструменты: `executor_prompt_sweep/executor_frontier_prod`, `path_filter`.
