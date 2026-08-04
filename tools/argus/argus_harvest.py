@@ -32,7 +32,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "bench"))
+sys.path.insert(0, str(ROOT / "tools" / "analysis"))
 from executor_rr_local import enclosing  # noqa: E402  (tree-sitter enclosing, общий с бенчем)
+from path_filter import is_noise_path  # noqa: E402  (Layer-0 отсечка systematic-FP путей)
 
 RULES = str(ROOT / "tools" / "semgrep-rules")
 CODE_EXT = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs")
@@ -61,14 +63,20 @@ def semgrep_scan(target):
     return json.loads(out) if out.strip() else {"results": []}
 
 
-def load_candidates(findings_json):
+def load_candidates(findings_json, prefilter=True):
     d = json.load(open(findings_json, encoding="utf-8")) if isinstance(findings_json, str) else findings_json
     pairs = {}
+    dropped = 0
     for r in d.get("results", []):
         cls = r.get("extra", {}).get("metadata", {}).get("class")
         p = r.get("path", "")
         if cls and p.endswith(CODE_EXT):
+            if prefilter and is_noise_path(p):  # Layer-0: тест/build/вендор/доки = systematic-FP
+                dropped += 1
+                continue
             pairs.setdefault((p, cls), r["start"]["line"])
+    if prefilter:
+        print(f"[argus] path-prefilter отсёк {dropped} systematic-FP путей", file=sys.stderr)
     return [{"path": p, "cls": c, "line": ln} for (p, c), ln in pairs.items()]
 
 
@@ -92,13 +100,15 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "data" / "argus" / "confirmed_seeds.jsonl"))
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--ref", default="HEAD", help="метка версии кода (commit/HEAD) в lineage")
+    ap.add_argument("--no-prefilter", action="store_true", help="отключить Layer-0 path-prefilter")
     a = ap.parse_args()
+    pf = not a.no_prefilter
 
     if a.scan:
         print(f"[argus] Semgrep-скан {a.scan}...", file=sys.stderr)
-        cand = load_candidates(semgrep_scan(a.scan))
+        cand = load_candidates(semgrep_scan(a.scan), prefilter=pf)
     elif a.findings:
-        cand = load_candidates(a.findings)
+        cand = load_candidates(a.findings, prefilter=pf)
     else:
         sys.exit("нужен --findings ИЛИ --scan")
     print(f"[argus] уник кандидатов (path,class)={len(cand)}", file=sys.stderr)
