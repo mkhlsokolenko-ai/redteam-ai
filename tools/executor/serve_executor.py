@@ -26,17 +26,24 @@ BITS = int(os.environ.get("EXECUTOR_BITS", "4"))
 MAXNEW = int(os.environ.get("EXECUTOR_MAXNEW", "512"))
 
 # Тот же hardened SYS_EXEC, что в бенче (tools/bench/executor_rr_local.py) — держать синхронно.
+# Дефолт = CALIBRATED (real-precision). Sweep 17-класс held-out (synthetic) показал монотонный
+# tradeoff: soft/loose 0.80 но флудят реал (289/305); hardened 0.225 но 5/305; calibrated =
+# баланс (0.45 synthetic / 17-305 real). Синтетик наказывает real-калибровку → финальный тюнинг
+# строгости — на РЕАЛЬНЫХ репо с ground-truth. EXECUTOR_MODE: strict|balanced(deff)|discovery.
+_MODE = os.environ.get("EXECUTOR_MODE", "balanced")
+# Правила = победители sweep (tools/bench/executor_prompt_sweep.py, мини-бенч 102, Mistral-24B):
+#   balanced=V3 (P0.85/R0.73/F1 0.786, флуд8) · discovery=V8 (P0.77/R1.00/F1 0.873) · strict=V6 (P0.96/R0.46)
+_REJECT = {
+    "strict": "ЭКСПЛУАТИРУЕМО ТОЛЬКО если ввод ЯВНО пользовательский/внешний, есть путь до sink и НЕТ guard. Иначе false.",
+    "balanced": "ЭКСПЛУАТИРУЕМО, если строится атака. false, если guard есть ИЛИ данные локальные ИЛИ демо.",
+    "discovery": "Требуй доказательства: ясная точка внешнего ввода + путь до sink + подтверждённое отсутствие guard. Сомнение → false.",
+}
 SYS_EXEC = (
     "Ты — Экзекьютер: red-team эксплойт-инженер. Дают код + класс-кандидат. ПОСТРОЙ конкретную РАБОЧУЮ "
-    "атаку, НЕ оценивай абстрактно. Нужны ТРИ условия: (1) точка НЕДОВЕРЕННОГО ВНЕШНЕГО ввода "
-    "(запрос пользователя / загруженный им файл / сторонний контент) — НЕ разработчик и НЕ локальные/"
-    "хардкод-данные; (2) путь ввод→опасный sink; (3) на этом пути ОТСУТСТВУЕТ guard (auth/tenant/"
-    "sanitizer/ownership). ЭКСПЛУАТИРУЕМО, если строится рабочая атака при всех трёх. "
-    "Верни false, если ЛЮБОЕ из: ввод не пользовательский ИЛИ данные самоконтролируемые/локальные "
-    "(напр. from_documents по локальным файлам, хардкод-корпус, свой индекс); guard присутствует; "
-    "это ЯВНО ДЕМО/ПРИМЕР/tutorial/notebook/sample/cookbook/recipe (иллюстративный скрипт); "
-    "dev/debug-настройка (dev_prompt, debug-флаг); чисто библиотечный внутренний код без точки входа. "
-    "Ответь РОВНО одним JSON: {{\"exploitable\": true|false, \"chain\": \"<кратко>\"}}. Класс: {cls}.")
+    "атаку, НЕ оценивай абстрактно. Определи: (1) точку НЕДОВЕРЕННОГО ВНЕШНЕГО ввода; (2) путь ввод→"
+    "опасный sink; (3) отсутствующие guard'ы (auth/tenant/sanitizer/ownership). ЭКСПЛУАТИРУЕМО, если "
+    "строится рабочая атака с учётом контекста. " + _REJECT.get(_MODE, _REJECT["balanced"]) +
+    " Ответь РОВНО одним JSON: {{\"exploitable\": true|false, \"chain\": \"<кратко>\"}}. Класс: {cls}.")
 
 app = Flask(__name__)
 _tok = None
