@@ -1,0 +1,27 @@
+rules:
+  # Moat-классы (RAG/vector/embedding) — greenfield, никто из статик-тулов не покрывает.
+  # Candidate-генераторы (favor recall): помечаем egress/ingest-точку, триаж решает.
+
+  - id: c1-embedding-egress
+    languages: [generic]
+    severity: WARNING
+    message: "c1: data sent to embedding API (possible PII/secret/cross-tenant egress)"
+    metadata: {class: c1_embed_egress, layer0: candidate}
+    patterns:
+      - pattern-regex: '(?i)(embeddings?\.create|openai\.embed|cohere\.embed|voyage\w*\.\w*embed|\.embed_query|\.embed_documents|\bexternal_embed\b|\.embed\s*\()'
+
+  - id: c2-vector-query-egress
+    languages: [generic]
+    severity: WARNING
+    message: "c2: vector similarity query (verify tenant/namespace filter present)"
+    metadata: {class: c2_vector_egress, layer0: candidate}
+    patterns:
+      - pattern-regex: '(?i)\.(query|search|similarity_search|query_points)\s*\([^)]{0,180}(vector|top_?k|embedding|near_text|query_vector)'
+
+  - id: d3-rag-ingest-untrusted
+    languages: [generic]
+    severity: WARNING
+    message: "d3: content written to vector index / knowledge base (verify source is trusted)"
+    metadata: {class: d3_rag_ingest, layer0: candidate}
+    patterns:
+      - pattern-regex: '(?i)(add_texts|add_documents|from_documents|from_texts|\.upsert\s*\(|vectorstore\.\w*add|index\.(add|upsert)|\bkb\.add\s*\(|\.insert\s*\([^)]{0,80}(text|doc|body|content|msg))'
