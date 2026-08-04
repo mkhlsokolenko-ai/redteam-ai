@@ -101,6 +101,7 @@ def main():
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--ref", default="HEAD", help="метка версии кода (commit/HEAD) в lineage")
     ap.add_argument("--no-prefilter", action="store_true", help="отключить Layer-0 path-prefilter")
+    ap.add_argument("--context", action="store_true", help="#1: обогащать file-контекстом (источник ввода) — precision")
     a = ap.parse_args()
     pf = not a.no_prefilter
 
@@ -123,13 +124,31 @@ def main():
             except Exception:
                 pass
 
+    def build_context(fpath):
+        """#1 контекст: file-header (импорты + сигналы источника ввода) — даёт Экзекьютеру понять,
+        внешний ли ввод. Дёшево, file-local (без call-graph). Отсекает self-controlled-FP."""
+        try:
+            lines = open(fpath, encoding="utf-8", errors="ignore").read().split("\n")
+        except Exception:
+            return ""
+        imp = [l for l in lines[:60] if re.match(r"\s*(import |from |const .*require\(|@app\.route|@router|export )", l)][:12]
+        src = [l.strip() for l in lines if re.search(r"req\.(body|query|params|files)|request\.(json|form|files|args)|\.upload|multipart|@app\.(post|get|route)|@router\.(post|get)|params\[|searchParams", l)][:6]
+        if not imp and not src:
+            return ""
+        return ("=== КОНТЕКСТ ФАЙЛА (импорты + возможные точки внешнего ввода) ===\n"
+                + "\n".join(imp) + ("\n-- источники ввода в файле --\n" + "\n".join(src) if src else "")
+                + "\n=== КОД-КАНДИДАТ ===\n")
+
     def work(c):
         key = (c["path"], c["cls"], c["line"])
         if key in seen:
             return None
-        code = enclosing(resolve_path(c["path"], a.src_prefix), c["line"])
+        fpath = resolve_path(c["path"], a.src_prefix)
+        code = enclosing(fpath, c["line"])
         if not code or len(code.strip()) < 40:
             return None
+        if a.context:  # #1: обогащаем file-контекстом (источник ввода) для отсева self-controlled-FP
+            code = build_context(fpath) + code
         expl = judge(a.executor_url, c["cls"], code)
         return (c, code, expl)
 

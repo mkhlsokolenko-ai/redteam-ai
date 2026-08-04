@@ -17,6 +17,8 @@ rules:
     metadata: {class: c2_vector_egress, layer0: candidate}
     patterns:
       - pattern-regex: '(?i)\.(query|search|similarity_search|query_points)\s*\([^)]{0,180}(vector|top_?k|embedding|near_text|query_vector)'
+      # #3 семантик-гейт: если guard (tenant/namespace/filter) ЯВНО в вызове — не egress-FP
+      - pattern-not-regex: '(?i)(namespace\s*=|tenant|filter\s*=|where\s*=|user_id|workspace_id|owner)'
 
   - id: d3-rag-ingest-untrusted
     languages: [generic]
@@ -25,3 +27,5 @@ rules:
     metadata: {class: d3_rag_ingest, layer0: candidate}
     patterns:
       - pattern-regex: '(?i)(add_texts|add_documents|from_documents|from_texts|\.upsert\s*\(|vectorstore\.\w*add|index\.(add|upsert)|\bkb\.add\s*\(|\.insert\s*\([^)]{0,80}(text|doc|body|content|msg))'
+      # #3 семантик-гейт: локальные loader'ы = self-controlled ingest (не untrusted) → не FP
+      - pattern-not-regex: '(?i)(SimpleDirectoryReader|DirectoryLoader|TextLoader|GitLoader|glob\s*=|Path\(|read_text\(|os\.walk|/docs/|/data/|local_)'
