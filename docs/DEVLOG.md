@@ -737,3 +737,76 @@ Sonnet-exploit 0.811) — moat держит. (2) классика 0.63 = recall-
 это Экзекьютер-уровень БЕЗ recall-потолка Гончей — абсолют на реале ниже; цифры = пер-классовая
 широта + сравнение с фронтиром, не product-precision. **PERF-факт:** прогон 226×3сэмпла×512ток
 single-thread ≈ 2ч (~10с/ген) — живое подтверждение, что vLLM обязателен в прод.
+
+---
+
+## [2026-08-05] Tier-1 полигон end-to-end: маховик валидирован, диагноз = recall-гейт (не судья)
+
+Полигон `lab/` (6 уязв. сервисов на ground-truth, docker-less запуск через systemd-run + /etc/hosts
+трюк для internal_canary):
+
+| Стадия | recall на полигоне |
+|---|---|
+| Semgrep recall-гейт (вся RULES, argus_harvest) | **2/6 = 0.33** (surface только agentic_exec→b8, insecure_output→d5; пропустил ssrf/rag/sysprompt/vector) |
+| Экзекьютер (fewshot, судит НАПРЯМУЮ в обход гейта) | **5/6 = 0.83** (поймал ssrf/rag/vector, что гейт упустил; промах d5 sysprompt) |
+| PoC-раннер (реальное ИСПОЛНЕНИЕ эксплойта → FLAG) | **6/6 = 1.00** |
+
+**ВЫВОД (числом):** маховик Аргус→Экзекьютер→исполнение РАБОТАЕТ end-to-end; **бутылочное горло =
+recall-гейт (Semgrep 0.33), НЕ судья (0.83)**. Semgrep сигнатурный → reasoning-классы (d2 SSRF, c2,
+d3) не берёт; выбрасывает 3 реальных уязвимости, которые судья бы подтвердил. **→ CodeQL (taint-гейт)
+получил эмпирическое обоснование: он вытащит d2/d3/c2 для судьи.** Статус сканеров в пайпе: Semgrep
+встроен-но-слаб, Экзекьютер-confirm силён, CodeQL НЕ встроен (следующий приоритет), nuclei/ZAP=M8.
+Ops: argus_harvest semgrep_scan → SEMGREP_BIN env + вся RULES-папка (было 3 хардкод-правила);
+serve_executor падал (exec8904 inactive) → рестарт fewshot. Полигон `lab/poc/result.json` = 6/6.
+
+---
+
+## [2026-08-05] CodeQL taint-гейт ВСТРОЕН + провалидирован на полигоне (добавил SSRF, что Semgrep слеп)
+
+CodeQL 2.26.2 установлен на бокс (/opt/codeql), wrapper `tools/codeql/codeql_gate.py` (build DB →
+python-security-extended → SARIF → кандидаты {path,line,cls,**taint_path**}). Тест на полигоне lab/services:
+
+| класс (сервис) | Semgrep | CodeQL |
+|---|---|---|
+| ssrf d2 | ❌ | ✅ py/full-ssrf (Semgrep слеп на reasoning-taint!) |
+| insecure_output d4 | ⚠️ ошибочно d5 | ✅ py/code-injection → правильный d4 |
+| agentic_exec cmdi | ✅ (как b8) | ❌ (lambda/dict-индирекция TOOLS[name] сломала taint) |
+| rag/sysprompt/vector | ❌ | ❌ (нет классик-sink = AI-native semantic, вне CodeQL) |
+| бонус | — | py/stack-trace-exposure ×3 (незапланированная реальная утечка str(e)) |
+
+**recall-гейт: Semgrep 2/6 · CodeQL 2/6+бонус · Semgrep∪CodeQL = 3/6** (+SSRF, +правильный d4 + путь потока).
+**ВЫВОД:** CodeQL закрывает классик/taint-половину гейта (добавил d2 SSRF с data-flow путём — тот
+cross-file контекст, что Слой-1-grep не смог), НЕ серебряная пуля (промах cmdi=индирекция; AI-native
+semantic rag/sysprompt/vector вне зоны). Остаток → `p/ai-best-practices` (63 taint-правила) + Гончая.
+Статус сканеров: Semgrep(свои,слаб)+CodeQL(taint,встроен) ✅ / p/ai-best-practices+TaintP2X+whitney(next) /
+VectorScan→M8 black-box. ДАЛЕЕ: (1) вшить codeql_gate в Argus как параллельный гейт (union) →
+кандидат+taint_path в Экзекьютер; (2) p/ai-best-practices; (3) M8. Коммит wrapper 354c326.
+
+**[2026-08-05] CodeQL вшит в Argus (Step A) — END-TO-END валидирован.** `argus_harvest --codeql`:
+union-гейт Semgrep∪CodeQL на полигоне = **7 кандидатов** (2 Semgrep + 5 CodeQL), Экзекьютер **7/7**
+подтвердил. **d2_ssrf теперь проходит весь пайп** (CodeQL surface + taint_path→Экзекьютер; Semgrep
+был слеп). Покрытие moat-сервисов 3/6 (было 2/6): agentic+ssrf+insecure_output; остаток
+rag/sysprompt/vector=AI-native semantic→p/ai-best-practices(next). Коммиты 354c326(wrapper)+04dad12
+(Argus union). taint_path прокидывается как cross-file контекст (реальный source→sink, точнее Слой-1-grep).
+
+**[2026-08-05] p/ai-best-practices (Step B) — ОЖИДАНИЕ НЕ ОПРАВДАЛОСЬ на реальном коде.**
+Интегрирован в semgrep_scan (SEMGREP_EXTRA_CONFIG) + _map_check_id fallback. Тест: полигон 0
+(синтетик, правила таргетят LangChain/LlamaIndex SDK); prodrepo 283M = **4 находки, НИ ОДНОЙ в
+moat-классах** (hooks-wget-pipe-bash×2, hooks-dns-exfiltration, claude-settings-env-override —
+это гигиена AI-агент-КОНФИГА, не LLM-app vuln-классы). Диагноз: (1) фокус ruleset = agent-config
+safety, не наши классы; (2) taint-правила требуют Semgrep PRO (на CE cross-function taint не идёт).
+**ВЫВОД: p/ai-best-practices НЕ закрывает rag/sysprompt/vector; усиливает выбор CodeQL** (free
+cross-function taint vs Semgrep-CE не может). Реальный AI-native recall-гейт = **Гончая-3B** (обучена,
+F1 0.82), не p/ai-best-practices. Корректировка: улучшать СВОИ ainative_moat-правила (c2/d3 rule-able,
+Agent Audit F1 0.909) + TaintP2X для d4, а не полагаться на p/ai-best-practices. Оставлен как лёгкий
+config-hygiene слой (нашёл реальные wget-pipe-bash/DNS-exfil в хуках ~b8). Коммит fb48177.
+
+**[2026-08-05] whitney вендорен (для d4/b5), TaintP2X отложен.** `transilienceai/whitney` = Semgrep-
+ruleset prompt-injection+insecure-output (16 sources/40+ sinks, 3 файла). Вендорен в
+tools/semgrep-rules/vendor/whitney/ (auto-load через --config RULES; маппинг →b5 через _map_check_id).
+Prodrepo: **88 b5-structural кандидатов** (после prefilter) — recall, которого не было; critical-sinks
+(PAL/SQLDatabaseChain/PythonAstREPLTool)=0 на prodrepo (нет LangChain-chains, сработают на LangChain-репо);
+taint-mode нужен Semgrep PRO (на CE не идёт — там CodeQL). Честно: частичный win (одно широкое structural-
+правило, умеренный FP→Экзекьютер триажит). **TaintP2X (Pysa) ОТЛОЖЕН** — тяжёлый сетап; whitney даёт
+Semgrep-эквивалент source/sink-знания (CE-совместимо). Порядок сканеров: CodeQL✅+ainative_moat-улучшены✅
++whitney✅ / TaintP2X-Pysa(отложен) / VectorScan→M8. Коммиты a7474fe(moat)+whitney.
