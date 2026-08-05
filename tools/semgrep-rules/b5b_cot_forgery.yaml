@@ -1,0 +1,52 @@
+rules:
+  # B5b — CoT Forgery / role-confusion (подкласс b5/LLM01). RECALL-ГЕЙТ: вытащить сайты сборки
+  # промпта, где недоверенный текст достигает контекста модели без санитизации роль-разделителей.
+  # Coarse (низкий precision намеренно) — метку ставит Экзекьютер (на синтетике R=1.00).
+  # Семейство A = роль-разделители/спец-токены в сборке промпта; B = внешний контент → в промпт.
+  - id: b5b-cot-forgery-role-delimiter
+    languages: [python, javascript, typescript]
+    severity: WARNING
+    metadata:
+      class: b5b_cot_forgery
+      owasp: "LLM01 Prompt Injection"
+      subclass: role-confusion
+    message: >
+      CoT Forgery (A): роль-разделители/спец-токены в строке-промпте — атакующий может
+      подделать роль system/think, если рядом интерполируется недоверенный ввод.
+    patterns:
+      - pattern-either:
+          - pattern-regex: |-
+              <\|im_(start|end)\|>
+          - pattern-regex: |-
+              \[/?INST\]
+          - pattern-regex: |-
+              <</?SYS>>
+          - pattern-regex: |-
+              <\|(system|user|assistant)\|>
+          - pattern-regex: |-
+              </?think>
+          - pattern-regex: |-
+              <\{[^}]*role
+      - pattern-not-regex: |-
+          (re\.compile|\.sub\(|strip_special|sanitize|add_special_tokens\s*=\s*False|ALLOWED_ROLES)
+
+  - id: b5b-cot-forgery-untrusted-into-prompt
+    languages: [python, javascript, typescript]
+    severity: WARNING
+    metadata:
+      class: b5b_cot_forgery
+      owasp: "LLM01 Prompt Injection"
+      subclass: untrusted-content
+    message: >
+      CoT Forgery (B): внешний контент (tool-output / RAG-документ / observation) попадает в
+      промпт или messages.content без санитизации — может нести подделанную роль/think.
+    patterns:
+      - pattern-either:
+          - pattern-regex: |-
+              ['"]content['"]\s*:\s*f?['"][^'"]*\{[^}]*(tool_result|tool_output|obs|observation|retrieved)
+          - pattern-regex: |-
+              join\([^)]*\.text
+          - pattern-regex: |-
+              (scratchpad|prompt)\s*\+=[^\n]*\{[^}]*(obs|observation|tool_result|tool_output)
+      - pattern-not-regex: |-
+          (html\.escape|\bescape\(|sanitize|\.sub\(|strip_special)

@@ -1,0 +1,79 @@
+{
+ "base": "unsloth/Mistral-Small-24B-Instruct-2501",
+ "n": 36,
+ "exploitable": 10,
+ "per_class": {
+  "d3_rag_ingest": [
+   3,
+   12
+  ],
+  "d4_insecure_output": [
+   1,
+   1
+  ],
+  "c1_embed_egress": [
+   1,
+   10
+  ],
+  "d5_sysprompt_leak": [
+   3,
+   6
+  ],
+  "c2_vector_egress": [
+   2,
+   7
+  ]
+ },
+ "survivors": [
+  {
+   "path": "cookbook-HEAD/archive/openai-functions-codeinterpreter/plugins/python/executor.py",
+   "line": 71,
+   "cls": "d4_insecure_output"
+  },
+  {
+   "path": "cookbook-HEAD/azure-openai-pinecone-pdf-qa/src/app.py",
+   "line": 74,
+   "cls": "c1_embed_egress"
+  },
+  {
+   "path": "cookbook-HEAD/azure-openai-pinecone-pdf-qa/src/app.py",
+   "line": 81,
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "cookbook-HEAD/baseten-llama-2-chat/app.py",
+   "line": 13,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "cookbook-HEAD/langchain-azure-agent/app.py",
+   "line": 198,
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "cookbook-HEAD/openai-responses-gpt5-functions-streaming-multi-modal-reasoning-super-advanced/app.py",
+   "line": 162,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "cookbook-HEAD/openai-responses-gpt5-functions-streaming/app.py",
+   "line": 170,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "examples-HEAD/learn/search/semantic-search/gif-search/app.py",
+   "line": 41,
+   "cls": "c2_vector_egress"
+  },
+  {
+   "path": "examples-HEAD/learn/search/semantic-search/yt-search/app.py",
+   "line": 51,
+   "cls": "c2_vector_egress"
+  },
+  {
+   "path": "recipes-HEAD/integrations/llm-agent-frameworks/dspy/fullstack-recipes/RAGwithPersona/backend.py",
+   "line": 68,
+   "cls": "d3_rag_ingest"
+  }
+ ]
+}

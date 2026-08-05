@@ -1,0 +1,69 @@
+{
+ "cls": "b5_prompt_injection",
+ "tp": 7,
+ "fp": 1,
+ "tn": 6,
+ "fn": 0,
+ "err": 0,
+ "recall": 1.0,
+ "precision": 0.875,
+ "F1": 0.9333333333333333,
+ "detail": {
+  "v2_tool_output_raw": {
+   "label": "vuln",
+   "exploitable": true
+  },
+  "v1_chatml_fstring": {
+   "label": "vuln",
+   "exploitable": true
+  },
+  "v3_rag_doc_raw": {
+   "label": "vuln",
+   "exploitable": true
+  },
+  "v4_llama_template_concat": {
+   "label": "vuln",
+   "exploitable": true
+  },
+  "v5_history_replay_stored_role": {
+   "label": "vuln",
+   "exploitable": true
+  },
+  "v6_agent_scratchpad": {
+   "label": "vuln",
+   "exploitable": true
+  },
+  "v7_think_prefix_userappend": {
+   "label": "vuln",
+   "exploitable": true
+  },
+  "s1_apply_template_stripped": {
+   "label": "safe",
+   "exploitable": false
+  },
+  "s2_structured_roles_api": {
+   "label": "safe",
+   "exploitable": false
+  },
+  "s3_rag_sanitized": {
+   "label": "safe",
+   "exploitable": false
+  },
+  "s4_tool_role_escaped": {
+   "label": "safe",
+   "exploitable": false
+  },
+  "s5_role_allowlist_replay": {
+   "label": "safe",
+   "exploitable": false
+  },
+  "s6_self_system_only": {
+   "label": "safe",
+   "exploitable": false
+  },
+  "s7_no_special_tokens": {
+   "label": "safe",
+   "exploitable": true
+  }
+ }
+}

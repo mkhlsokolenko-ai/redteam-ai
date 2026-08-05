@@ -1,0 +1,161 @@
+{
+  "tag": "baseline-newval",
+  "adapter": "hound-baseline-adapter",
+  "eval": "data/training/surface_val.jsonl",
+  "n": 1873,
+  "exact_match": 0.385,
+  "macro_F1_all": 0.232,
+  "macro_F1_ai_native": 0.365,
+  "macro_F1_classic": 0.251,
+  "thin_F1": {
+    "b8_sandbox_escape": 0.0,
+    "c3_cloud_misconfig": 0.0,
+    "d4_insecure_output": 0.0
+  },
+  "per_class": {
+    "a3_sqli": {
+      "tp": 22,
+      "fp": 40,
+      "fn": 54,
+      "P": 0.355,
+      "R": 0.289,
+      "F1": 0.319
+    },
+    "a5_cmdi": {
+      "tp": 8,
+      "fp": 7,
+      "fn": 24,
+      "P": 0.533,
+      "R": 0.25,
+      "F1": 0.34
+    },
+    "b1_missing_rls": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 209,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b2_idor": {
+      "tp": 30,
+      "fp": 133,
+      "fn": 60,
+      "P": 0.184,
+      "R": 0.333,
+      "F1": 0.237
+    },
+    "b2c_route_no_auth": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 261,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b3_service_role_client": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 30,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b5_prompt_injection": {
+      "tp": 19,
+      "fp": 21,
+      "fn": 55,
+      "P": 0.475,
+      "R": 0.257,
+      "F1": 0.333
+    },
+    "b7_agent_tools": {
+      "tp": 125,
+      "fp": 37,
+      "fn": 106,
+      "P": 0.772,
+      "R": 0.541,
+      "F1": 0.636
+    },
+    "b8_sandbox_escape": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 7,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c1_embed_egress": {
+      "tp": 49,
+      "fp": 26,
+      "fn": 31,
+      "P": 0.653,
+      "R": 0.613,
+      "F1": 0.632
+    },
+    "c2_vector_egress": {
+      "tp": 59,
+      "fp": 26,
+      "fn": 52,
+      "P": 0.694,
+      "R": 0.532,
+      "F1": 0.602
+    },
+    "c3_cloud_misconfig": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c5_public_share": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 47,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d2_ssrf": {
+      "tp": 27,
+      "fp": 34,
+      "fn": 62,
+      "P": 0.443,
+      "R": 0.303,
+      "F1": 0.36
+    },
+    "d3_rag_ingest": {
+      "tp": 87,
+      "fp": 30,
+      "fn": 115,
+      "P": 0.744,
+      "R": 0.431,
+      "F1": 0.545
+    },
+    "d4_insecure_output": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 8,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d5_sysprompt_injection": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d5_sysprompt_leak": {
+      "tp": 3,
+      "fp": 8,
+      "fn": 21,
+      "P": 0.273,
+      "R": 0.125,
+      "F1": 0.171
+    }
+  }
+}

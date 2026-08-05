@@ -1,0 +1,93 @@
+{
+ "GTn": 14,
+ "pre": {
+  "n": 24,
+  "P": 0.3333333333333333,
+  "R": 0.5714285714285714,
+  "F1": 0.4210526315789474
+ },
+ "post": {
+  "n": 19,
+  "P": 0.42105263157894735,
+  "R": 0.5714285714285714,
+  "F1": 0.48484848484848486
+ },
+ "confirmed": [
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/cli/src/ssh.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/browser-agent.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/browser-cdp.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/desktop-apps.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/open-browser.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/save-deliverable.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/visible-bash.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/utils/agents/aibitat/plugins/filesystem/search-files.js",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/commands/plugin.py",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/controllers/console/agent/roster.py",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/controllers/trigger/webhook.py",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/core/rag/datasource/vdb/vector_factory.py",
+   "cls": "c1_embed_egress"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/providers/trace/trace-langsmith/src/dify_trace_langsmith/langsmith_trace.py",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/packages/migrate-no-unchecked-indexed-access/bin/migrate-no-unchecked-indexed-access.js",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/web/app/(commonLayout)/app/(appDetailLayout)/[appId]/overview/tracing/panel.tsx",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/web/app/components/app/configuration/hooks/use-configuration.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/web/app/components/base/chat/chat/citation/popup.tsx",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/web/app/components/base/mermaid/utils.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/web/public/vs/language/html/htmlWorker.js",
+   "cls": "b8_sandbox_escape"
+  }
+ ]
+}

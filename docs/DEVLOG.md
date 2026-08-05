@@ -635,3 +635,105 @@ v3.1.3 (0.495) — на **5 эпох** (тренер хардкодил 5). Об
   Отчёт `docs/REALREPO-BENCHMARK.md`. **УРОК (durable): one-shot-харнесс занижает фронтир — сравнивать
   модели ТОЛЬКО в равном reasoning-режиме; синтетик врёт в ОБЕ стороны (льстит нам на held-out, вредит
   фронтиру на убогом харнессе).**
+
+---
+
+## [2026-08-05] Precision-раунд thorough-тира: Gemma co-gate ✅ / Слой-1 crossfile ❌ + PATH-3 (4-й раз)
+
+**PATH-3 подтверждён В ЧЕТВЁРТЫЙ РАЗ (Gemma).** Тренёный surface-адаптер на Gemma-12B-базе
+(`hound-surface-adapter-v313clean-gemma`) на held-out 226: exact 0.332, macro 0.286. Per-class
+зрение УБИТО ровно на ризонинг-классах: **a3_sqli R 0.50→0.00, a5_cmdi 0.29→0.00, b2_idor
+0.50→0.00**. Вердикт: **тренёный Gemma-14B-верификатор мёртв** — верификатор берём Gemma-12B
+ZERO-SHOT. (Ранее PATH-3 подтверждали Mistral, Gemma, Gemma-1ep.)
+
+**Замер precision-раунда (real-repo, GT-14 агентный exec, 196 prefilter-кандидатов):**
+
+| Конфигурация | surv | TP | FP | P | R | F1 |
+|---|---|---|---|---|---|---|
+| reasoning + file-context (#1+#2) | 36 | 8 | 28 | 0.22 | 0.57 | 0.32 |
+| Слой-1 crossfile — ассертивный | 42 | 5 | 37 | 0.12 | 0.36 | 0.18 |
+| Слой-1 crossfile — консервативный | 15 | 4 | 11 | 0.27 | 0.29 | 0.28 |
+| **reasoning+context + Gemma co-gate** | 11 | 5 | 6 | **0.45** | 0.36 | **0.40** |
+
+**✅ Plan-1 (Gemma-12B zero-shot co-gate, refute-режим ⊥Mistral) — ВЫИГРЫШ.** P **0.22→0.45**
+(+0.23), F1 0.32→0.40. Второй независимый судья срезал 22/28 FP (78%) ценой 3/8 TP. Лучший
+precision на реальных репо (было 0.20–0.32). **Закрепляем как thorough-тир.** Инструмент
+`tools/bench/cogate_score.py`; серв — второй инстанс `serve_executor.py` с EXECUTOR_MODE=refute
++ EXECUTOR_MODEL=gemma-12B на :8905 (обе модели резидентны, GPU 23.5G из 96).
+
+**❌ Plan-2 (Слой-1 cross-file, `tools/context/crossfile_context.py`) — НЕ ПРОХОДИТ.** Grep-
+эвристика call-graph, впрыснутая судье как текст-вердикт, конкурирует с его рассуждением:
+ассертивный вердикт над-метит «внешний ввод» (EXT_INPUT ловил вездесущие prompt/payload/
+message.content) → флуд (P 0.12); консервативный (только сильные HTTP/upload-сигналы + описательный
+вердикт) душит recall (TP 8→4, F1 0.28) — в обе стороны ХУЖЕ простого file-local контекста.
+**УРОК (durable): шумный-но-АССЕРТИВНЫЙ контекст хуже, чем никакого — LLM доверяет уверенному
+вердикту. Реальный cross-file выигрыш (0-FP как у deep-agent) требует НАСТОЯЩЕГО taint/CodeQL, не
+grep-вердикта.** crossfile отложен до символьного движка (см. [[new-round-plan]] Слой0).
+
+**Ops:** venv бокса = `/root/RedTeam/.venv-train`; Gemma-база `yuxinlu1/gemma-4-12B-coder-fable5-
+composer2.5-v1` (23G кэш). Продукт-дизайн: добавлен `docs/DESIGN-BRIEF.md` (дизайнерский бриф под
+макеты). Далее: b5+ (CoT Forgery/role-confusion) синтетик мини-бенч + под-класс B5b.
+
+---
+
+## [2026-08-05] Precision-раунд ЗАВЕРШЁН: few-shot + self-consistency = F1 0.32→0.52 (recall держится)
+
+Свип рычагов без retrain/pipeline-change на real-repo (GT-14 агентный exec, 196 prefilter-канд):
+
+| конфиг | surv | TP | FP | P | R | F1 |
+|---|---|---|---|---|---|---|
+| reasoning база | 36 | 8 | 28 | 0.22 | 0.57 | 0.32 |
+| #1 few-shot | 24 | 8 | 16 | 0.33 | 0.57 | 0.42 |
+| few-shot + Gemma co-gate | 9 | 5 | 4 | 0.56 | 0.36 | 0.43 |
+| few-shot + self-critique (жёст/мягк) | 0 / 24 | — | — | — | — | провал |
+| **few-shot + self-consistency (3×temp)** | 17 | 8 | 9 | 0.47 | 0.57 | 0.52 |
+
+**ВЕРДИКТ рычагов:**
+- ✅ **#1 few-shot** (in-context примеры наших FP/TP в SYS_EXEC): база — P 0.22→0.33, recall ДЕРЖИТСЯ.
+  Recall-preserving, потому что чинит БАЗОВОЕ суждение, а не постфильтрует. EXECUTOR_MODE=fewshot.
+- ✅ **#5 self-consistency** (3 sample-голоса temp=0.7, majority): P→0.47, **F1→0.52, recall 0.57 держится**.
+  Гасит ПОГРАНИЧНЫЕ FP (сэмплы расходятся), уверенные TP выживают. EXECUTOR_SELFCONS=3. ЛУЧШИЙ thorough.
+- ⚠️ **Gemma co-gate** (декоррелир. ⊥Mistral): P 0.56 (max), но роняет 3 TP (recall 0.36). Max-precision опция.
+- ❌ **#3 self-critique**: жёсткий («любое сомнение→false») рубит все TP (24→0); мягкий не убирает ничего
+  (24→24). Само-пересуд СВОЕГО вердикта = коррелирован, нет добавочного сигнала. Отклонён.
+- ❌ **Слой-1 crossfile** (см. пред. запись): grep-эвристика не бьёт — нужен CodeQL taint.
+
+**ЗАФИКСИРОВАН НОВЫЙ ПАЙП (2 тира):**
+- FAST = Экзекьютер few-shot (P 0.33, R 0.57, F1 0.42) — быстрый первичный.
+- THOROUGH = few-shot + self-consistency (P 0.47, R 0.57, F1 0.52) — глубокий, recall-preserving.
+- max-precision опция = + Gemma co-gate (P 0.56, recall-ценой).
+Итог vs старый baseline: **F1 0.32→0.52 (+63%), precision 0.22→0.47 (×2), recall 0.57 удержан.**
+УРОК (durable): recall-preserving precision даёт улучшение БАЗЫ (few-shot) + sampling-vote
+(self-consistency гасит borderline), НЕ пост-фильтр строгим/коррелир. судьёй (Gemma/self-critique
+роняют TP). Реализация: serve_executor EXECUTOR_MODE=fewshot + EXECUTOR_SELFCONS/SELFCRIT флаги;
+замер tools/bench/cogate_score.py; ops-урок: рестарт serve на флейки-ssh — через systemd-run
+(--unit), setsid/nohup-& срываются при обрыве сессии.
+
+**Tier-1 боевой полигон построен** (`lab/`): 6 запускаемых уязвимых микросервисов (по moat-классу)
++ internal_canary (SSRF) + PoC-раннер (FLAG-канарейки). docker-compose, localhost-only. Валидирует
+маховик Аргус→Экзекьютер→ИСПОЛНЕНИЕ end-to-end на ground-truth. Разворачивать на LUDA server-2 sandbox.
+
+---
+
+## [2026-08-05] Слепой 17-классовый бенч нового пайпа (few-shot+self-consistency), held-out
+
+Экзекьютер-уровень (кандидат=weak_class, gold=class∈classes) на heldout_ALL 226 (145pos/81neg),
+СПЛИТ AI-native/классика (по замечанию: moat=AI-native, классика не покрыта — CodeQL-pending):
+
+| MACRO | P | R | F1 |
+|---|---|---|---|
+| AI-native moat (8 кл) | 0.95 | 0.78 | **0.82** |
+| Классика (9 кл) | 0.87 | 0.57 | 0.63 (CodeQL-pending) |
+| ВСЕ 17 | 0.91 | 0.67 | 0.72 |
+
+Топ AI-native: b7/b8=1.00, d3/d4=0.94, b5=0.92; слабые c2=0.67(R0.50), d5=0.40(R0.25).
+Классика тянет низкий RECALL на taint-классах: a5 R0.29, c3 R0.31, b3 R0.38, b2 R0.40, d5 R0.25,
+d2_ssrf P0.55 (перефлаг) — ровно то, что закроет CodeQL (source→sink). Инструмент
+tools/bench/executor_heldout_bench.py, результат data/bench/newpipe_heldout.json.
+
+**ВЫВОДЫ:** (1) AI-native F1 0.82 = фронтир-уровень (совпал с прежним каскад-бенчем 0.808 ≈
+Sonnet-exploit 0.811) — moat держит. (2) классика 0.63 = recall-провал на reasoning/taint =
+дорожная карта на CodeQL подтверждена. **CAVEAT: синтетика ЗАВЫШАЕТ** (real-repo GT-14 F1 0.52) +
+это Экзекьютер-уровень БЕЗ recall-потолка Гончей — абсолют на реале ниже; цифры = пер-классовая
+широта + сравнение с фронтиром, не product-precision. **PERF-факт:** прогон 226×3сэмпла×512ток
+single-thread ≈ 2ч (~10с/ген) — живое подтверждение, что vLLM обязателен в прод.

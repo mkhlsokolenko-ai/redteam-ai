@@ -1,0 +1,92 @@
+{
+  "configs": "p/ai-best-practices,p/security-audit,p/default",
+  "total_findings": 20,
+  "files_with_any": 13,
+  "per_class_candidate_recall": {
+    "a3_sqli": [
+      0,
+      8,
+      0.0
+    ],
+    "a5_cmdi": [
+      0,
+      7,
+      0.0
+    ],
+    "b1_missing_rls": [
+      0,
+      8,
+      0.0
+    ],
+    "b2_idor": [
+      0,
+      10,
+      0.0
+    ],
+    "b2c_route_no_auth": [
+      0,
+      8,
+      0.0
+    ],
+    "b3_service_role_client": [
+      0,
+      8,
+      0.0
+    ],
+    "b5_prompt_injection": [
+      0,
+      7,
+      0.0
+    ],
+    "b7_agent_tools": [
+      0,
+      8,
+      0.0
+    ],
+    "b8_sandbox_escape": [
+      3,
+      8,
+      0.38
+    ],
+    "c1_embed_egress": [
+      0,
+      8,
+      0.0
+    ],
+    "c2_vector_egress": [
+      0,
+      8,
+      0.0
+    ],
+    "c3_cloud_misconfig": [
+      5,
+      13,
+      0.38
+    ],
+    "c5_public_share": [
+      0,
+      8,
+      0.0
+    ],
+    "d2_ssrf": [
+      2,
+      12,
+      0.17
+    ],
+    "d3_rag_ingest": [
+      0,
+      8,
+      0.0
+    ],
+    "d4_insecure_output": [
+      3,
+      8,
+      0.38
+    ],
+    "d5_sysprompt_leak": [
+      0,
+      8,
+      0.0
+    ]
+  }
+}

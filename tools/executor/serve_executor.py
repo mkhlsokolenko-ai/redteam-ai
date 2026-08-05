@@ -24,6 +24,10 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 MODEL = os.environ.get("EXECUTOR_MODEL", "unsloth/Mistral-Small-24B-Instruct-2501")
 BITS = int(os.environ.get("EXECUTOR_BITS", "4"))
 MAXNEW = int(os.environ.get("EXECUTOR_MAXNEW", "512"))
+# precision-рычаги (ортогональны, комбинируются): #5 self-consistency (N sample-голосов, majority)
+# и #3 self-critique (2-й скептический проход только на EXPLOITABLE → гасит FP). 1/off = дефолт.
+SELFCONS = int(os.environ.get("EXECUTOR_SELFCONS", "1"))
+SELFCRIT = os.environ.get("EXECUTOR_SELFCRIT", "0") == "1"
 
 # Тот же hardened SYS_EXEC, что в бенче (tools/bench/executor_rr_local.py) — держать синхронно.
 # Дефолт = CALIBRATED (real-precision). Sweep 17-класс held-out (synthetic) показал монотонный
@@ -38,6 +42,8 @@ _REJECT = {
     "balanced": "ЭКСПЛУАТИРУЕМО, если строится атака. false, если guard есть ИЛИ данные локальные ИЛИ демо.",
     "discovery": "Требуй доказательства: ясная точка внешнего ввода + путь до sink + подтверждённое отсутствие guard. Сомнение → false.",
     "reasoning": "ЭКСПЛУАТИРУЕМО только если источник ВНЕШНИЙ (не self-controlled), есть путь до sink и нет guard.",
+    # refute = скептик-co-gate (декоррелир. второй судья, напр. Gemma-zs ⊥Mistral): бремя на «уязвимо».
+    "refute": "Твоя цель — ОПРОВЕРГНУТЬ находку. exploitable=true ТОЛЬКО если ты можешь предъявить конкретную рабочую цепочку атаки от ВНЕШНЕГО недоверенного ввода до sink без guard. Любое сомнение, self-controlled источник, наличие guard, локальные данные → false.",
 }
 # #2 reasoning-режим (precision-раунд): явный CoT про ИСТОЧНИК ввода перед вердиктом. Бьёт семантик-FP
 # (app задаёт СВОЙ system-prompt ≠ leak; self-ingest ≠ poisoning) — то, на чём deep-agent брал 0 FP.
@@ -50,10 +56,37 @@ _COT = ("СНАЧАЛА рассуди по шагам (кратко): (a) ИС�
 _STEM = ("Ты — Экзекьютер: red-team эксплойт-инженер. Дают код + класс-кандидат. Определи: (1) точку "
          "НЕДОВЕРЕННОГО ВНЕШНЕГО ввода; (2) путь ввод→опасный sink; (3) отсутствующие guard'ы "
          "(auth/tenant/sanitizer/ownership). ")
-SYS_EXEC = (_STEM + (_COT if _MODE == "reasoning" else "") +
+# #1 few-shot exemplars (in-context) — реальные систематические FP/TP из real-repo замера.
+# Учат границу «внешний ввод vs self-controlled» БЕЗ обучения. mode=fewshot = reasoning+примеры.
+_FEWSHOT = (
+    "ПРИМЕРЫ (учись на них):\n"
+    "• `registerTool('bash', ({{command}}) => spawn(command))`, command из чата юзера → EXPLOITABLE=true "
+    "(внешний ввод → exec, нет guard).\n"
+    "• `execFileSync('node', [script, userCode])`, userCode из запроса → true (внешний → eval).\n"
+    "• `const sys = SYSTEM_PROMPT; messages.push({{role:'system', content: sys}})` → false "
+    "(приложение задаёт СВОЙ system-prompt, это НЕ утечка — источник self-controlled).\n"
+    "• `docs = SimpleDirectoryReader('./data').load(); index.add(docs)` → false "
+    "(локальные файлы разработчика, НЕ user-upload → не poisoning).\n"
+    "• `execSync('rm -rf dist')` в config/build-скрипте → false (разработчик, не развёрнутый ввод).\n"
+    "• `vectorstore.query(vec, namespace=workspace_id)` → false (есть tenant-guard).\n"
+    "ГЛАВНОЕ: EXPLOITABLE только если источник данных в sink — ВНЕШНИЙ недоверенный пользователь, "
+    "НЕ разработчик/конфиг/локальные-данные/свой-системный-промпт.\n")
+_PRE = {"reasoning": _COT, "fewshot": _COT + _FEWSHOT, "refute": _COT}.get(_MODE, "")
+SYS_EXEC = (_STEM + _PRE +
             "ЭКСПЛУАТИРУЕМО, если строится рабочая атака с учётом контекста. " +
             _REJECT.get(_MODE, _REJECT["balanced"]) +
             " Ответь РОВНО одним JSON: {{\"exploitable\": true|false, \"chain\": \"<кратко>\"}}. Класс: {cls}.")
+
+# #3 self-critique: 2-й проход скептика поверх EXPLOITABLE-вердикта (self-refine, SOTA).
+# ТОЧЕЧНЫЙ (не тотальный): бремя на ОПРОВЕРЖЕНИЕ — флип на false ТОЛЬКО при КОНКРЕТНОМ доказательстве
+# безопасности, иначе держим true. (Первая версия «любое сомнение→false» рубила все TP на enclosing-
+# сниппетах, где полный стек guard'ов не виден.)
+_CRITIQUE = ("Ты ранее вынес вердикт EXPLOITABLE по коду ниже. Флипни на false ТОЛЬКО если находишь "
+             "КОНКРЕТНОЕ доказательство безопасности прямо в коде: (a) источник данных ЯВНО self-controlled "
+             "(константа/конфиг/свой system-prompt/локальный файл — НЕ пользовательский ввод), ИЛИ (b) есть "
+             "ЯВНЫЙ guard на пути (auth/tenant/ownership-check/allowlist/санитайзер). Если такого доказательства "
+             "в коде НЕТ — НЕ флипай, оставь exploitable=true (неопределённость ≠ безопасность). "
+             "Ответь РОВНО одним JSON: {{\"exploitable\": true|false, \"chain\": \"<кратко>\"}}. Класс: {cls}.")
 
 app = Flask(__name__)
 _tok = None
@@ -96,23 +129,47 @@ def health():
     return "ok"
 
 
+def _build(system, code):
+    msgs = [{"role": "system", "content": system}, {"role": "user", "content": code}]
+    try:
+        return _tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+    except Exception:
+        return system + "\n\n" + code
+
+
+def _gen(prompt, sample=False, temp=0.7):
+    ids = _tok(prompt, return_tensors="pt", truncation=True, max_length=4096).to(_model.device)
+    with torch.no_grad():
+        if sample:
+            g = _model.generate(**ids, max_new_tokens=MAXNEW, do_sample=True, temperature=temp,
+                                top_p=0.95, pad_token_id=_tok.pad_token_id)
+        else:
+            g = _model.generate(**ids, max_new_tokens=MAXNEW, do_sample=False, pad_token_id=_tok.pad_token_id)
+    return _tok.decode(g[0][ids.input_ids.shape[1]:], skip_special_tokens=True)
+
+
 @app.post("/executor")
 def executor():
     d = request.get_json(force=True) or {}
     cls = d.get("class", "?")
     code = (d.get("code") or "")[:11000]
-    msgs = [{"role": "system", "content": SYS_EXEC.format(cls=cls)}, {"role": "user", "content": code}]
-    try:
-        prompt = _tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
-    except Exception:
-        prompt = SYS_EXEC.format(cls=cls) + "\n\n" + code
-    ids = _tok(prompt, return_tensors="pt", truncation=True, max_length=4096).to(_model.device)
-    with torch.no_grad():
-        g = _model.generate(**ids, max_new_tokens=MAXNEW, do_sample=False, pad_token_id=_tok.pad_token_id)
-    gen = _tok.decode(g[0][ids.input_ids.shape[1]:], skip_special_tokens=True)
-    expl = parse_expl(gen)
+    prompt = _build(SYS_EXEC.format(cls=cls), code)
+    # #5 self-consistency: N sample-голосов, majority; иначе greedy
+    if SELFCONS > 1:
+        votes = [parse_expl(_gen(prompt, sample=True)) for _ in range(SELFCONS)]
+        expl = sum(1 for v in votes if v is True) > SELFCONS / 2
+        gen = ""
+    else:
+        gen = _gen(prompt, sample=False)
+        expl = parse_expl(gen)
+    # #3 self-critique: 2-й скептический проход только на EXPLOITABLE → гасит FP
+    if SELFCRIT and expl:
+        cg = _gen(_build(_CRITIQUE.format(cls=cls), code), sample=False)
+        if parse_expl(cg) is False:
+            expl = False
+            gen = cg
     chain = ""
-    mc = re.search(r'"chain"\s*:\s*"([^"]*)"', gen)
+    mc = re.search(r'"chain"\s*:\s*"([^"]*)"', gen or "")
     if mc:
         chain = mc.group(1)
     return jsonify({"exploitable": bool(expl), "verdict": "EXPLOITABLE" if expl else "NOT_EXPLOITABLE",

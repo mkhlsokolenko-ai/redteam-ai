@@ -1,0 +1,53 @@
+{
+ "GTn": 14,
+ "pre": {
+  "n": 24,
+  "P": 0.3333333333333333,
+  "R": 0.5714285714285714,
+  "F1": 0.4210526315789474
+ },
+ "post": {
+  "n": 9,
+  "P": 0.5555555555555556,
+  "R": 0.35714285714285715,
+  "F1": 0.43478260869565216
+ },
+ "confirmed": [
+  {
+   "path": "prodrepo/LibreChat-HEAD/client/src/components/Artifacts/Code.tsx",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/cli/src/ssh.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/browser-cdp.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/desktop-apps.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/open-browser.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/utils/agents/aibitat/plugins/filesystem/search-files.js",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/core/rag/datasource/keyword/keyword_factory.py",
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/packages/migrate-no-unchecked-indexed-access/bin/migrate-no-unchecked-indexed-access.js",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/web/app/components/base/mermaid/utils.ts",
+   "cls": "b8_sandbox_escape"
+  }
+ ]
+}

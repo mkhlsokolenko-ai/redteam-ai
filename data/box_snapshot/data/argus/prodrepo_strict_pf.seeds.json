@@ -1,0 +1,236 @@
+{
+ "n": 46,
+ "exploitable": 46,
+ "survivors": [
+  {
+   "path": "prodrepo/LibreChat-HEAD/api/server/controllers/PermissionsController.js",
+   "line": 258,
+   "cls": "c5_public_share"
+  },
+  {
+   "path": "prodrepo/LibreChat-HEAD/api/server/experimental.js",
+   "line": 425,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/LibreChat-HEAD/api/server/index.js",
+   "line": 287,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/LibreChat-HEAD/client/src/components/Artifacts/Code.tsx",
+   "line": 14,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/LibreChat-HEAD/client/src/hooks/Artifacts/useArtifacts.ts",
+   "line": 102,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/LibreChat-HEAD/client/src/utils/latex.ts",
+   "line": 125,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/LibreChat-HEAD/packages/api/src/app/build.ts",
+   "line": 1,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/LibreChat-HEAD/packages/api/src/skills/deployment.ts",
+   "line": 70,
+   "cls": "c5_public_share"
+  },
+  {
+   "path": "prodrepo/LibreChat-HEAD/packages/data-provider/src/utils.ts",
+   "line": 59,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/collector/utils/WhisperProviders/ffmpeg/index.js",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/collector/utils/extensions/RepoLoader/GitlabRepo/RepoLoader/index.js",
+   "line": 67,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/cli/src/commands/control.ts",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/cli/src/ssh.ts",
+   "line": 1,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/browser-agent.ts",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/browser-cdp.ts",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/desktop-apps.ts",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/open-browser.ts",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/save-deliverable.ts",
+   "line": 12,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/visible-bash.ts",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/interface-service/pi/process.js",
+   "line": 1,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/interface-service/routes/api.js",
+   "line": 230,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/memory-manager/server.js",
+   "line": 4,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/endpoints/api/system/index.js",
+   "line": 16,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/endpoints/system.js",
+   "line": 126,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/endpoints/utils.js",
+   "line": 96,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/models/agentSkillWhitelist.js",
+   "line": 56,
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/models/externalCommunicationConnector.js",
+   "line": 59,
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/models/systemPromptVariables.js",
+   "line": 345,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/models/workspaceChats.js",
+   "line": 367,
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/utils/agents/aibitat/plugins/sql-agent/SQLConnectors/utils.js",
+   "line": 105,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/utils/database/index.js",
+   "line": 39,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/utils/files/index.js",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/commands/plugin.py",
+   "line": 32,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/controllers/console/app/advanced_prompt_template.py",
+   "line": 38,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/controllers/trigger/webhook.py",
+   "line": 95,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/core/app/app_config/easy_ui_based_app/prompt_template/manager.py",
+   "line": 17,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/core/rag/docstore/dataset_docstore.py",
+   "line": 67,
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/core/rag/index_processor/processor/parent_child_index_processor.py",
+   "line": 326,
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/core/workflow/generator/runner.py",
+   "line": 1826,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/providers/trace/trace-langsmith/src/dify_trace_langsmith/langsmith_trace.py",
+   "line": 176,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/providers/trace/trace-opik/src/dify_trace_opik/opik_trace.py",
+   "line": 196,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/services/vector_service.py",
+   "line": 135,
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/cli/src/commands/use/workspace/use.ts",
+   "line": 52,
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/web/app/components/base/chat/chat/answer/human-input-content/content-item.tsx",
+   "line": 15,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/web/app/components/workflow/nodes/http/components/curl-parser.ts",
+   "line": 114,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/web/utils/urlValidation.ts",
+   "line": 37,
+   "cls": "b8_sandbox_escape"
+  }
+ ]
+}

@@ -1,0 +1,55 @@
+{
+ "context": true,
+ "n_candidates": 36,
+ "n_survivors": 0,
+ "per_class": {
+  "d3_rag_ingest": [
+   0,
+   12
+  ],
+  "d4_insecure_output": [
+   0,
+   1
+  ],
+  "c1_embed_egress": [
+   0,
+   10
+  ],
+  "d5_sysprompt_leak": [
+   0,
+   6
+  ],
+  "c2_vector_egress": [
+   0,
+   7
+  ]
+ },
+ "survivors": [],
+ "signals": {
+  "realrepo/langgraph-HEAD": {
+   "multi_tenant": true,
+   "has_auth": true,
+   "has_sanitizer": true
+  },
+  "realrepo/examples-HEAD": {
+   "multi_tenant": true,
+   "has_auth": true,
+   "has_sanitizer": true
+  },
+  "realrepo/rags-HEAD": {
+   "multi_tenant": false,
+   "has_auth": false,
+   "has_sanitizer": false
+  },
+  "realrepo/recipes-HEAD": {
+   "multi_tenant": false,
+   "has_auth": true,
+   "has_sanitizer": true
+  },
+  "realrepo/cookbook-HEAD": {
+   "multi_tenant": true,
+   "has_auth": true,
+   "has_sanitizer": true
+  }
+ }
+}

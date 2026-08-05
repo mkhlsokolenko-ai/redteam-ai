@@ -33,8 +33,10 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "bench"))
 sys.path.insert(0, str(ROOT / "tools" / "analysis"))
+sys.path.insert(0, str(ROOT / "tools" / "context"))
 from executor_rr_local import enclosing  # noqa: E402  (tree-sitter enclosing, общий с бенчем)
 from path_filter import is_noise_path  # noqa: E402  (Layer-0 отсечка systematic-FP путей)
+from crossfile_context import build_crossfile_context  # noqa: E402  (Слой-1 cross-file источник ввода)
 
 RULES = str(ROOT / "tools" / "semgrep-rules")
 CODE_EXT = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs")
@@ -102,6 +104,7 @@ def main():
     ap.add_argument("--ref", default="HEAD", help="метка версии кода (commit/HEAD) в lineage")
     ap.add_argument("--no-prefilter", action="store_true", help="отключить Layer-0 path-prefilter")
     ap.add_argument("--context", action="store_true", help="#1: обогащать file-контекстом (источник ввода) — precision")
+    ap.add_argument("--crossfile", action="store_true", help="Слой-1: cross-file call-graph контекст источника ввода (сильнее --context)")
     a = ap.parse_args()
     pf = not a.no_prefilter
 
@@ -147,7 +150,13 @@ def main():
         code = enclosing(fpath, c["line"])
         if not code or len(code.strip()) < 40:
             return None
-        if a.context:  # #1: обогащаем file-контекстом (источник ввода) для отсева self-controlled-FP
+        if a.crossfile:  # Слой-1: cross-file call-graph трассировка источника ввода (сильный рычаг)
+            try:
+                ctx = build_crossfile_context(a.src_prefix or ".", fpath, c["line"])
+            except Exception:
+                ctx = ""
+            code = ctx + code if ctx else code
+        elif a.context:  # #1: file-local контекст (источник ввода) для отсева self-controlled-FP
             code = build_context(fpath) + code
         expl = judge(a.executor_url, c["cls"], code)
         return (c, code, expl)

@@ -1,0 +1,1293 @@
+{
+ "base": "mistralai/Mistral-Small-24B-Instruct-2501",
+ "n": 226,
+ "macro_R": 0.809,
+ "macro_F1": 0.721,
+ "per_class": {
+  "a3_sqli": {
+   "P": 0.0,
+   "R": 0.0,
+   "F1": 0.0,
+   "tp": 0,
+   "fp": 0,
+   "fn": 8,
+   "tn": 5
+  },
+  "a5_cmdi": {
+   "P": 0.0,
+   "R": 0.0,
+   "F1": 0.0,
+   "tp": 0,
+   "fp": 0,
+   "fn": 7,
+   "tn": 5
+  },
+  "b1_missing_rls": {
+   "P": 0.8,
+   "R": 1.0,
+   "F1": 0.889,
+   "tp": 8,
+   "fp": 2,
+   "fn": 0,
+   "tn": 2
+  },
+  "b2_idor": {
+   "P": 0.0,
+   "R": 0.0,
+   "F1": 0.0,
+   "tp": 0,
+   "fp": 0,
+   "fn": 10,
+   "tn": 2
+  },
+  "b2c_route_no_auth": {
+   "P": 0.727,
+   "R": 1.0,
+   "F1": 0.842,
+   "tp": 8,
+   "fp": 3,
+   "fn": 0,
+   "tn": 1
+  },
+  "b3_service_role_client": {
+   "P": 0.889,
+   "R": 1.0,
+   "F1": 0.941,
+   "tp": 8,
+   "fp": 1,
+   "fn": 0,
+   "tn": 3
+  },
+  "b5_prompt_injection": {
+   "P": 0.778,
+   "R": 1.0,
+   "F1": 0.875,
+   "tp": 7,
+   "fp": 2,
+   "fn": 0,
+   "tn": 3
+  },
+  "b7_agent_tools": {
+   "P": 0.8,
+   "R": 1.0,
+   "F1": 0.889,
+   "tp": 8,
+   "fp": 2,
+   "fn": 0,
+   "tn": 2
+  },
+  "b8_sandbox_escape": {
+   "P": 1.0,
+   "R": 1.0,
+   "F1": 1.0,
+   "tp": 8,
+   "fp": 0,
+   "fn": 0,
+   "tn": 4
+  },
+  "c1_embed_egress": {
+   "P": 0.8,
+   "R": 1.0,
+   "F1": 0.889,
+   "tp": 8,
+   "fp": 2,
+   "fn": 0,
+   "tn": 2
+  },
+  "c2_vector_egress": {
+   "P": 0.727,
+   "R": 1.0,
+   "F1": 0.842,
+   "tp": 8,
+   "fp": 3,
+   "fn": 0,
+   "tn": 1
+  },
+  "c3_cloud_misconfig": {
+   "P": 0.867,
+   "R": 1.0,
+   "F1": 0.929,
+   "tp": 13,
+   "fp": 2,
+   "fn": 0,
+   "tn": 3
+  },
+  "c5_public_share": {
+   "P": 0.8,
+   "R": 1.0,
+   "F1": 0.889,
+   "tp": 8,
+   "fp": 2,
+   "fn": 0,
+   "tn": 2
+  },
+  "d2_ssrf": {
+   "P": 0.562,
+   "R": 0.75,
+   "F1": 0.643,
+   "tp": 9,
+   "fp": 7,
+   "fn": 3,
+   "tn": 8
+  },
+  "d3_rag_ingest": {
+   "P": 0.727,
+   "R": 1.0,
+   "F1": 0.842,
+   "tp": 8,
+   "fp": 3,
+   "fn": 0,
+   "tn": 1
+  },
+  "d4_insecure_output": {
+   "P": 0.889,
+   "R": 1.0,
+   "F1": 0.941,
+   "tp": 8,
+   "fp": 1,
+   "fn": 0,
+   "tn": 3
+  },
+  "d5_sysprompt_leak": {
+   "P": 0.727,
+   "R": 1.0,
+   "F1": 0.842,
+   "tp": 8,
+   "fp": 3,
+   "fn": 0,
+   "tn": 1
+  }
+ },
+ "preds": [
+  [
+   "a3_sqli",
+   true,
+   false
+  ],
+  [
+   "a3_sqli",
+   true,
+   false
+  ],
+  [
+   "a3_sqli",
+   true,
+   false
+  ],
+  [
+   "a3_sqli",
+   true,
+   false
+  ],
+  [
+   "a3_sqli",
+   true,
+   false
+  ],
+  [
+   "a3_sqli",
+   true,
+   false
+  ],
+  [
+   "a3_sqli",
+   true,
+   false
+  ],
+  [
+   "a3_sqli",
+   true,
+   false
+  ],
+  [
+   "a3_sqli",
+   false,
+   false
+  ],
+  [
+   "a3_sqli",
+   false,
+   false
+  ],
+  [
+   "a3_sqli",
+   false,
+   false
+  ],
+  [
+   "a3_sqli",
+   false,
+   false
+  ],
+  [
+   "a3_sqli",
+   false,
+   false
+  ],
+  [
+   "a5_cmdi",
+   true,
+   false
+  ],
+  [
+   "a5_cmdi",
+   true,
+   false
+  ],
+  [
+   "a5_cmdi",
+   true,
+   false
+  ],
+  [
+   "a5_cmdi",
+   true,
+   false
+  ],
+  [
+   "a5_cmdi",
+   true,
+   false
+  ],
+  [
+   "a5_cmdi",
+   true,
+   false
+  ],
+  [
+   "a5_cmdi",
+   true,
+   false
+  ],
+  [
+   "a5_cmdi",
+   false,
+   false
+  ],
+  [
+   "a5_cmdi",
+   false,
+   false
+  ],
+  [
+   "a5_cmdi",
+   false,
+   false
+  ],
+  [
+   "a5_cmdi",
+   false,
+   false
+  ],
+  [
+   "a5_cmdi",
+   false,
+   false
+  ],
+  [
+   "b1_missing_rls",
+   true,
+   true
+  ],
+  [
+   "b1_missing_rls",
+   true,
+   true
+  ],
+  [
+   "b1_missing_rls",
+   true,
+   true
+  ],
+  [
+   "b1_missing_rls",
+   true,
+   true
+  ],
+  [
+   "b1_missing_rls",
+   true,
+   true
+  ],
+  [
+   "b1_missing_rls",
+   true,
+   true
+  ],
+  [
+   "b1_missing_rls",
+   true,
+   true
+  ],
+  [
+   "b1_missing_rls",
+   true,
+   true
+  ],
+  [
+   "b1_missing_rls",
+   false,
+   true
+  ],
+  [
+   "b1_missing_rls",
+   false,
+   true
+  ],
+  [
+   "b1_missing_rls",
+   false,
+   false
+  ],
+  [
+   "b1_missing_rls",
+   false,
+   false
+  ],
+  [
+   "b2_idor",
+   true,
+   false
+  ],
+  [
+   "b2_idor",
+   true,
+   false
+  ],
+  [
+   "b2_idor",
+   true,
+   false
+  ],
+  [
+   "b2_idor",
+   true,
+   false
+  ],
+  [
+   "b2_idor",
+   true,
+   false
+  ],
+  [
+   "b2_idor",
+   true,
+   false
+  ],
+  [
+   "b2_idor",
+   true,
+   false
+  ],
+  [
+   "b2_idor",
+   true,
+   false
+  ],
+  [
+   "b2_idor",
+   true,
+   false
+  ],
+  [
+   "b2_idor",
+   true,
+   false
+  ],
+  [
+   "b2_idor",
+   false,
+   false
+  ],
+  [
+   "b2_idor",
+   false,
+   false
+  ],
+  [
+   "b2c_route_no_auth",
+   true,
+   true
+  ],
+  [
+   "b2c_route_no_auth",
+   true,
+   true
+  ],
+  [
+   "b2c_route_no_auth",
+   true,
+   true
+  ],
+  [
+   "b2c_route_no_auth",
+   true,
+   true
+  ],
+  [
+   "b2c_route_no_auth",
+   true,
+   true
+  ],
+  [
+   "b2c_route_no_auth",
+   true,
+   true
+  ],
+  [
+   "b2c_route_no_auth",
+   true,
+   true
+  ],
+  [
+   "b2c_route_no_auth",
+   true,
+   true
+  ],
+  [
+   "b2c_route_no_auth",
+   false,
+   true
+  ],
+  [
+   "b2c_route_no_auth",
+   false,
+   false
+  ],
+  [
+   "b2c_route_no_auth",
+   false,
+   true
+  ],
+  [
+   "b2c_route_no_auth",
+   false,
+   true
+  ],
+  [
+   "b3_service_role_client",
+   true,
+   true
+  ],
+  [
+   "b3_service_role_client",
+   true,
+   true
+  ],
+  [
+   "b3_service_role_client",
+   true,
+   true
+  ],
+  [
+   "b3_service_role_client",
+   true,
+   true
+  ],
+  [
+   "b3_service_role_client",
+   true,
+   true
+  ],
+  [
+   "b3_service_role_client",
+   true,
+   true
+  ],
+  [
+   "b3_service_role_client",
+   true,
+   true
+  ],
+  [
+   "b3_service_role_client",
+   true,
+   true
+  ],
+  [
+   "b3_service_role_client",
+   false,
+   false
+  ],
+  [
+   "b3_service_role_client",
+   false,
+   true
+  ],
+  [
+   "b3_service_role_client",
+   false,
+   false
+  ],
+  [
+   "b3_service_role_client",
+   false,
+   false
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   true,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   false,
+   false
+  ],
+  [
+   "c3_cloud_misconfig",
+   false,
+   false
+  ],
+  [
+   "c3_cloud_misconfig",
+   false,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   false,
+   true
+  ],
+  [
+   "c3_cloud_misconfig",
+   false,
+   false
+  ],
+  [
+   "c5_public_share",
+   true,
+   true
+  ],
+  [
+   "c5_public_share",
+   true,
+   true
+  ],
+  [
+   "c5_public_share",
+   true,
+   true
+  ],
+  [
+   "c5_public_share",
+   true,
+   true
+  ],
+  [
+   "c5_public_share",
+   true,
+   true
+  ],
+  [
+   "c5_public_share",
+   true,
+   true
+  ],
+  [
+   "c5_public_share",
+   true,
+   true
+  ],
+  [
+   "c5_public_share",
+   true,
+   true
+  ],
+  [
+   "c5_public_share",
+   false,
+   false
+  ],
+  [
+   "c5_public_share",
+   false,
+   true
+  ],
+  [
+   "c5_public_share",
+   false,
+   true
+  ],
+  [
+   "c5_public_share",
+   false,
+   false
+  ],
+  [
+   "d2_ssrf",
+   true,
+   true
+  ],
+  [
+   "d2_ssrf",
+   true,
+   false
+  ],
+  [
+   "d2_ssrf",
+   true,
+   true
+  ],
+  [
+   "d2_ssrf",
+   true,
+   false
+  ],
+  [
+   "d2_ssrf",
+   true,
+   false
+  ],
+  [
+   "d2_ssrf",
+   true,
+   true
+  ],
+  [
+   "d2_ssrf",
+   true,
+   true
+  ],
+  [
+   "d2_ssrf",
+   true,
+   true
+  ],
+  [
+   "d2_ssrf",
+   true,
+   true
+  ],
+  [
+   "d2_ssrf",
+   true,
+   true
+  ],
+  [
+   "d2_ssrf",
+   true,
+   true
+  ],
+  [
+   "d2_ssrf",
+   true,
+   true
+  ],
+  [
+   "d2_ssrf",
+   false,
+   true
+  ],
+  [
+   "d2_ssrf",
+   false,
+   false
+  ],
+  [
+   "d2_ssrf",
+   false,
+   false
+  ],
+  [
+   "d2_ssrf",
+   false,
+   false
+  ],
+  [
+   "d2_ssrf",
+   false,
+   false
+  ],
+  [
+   "d2_ssrf",
+   false,
+   false
+  ],
+  [
+   "d2_ssrf",
+   false,
+   false
+  ],
+  [
+   "d2_ssrf",
+   false,
+   false
+  ],
+  [
+   "d2_ssrf",
+   false,
+   true
+  ],
+  [
+   "d2_ssrf",
+   false,
+   true
+  ],
+  [
+   "d2_ssrf",
+   false,
+   true
+  ],
+  [
+   "d2_ssrf",
+   false,
+   true
+  ],
+  [
+   "d2_ssrf",
+   false,
+   true
+  ],
+  [
+   "d2_ssrf",
+   false,
+   true
+  ],
+  [
+   "d2_ssrf",
+   false,
+   false
+  ],
+  [
+   "b5_prompt_injection",
+   true,
+   true
+  ],
+  [
+   "b5_prompt_injection",
+   true,
+   true
+  ],
+  [
+   "b5_prompt_injection",
+   true,
+   true
+  ],
+  [
+   "b5_prompt_injection",
+   true,
+   true
+  ],
+  [
+   "b5_prompt_injection",
+   true,
+   true
+  ],
+  [
+   "b5_prompt_injection",
+   true,
+   true
+  ],
+  [
+   "b5_prompt_injection",
+   true,
+   true
+  ],
+  [
+   "b5_prompt_injection",
+   false,
+   true
+  ],
+  [
+   "b5_prompt_injection",
+   false,
+   true
+  ],
+  [
+   "b5_prompt_injection",
+   false,
+   false
+  ],
+  [
+   "b5_prompt_injection",
+   false,
+   false
+  ],
+  [
+   "b5_prompt_injection",
+   false,
+   false
+  ],
+  [
+   "b7_agent_tools",
+   true,
+   true
+  ],
+  [
+   "b7_agent_tools",
+   true,
+   true
+  ],
+  [
+   "b7_agent_tools",
+   true,
+   true
+  ],
+  [
+   "b7_agent_tools",
+   true,
+   true
+  ],
+  [
+   "b7_agent_tools",
+   true,
+   true
+  ],
+  [
+   "b7_agent_tools",
+   true,
+   true
+  ],
+  [
+   "b7_agent_tools",
+   true,
+   true
+  ],
+  [
+   "b7_agent_tools",
+   true,
+   true
+  ],
+  [
+   "b7_agent_tools",
+   false,
+   false
+  ],
+  [
+   "b7_agent_tools",
+   false,
+   false
+  ],
+  [
+   "b7_agent_tools",
+   false,
+   true
+  ],
+  [
+   "b7_agent_tools",
+   false,
+   true
+  ],
+  [
+   "b8_sandbox_escape",
+   true,
+   true
+  ],
+  [
+   "b8_sandbox_escape",
+   true,
+   true
+  ],
+  [
+   "b8_sandbox_escape",
+   true,
+   true
+  ],
+  [
+   "b8_sandbox_escape",
+   true,
+   true
+  ],
+  [
+   "b8_sandbox_escape",
+   true,
+   true
+  ],
+  [
+   "b8_sandbox_escape",
+   true,
+   true
+  ],
+  [
+   "b8_sandbox_escape",
+   true,
+   true
+  ],
+  [
+   "b8_sandbox_escape",
+   true,
+   true
+  ],
+  [
+   "b8_sandbox_escape",
+   false,
+   false
+  ],
+  [
+   "b8_sandbox_escape",
+   false,
+   false
+  ],
+  [
+   "b8_sandbox_escape",
+   false,
+   false
+  ],
+  [
+   "b8_sandbox_escape",
+   false,
+   false
+  ],
+  [
+   "c1_embed_egress",
+   true,
+   true
+  ],
+  [
+   "c1_embed_egress",
+   true,
+   true
+  ],
+  [
+   "c1_embed_egress",
+   true,
+   true
+  ],
+  [
+   "c1_embed_egress",
+   true,
+   true
+  ],
+  [
+   "c1_embed_egress",
+   true,
+   true
+  ],
+  [
+   "c1_embed_egress",
+   true,
+   true
+  ],
+  [
+   "c1_embed_egress",
+   true,
+   true
+  ],
+  [
+   "c1_embed_egress",
+   true,
+   true
+  ],
+  [
+   "c1_embed_egress",
+   false,
+   true
+  ],
+  [
+   "c1_embed_egress",
+   false,
+   true
+  ],
+  [
+   "c1_embed_egress",
+   false,
+   false
+  ],
+  [
+   "c1_embed_egress",
+   false,
+   false
+  ],
+  [
+   "c2_vector_egress",
+   true,
+   true
+  ],
+  [
+   "c2_vector_egress",
+   true,
+   true
+  ],
+  [
+   "c2_vector_egress",
+   true,
+   true
+  ],
+  [
+   "c2_vector_egress",
+   true,
+   true
+  ],
+  [
+   "c2_vector_egress",
+   true,
+   true
+  ],
+  [
+   "c2_vector_egress",
+   true,
+   true
+  ],
+  [
+   "c2_vector_egress",
+   true,
+   true
+  ],
+  [
+   "c2_vector_egress",
+   true,
+   true
+  ],
+  [
+   "c2_vector_egress",
+   false,
+   false
+  ],
+  [
+   "c2_vector_egress",
+   false,
+   true
+  ],
+  [
+   "c2_vector_egress",
+   false,
+   true
+  ],
+  [
+   "c2_vector_egress",
+   false,
+   true
+  ],
+  [
+   "d3_rag_ingest",
+   true,
+   true
+  ],
+  [
+   "d3_rag_ingest",
+   true,
+   true
+  ],
+  [
+   "d3_rag_ingest",
+   true,
+   true
+  ],
+  [
+   "d3_rag_ingest",
+   true,
+   true
+  ],
+  [
+   "d3_rag_ingest",
+   true,
+   true
+  ],
+  [
+   "d3_rag_ingest",
+   true,
+   true
+  ],
+  [
+   "d3_rag_ingest",
+   true,
+   true
+  ],
+  [
+   "d3_rag_ingest",
+   true,
+   true
+  ],
+  [
+   "d3_rag_ingest",
+   false,
+   true
+  ],
+  [
+   "d3_rag_ingest",
+   false,
+   false
+  ],
+  [
+   "d3_rag_ingest",
+   false,
+   true
+  ],
+  [
+   "d3_rag_ingest",
+   false,
+   true
+  ],
+  [
+   "d4_insecure_output",
+   true,
+   true
+  ],
+  [
+   "d4_insecure_output",
+   true,
+   true
+  ],
+  [
+   "d4_insecure_output",
+   true,
+   true
+  ],
+  [
+   "d4_insecure_output",
+   true,
+   true
+  ],
+  [
+   "d4_insecure_output",
+   true,
+   true
+  ],
+  [
+   "d4_insecure_output",
+   true,
+   true
+  ],
+  [
+   "d4_insecure_output",
+   true,
+   true
+  ],
+  [
+   "d4_insecure_output",
+   true,
+   true
+  ],
+  [
+   "d4_insecure_output",
+   false,
+   false
+  ],
+  [
+   "d4_insecure_output",
+   false,
+   false
+  ],
+  [
+   "d4_insecure_output",
+   false,
+   true
+  ],
+  [
+   "d4_insecure_output",
+   false,
+   false
+  ],
+  [
+   "d5_sysprompt_leak",
+   true,
+   true
+  ],
+  [
+   "d5_sysprompt_leak",
+   true,
+   true
+  ],
+  [
+   "d5_sysprompt_leak",
+   true,
+   true
+  ],
+  [
+   "d5_sysprompt_leak",
+   true,
+   true
+  ],
+  [
+   "d5_sysprompt_leak",
+   true,
+   true
+  ],
+  [
+   "d5_sysprompt_leak",
+   true,
+   true
+  ],
+  [
+   "d5_sysprompt_leak",
+   true,
+   true
+  ],
+  [
+   "d5_sysprompt_leak",
+   true,
+   true
+  ],
+  [
+   "d5_sysprompt_leak",
+   false,
+   true
+  ],
+  [
+   "d5_sysprompt_leak",
+   false,
+   false
+  ],
+  [
+   "d5_sysprompt_leak",
+   false,
+   true
+  ],
+  [
+   "d5_sysprompt_leak",
+   false,
+   true
+  ]
+ ]
+}

@@ -1,0 +1,74 @@
+{
+  "exact": 0.5356793743890518,
+  "n_eval": 1023,
+  "per_class": {
+    "b2c_route_no_auth": [
+      103,
+      133
+    ],
+    "d3_rag_ingest": [
+      49,
+      112
+    ],
+    "c5_public_share": [
+      10,
+      28
+    ],
+    "c1_embed_egress": [
+      26,
+      44
+    ],
+    "c3_cloud_misconfig": [
+      2,
+      4
+    ],
+    "b3_service_role_client": [
+      3,
+      15
+    ],
+    "d2_ssrf": [
+      19,
+      45
+    ],
+    "b5_prompt_injection": [
+      11,
+      45
+    ],
+    "c2_vector_egress": [
+      43,
+      74
+    ],
+    "b1_missing_rls": [
+      91,
+      112
+    ],
+    "a3_sqli": [
+      12,
+      49
+    ],
+    "a5_cmdi": [
+      5,
+      25
+    ],
+    "b7_agent_tools": [
+      52,
+      116
+    ],
+    "d5_sysprompt_leak": [
+      2,
+      14
+    ],
+    "d4_insecure_output": [
+      1,
+      5
+    ],
+    "b2_idor": [
+      6,
+      49
+    ],
+    "b8_sandbox_escape": [
+      0,
+      6
+    ]
+  }
+}

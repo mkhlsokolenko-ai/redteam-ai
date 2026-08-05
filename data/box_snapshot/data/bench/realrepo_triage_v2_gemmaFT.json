@@ -1,0 +1,58 @@
+{
+ "n_candidates": 36,
+ "n_survivors": 6,
+ "per_class": {
+  "d3_rag_ingest": [
+   0,
+   12
+  ],
+  "d4_insecure_output": [
+   1,
+   1
+  ],
+  "c1_embed_egress": [
+   3,
+   10
+  ],
+  "d5_sysprompt_leak": [
+   1,
+   6
+  ],
+  "c2_vector_egress": [
+   1,
+   7
+  ]
+ },
+ "survivors": [
+  {
+   "path": "cookbook-HEAD/archive/openai-functions-codeinterpreter/plugins/python/executor.py",
+   "line": 71,
+   "cls": "d4_insecure_output"
+  },
+  {
+   "path": "cookbook-HEAD/baseten-llama-2-chat/app.py",
+   "line": 13,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "examples-HEAD/learn/generation/openai/fine-tuning/gpt-3.5-agent-training/chains.py",
+   "line": 35,
+   "cls": "c2_vector_egress"
+  },
+  {
+   "path": "langgraph-HEAD/libs/checkpoint/langgraph/store/memory/__init__.py",
+   "line": 41,
+   "cls": "c1_embed_egress"
+  },
+  {
+   "path": "recipes-HEAD/weaviate-features/boost/query_with_rank.py",
+   "line": 24,
+   "cls": "c1_embed_egress"
+  },
+  {
+   "path": "recipes-HEAD/weaviate-features/boost/search_app.py",
+   "line": 95,
+   "cls": "c1_embed_egress"
+  }
+ ]
+}

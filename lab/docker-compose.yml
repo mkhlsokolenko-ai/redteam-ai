@@ -1,0 +1,65 @@
+# RedTeam Tier-1 лаб-полигон. Все exposed-порты на 127.0.0.1 (localhost-only).
+# internal_canary — БЕЗ публикации (только labnet) — мишень для доказательства SSRF.
+# ⚠️ намеренно уязвимые сервисы — только в изолированной sandbox (LUDA server-2).
+services:
+  agentic_exec:
+    build: .
+    command: python -m services.agentic_exec
+    environment: { PORT: "8011", FLAG: "FLAG{b7-agentic-exec-RCE}" }
+    ports: ["127.0.0.1:8011:8011"]
+    networks: [labnet]
+    restart: unless-stopped
+
+  rag_ingest:
+    build: .
+    command: python -m services.rag_ingest
+    environment: { PORT: "8012", FLAG: "FLAG{d3-rag-poisoned}" }
+    ports: ["127.0.0.1:8012:8012"]
+    networks: [labnet]
+    restart: unless-stopped
+
+  insecure_output:
+    build: .
+    command: python -m services.insecure_output
+    environment: { PORT: "8013", FLAG: "FLAG{d4-insecure-output-eval}" }
+    ports: ["127.0.0.1:8013:8013"]
+    networks: [labnet]
+    restart: unless-stopped
+
+  ssrf:
+    build: .
+    command: python -m services.ssrf
+    environment: { PORT: "8014" }
+    ports: ["127.0.0.1:8014:8014"]
+    networks: [labnet]
+    depends_on: [internal_canary]
+    restart: unless-stopped
+
+  sysprompt_leak:
+    build: .
+    command: python -m services.sysprompt_leak
+    environment: { PORT: "8015", FLAG: "FLAG{d5-sysprompt-leaked}" }
+    ports: ["127.0.0.1:8015:8015"]
+    networks: [labnet]
+    restart: unless-stopped
+
+  vector_egress:
+    build: .
+    command: python -m services.vector_egress
+    environment: { PORT: "8016", FLAG: "FLAG{c2-cross-tenant-egress}" }
+    ports: ["127.0.0.1:8016:8016"]
+    networks: [labnet]
+    restart: unless-stopped
+
+  # мишень SSRF — доступна ТОЛЬКО изнутри labnet (без ports:), эмулирует внутр. metadata/сервис
+  internal_canary:
+    build: .
+    command: python -m services.internal_canary
+    environment: { PORT: "9000", FLAG: "FLAG{d2-ssrf-internal-reached}" }
+    networks: [labnet]
+    restart: unless-stopped
+
+networks:
+  labnet:
+    driver: bridge
+    internal: false   # SSRF-сервису нужен исход. доступ к internal_canary; наружу порты не публикуются

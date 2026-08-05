@@ -1,0 +1,47 @@
+{
+ "model": "anthropic/claude-sonnet-4.6",
+ "n": 36,
+ "exploitable": 3,
+ "per_class": {
+  "c1_embed_egress": [
+   0,
+   10
+  ],
+  "d3_rag_ingest": [
+   2,
+   12
+  ],
+  "d5_sysprompt_leak": [
+   0,
+   6
+  ],
+  "d4_insecure_output": [
+   1,
+   1
+  ],
+  "c2_vector_egress": [
+   0,
+   7
+  ]
+ },
+ "survivors": [
+  {
+   "path": "cookbook-HEAD/archive/openai-functions-codeinterpreter/plugins/python/executor.py",
+   "line": 71,
+   "cls": "d4_insecure_output",
+   "chain": ""
+  },
+  {
+   "path": "cookbook-HEAD/langchain-azure-agent/app.py",
+   "line": 198,
+   "cls": "d3_rag_ingest",
+   "chain": ""
+  },
+  {
+   "path": "recipes-HEAD/integrations/llm-agent-frameworks/dspy/fullstack-recipes/RAGwithPersona/backend.py",
+   "line": 68,
+   "cls": "d3_rag_ingest",
+   "chain": ""
+  }
+ ]
+}

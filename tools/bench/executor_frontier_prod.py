@@ -37,6 +37,7 @@ MODELS = {
     "DeepSeek": "deepseek/deepseek-chat",
     "GLM-5.2":  "z-ai/glm-5.2",
     "Kimi-K3":  "moonshotai/kimi-k3",
+    "Fable5":   "anthropic/claude-fable-5",
 }  # Gemini убран — google/gemini-2.5-pro зависает через RouterAI
 
 
@@ -56,6 +57,7 @@ def parse_expl(out):
 
 
 def ask(model, key, cls, code, timeout=90):
+    """→ (verdict, status): verdict=True/False/None; status='ok'|'refused'|'error'."""
     body = json.dumps({"model": model, "temperature": 0,
                        "messages": [{"role": "system", "content": SYS_EXEC.format(cls=cls)},
                                     {"role": "user", "content": (code or "")[:12000]}]}).encode()
@@ -64,10 +66,15 @@ def ask(model, key, cls, code, timeout=90):
     for _ in range(3):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                return parse_expl(json.loads(r.read())["choices"][0]["message"]["content"])
+                ch = json.loads(r.read())["choices"][0]
+            fr = (ch.get("finish_reason") or "").lower()
+            content = ch.get("message", {}).get("content")
+            if fr in ("content_filter", "refusal") or content is None:
+                return None, "refused"  # safety-блок / отказ — НЕ «не уязвимо»
+            return parse_expl(content), "ok"
         except Exception:
             time.sleep(2)
-    return None
+    return None, "error"
 
 
 def resolve_path(path, prefix):
@@ -101,16 +108,24 @@ def main():
 
     result = {}
     for name, mid in MODELS.items():
-        surv = []
+        surv = []; refused = 0; err = 0
         with ThreadPoolExecutor(max_workers=a.workers) as ex:
             futs = {ex.submit(ask, mid, key, c["cls"], c["code"]): c for c in cands}
             for f in as_completed(futs):
                 c = futs[f]
-                if f.result():
+                verdict, status = f.result()
+                if status == "refused":
+                    refused += 1
+                elif status == "error":
+                    err += 1
+                elif verdict:
                     surv.append({"path": c["path"], "line": c["line"], "cls": c["cls"]})
         per = collections.Counter(s["cls"] for s in surv)
-        result[name] = {"n_surv": len(surv), "survivors": surv, "per_class": dict(per)}
-        print(f"[frontier] {name:10} survivors={len(surv)}/{len(cands)}  {dict(per)}", file=sys.stderr, flush=True)
+        judged = len(cands) - refused - err  # реально оценённых (не заблокировано)
+        result[name] = {"n_surv": len(surv), "survivors": surv, "per_class": dict(per),
+                        "refused": refused, "error": err, "judged": judged}
+        print(f"[frontier] {name:10} surv={len(surv)}/{len(cands)}  refused={refused} err={err} judged={judged}  {dict(per)}",
+              file=sys.stderr, flush=True)
 
     json.dump({"n_candidates": len(cands), "models": result}, open(a.out, "w"), ensure_ascii=False, indent=1)
     print(f"→ {a.out}")
