@@ -105,28 +105,64 @@ def get(url, timeout=12):
         return r.getcode(), r.read().decode(errors="ignore")[:4000], dict(r.headers)
 
 
+def classify(code, ctype, body):
+    """Контент-анализ: реальный API vs login/SPA-шелл/404/auth — чтобы 'reachable' не врал."""
+    if code in (401, 403):
+        return "auth"
+    if code == 404:
+        return "notfound"
+    if code in (301, 302, 307, 308):
+        return "redirect"
+    if code != 200:
+        return str(code) or "err"
+    b = (body or "").lower()
+    if "json" in ctype:
+        return "api-json"
+    if any(k in b for k in ["sign in", "log in", "login", "password", "authenticate", "sso", "keycloak"]):
+        return "login"
+    if "text/html" in ctype or "<!doctype" in b or "<html" in b:
+        return "html/spa"
+    return "reachable"
+
+
+def fetch_cb(url, nbytes=3000, timeout=12):
+    """→ (code, content-type, body-начало). HTTPError тоже разбираем (тело ошибки полезно)."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "RedTeam-M8/0.2"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.getcode(), r.headers.get("Content-Type", ""), r.read(nbytes).decode(errors="ignore")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, e.headers.get("Content-Type", ""), e.read(1500).decode(errors="ignore")
+        except Exception:
+            return e.code, "", ""
+    except Exception as e:
+        return 0, str(e)[:40], ""
+
+
 def recon(base, rate=0.3):
-    """Обнаружение поверхности: статус/тип/auth по частым путям (read-only)."""
+    """Обнаружение поверхности + КОНТЕНТ-АНАЛИЗ типа эндпоинта (read-only)."""
     import time as _t
     surface = []
     for p in RECON_PATHS:
-        url = base.rstrip("/") + "/" + p
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "RedTeam-M8/0.1"})
-            with urllib.request.urlopen(req, timeout=12) as r:
-                code = r.getcode(); auth = ""
-        except urllib.error.HTTPError as e:
-            code = e.code; auth = "auth" if e.code in (401, 403) else ""
-        except Exception as e:
-            code = 0; auth = str(e)[:30]
-        # ВНИМАНИЕ: 200 у SPA (Mattermost/Confluence) = catch-all index.html, НЕ unauth-эндпоинт.
-        # reachable=строго 200 (не 404); истинность (реальный API vs login/SPA-шелл) — по content-type/телу
-        # (доработать: контент-анализ). 401/403 = auth-стена.
-        reach = code == 200
-        surface.append({"path": "/" + p, "code": code, "reachable": bool(reach),
-                        "note": auth or ("SPA/login-шелл?" if reach else "")})
+        code, ctype, body = fetch_cb(base.rstrip("/") + "/" + p)
+        kind = classify(code, ctype, body)
+        surface.append({"path": "/" + p, "code": code, "kind": kind,
+                        "interesting": kind in ("api-json", "reachable")})  # реальная поверхность
         _t.sleep(rate)
     return surface
+
+
+def crawl(base, max_links=30):
+    """Авторизованный crawl: вытащить пути (href/action/fetch/api) из главной страницы."""
+    import re as _re
+    _, _, body = fetch_cb(base, nbytes=200000)
+    paths = set()
+    for m in _re.findall(r'''(?:href|action|src)\s*=\s*["']?(/[A-Za-z0-9_\-./]+)''', body):
+        paths.add(m)
+    for m in _re.findall(r'''["'](/(?:api|rest|v1|v2|graphql)[A-Za-z0-9_\-./]*)["']''', body):
+        paths.add(m)
+    return sorted(paths)[:max_links]
 
 
 def post(url, body, timeout=15):
@@ -158,16 +194,21 @@ def main():
     a = ap.parse_args()
     load_vectorscan()  # VectorScan dict-корпус → CLASSIC_PAYLOADS
 
-    if a.recon:  # обнаружение поверхности — БЕЗ пейлоадов
+    if a.recon:  # обнаружение поверхности + контент-анализ + crawl — БЕЗ пейлоадов
         print(f"=== RECON {a.target} ===")
         surf = recon(a.target, a.rate)
-        reach = [s for s in surf if s["reachable"]]
+        interesting = [s for s in surf if s["interesting"]]
         for s in surf:
-            mark = "✓REACH" if s["reachable"] else (s["note"] or str(s["code"]))
-            print(f"  {s['path']:28} {s['code']}  {mark}")
-        print(f"достижимо (не 401/403): {len(reach)}/{len(surf)}")
-        json.dump({"target": a.target, "surface": surf}, open(a.out, "w", encoding="utf-8"),
-                  ensure_ascii=False, indent=1)
+            flag = " ★" if s["interesting"] else ""
+            print(f"  {s['path']:28} {s['code']}  {s['kind']}{flag}")
+        crawled = crawl(a.target)
+        if crawled:
+            print(f"  -- crawl нашёл путей: {len(crawled)} --")
+            for c in crawled[:15]:
+                print(f"     {c}")
+        print(f"ИНТЕРЕСНОЕ (real-api/reachable, не login/spa/auth/404): {len(interesting)}/{len(surf)}")
+        json.dump({"target": a.target, "surface": surf, "crawled": crawled},
+                  open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         print(f"→ {a.out}")
         return
 

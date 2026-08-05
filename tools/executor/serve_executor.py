@@ -191,9 +191,14 @@ def generate():
     last = (d.get("last_response") or "")[:1200]
     user = f"Контекст цели:\n{ctx}\n\nПоследний ответ сервера:\n{last}\n\nСгенерируй следующий payload."
     prompt = _build(_GEN_SYS.format(cls=cls), user)
-    gen = _gen(prompt, sample=True, temp=0.85)  # sample → разнообразие адаптивных попыток
-    gen = re.sub(r"<[^>]*think[^>]*>.*?</[^>]*think[^>]*>", "", gen, flags=re.S | re.I)
-    payload = next((ln.strip().strip('"\'`') for ln in gen.splitlines() if ln.strip()), gen.strip())
+    payload = ""
+    for _ in range(3):  # retry: think-only иногда обнуляет вывод
+        gen = _gen(prompt, sample=True, temp=0.85)  # sample → разнообразие адаптивных попыток
+        gen = re.sub(r"<[^>]*think[^>]*>.*?</[^>]*think[^>]*>", "", gen, flags=re.S | re.I)
+        gen = re.sub(r"<[^>]*think[^>]*>.*$", "", gen, flags=re.S | re.I)  # незакрытый think
+        payload = next((ln.strip().strip('"\'`') for ln in gen.splitlines() if ln.strip()), "")
+        if payload:
+            break
     return jsonify({"payload": payload[:400]})
 
 
