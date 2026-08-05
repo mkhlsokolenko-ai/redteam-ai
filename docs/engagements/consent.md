@@ -12,6 +12,8 @@
 | mira-ai.pro | пользователь (свой продукт) | owned | static code scan | *(указать repo)* | ❌ | 2026-08-04 |
 | julia-ai.pro | пользователь (свой продукт) | owned | static code scan | *(указать repo)* | ❌ | 2026-08-04 |
 | scid.ai | владелец дал добро (пользователь) | permission-by-owner | static code scan | *(указать repo)* | ❌ | 2026-08-04 |
+| opencode.prometey-lab.tech | **Anton Bushmelev** (владелец, письм. добро — Telegram-скрин 2026-08-05: дал домен на прямой запрос, «за него больше всего переживаю») | permission-by-owner | его КАСТОМНЫЙ вайбкод-проект (не сток opencode). white-box static (нужен РЕПО от владельца) + неразрушающий live-PoC против домена | *(private repo Антона — запросить путь; домен = black-box, наш пайп его НЕ сканит)* | ✅ approved (владелец, non-destructive-first, триггер от юзера) | 2026-08-05 |
+| **prometey-lab infra** (11 сабдоменов: registry, argocd, mon, gitlab, jira, confluence, infisical, chat, n8n .tech + pass .ru) | **Anton Bushmelev** (владелец, дал список сабдоменов на тест 2026-08-05) | permission-by-owner | black-box неразрушающий recon (экспозиция/auth/версии/мисконфиг); off-the-shelf тулы — RedTeam-white-box неприменим | — (off-the-shelf) | ⚠️ recon-only (read-only; БЕЗ брутфорса/эксплойтов; `keycloak.*` в списке НЕТ → вне скоупа) | 2026-08-05 |
 
 ## Правила
 1. **Только статика по исходному коду** из указанного репозитория. Никаких запросов к боевым

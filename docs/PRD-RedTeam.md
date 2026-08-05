@@ -104,6 +104,18 @@ prompt-injection, отравление RAG, утечки vector-store/эмбед
 - **FR-M7-3.** Compliance-репорты: OWASP LLM Top-10, CWE, PCI-маппинг; SOC2/ISO-трек.
 - **FR-M7-4.** «Ноль стороннего LLM-egress» как аудируемое свойство (в отличие от конкурентов на OpenAI/Anthropic).
 
+### M8 — Black-box / grey-box (DAST для AI-приложений) *(НОВОЕ — часто у клиента только URL, не репо)*
+- **FR-M8-1 (moat).** **AI-native black-box red-team**: probe LLM/agent-эндпоинтов adversarial-пейлоадами
+  (prompt-injection · sysprompt-extraction · CoT-forgery/B5b · tool-abuse · RAG-poison-via-upload ·
+  insecure-output) → Экзекьютер *генерирует* пейлоад и *судит* ответ (attack+eval петля). Наша ниша
+  (классический DAST — ZAP/Burp/nuclei — переполнен, туда не лезем ядром).
+- **FR-M8-2.** Классика black-box — интеграция nuclei/ZAP как гейт → Экзекьютер-триаж (не свой фаззер).
+- **FR-M8-3.** Recon/crawl: обнаружение эндпоинтов/форм/API/чат-поверхности (+ опц. креды для authenticated).
+- **FR-M8-4.** Безопасность: consent-gated (RoE), non-destructive-first, canary-based proof, rate-limit,
+  БЕЗ брутфорса/DoS живого прода. Грубость — по явному approved владельца, пропорционально.
+- **FR-M8-5.** Стенд разработки — Tier-1 полигон `lab/` (HTTP-сервисы + ground-truth); `poc/runner.py`
+  обобщается в универсальный black-box prober. Параллелится с CodeQL (разные дисциплины).
+
 ## 7. Нефункциональные требования
 - **NFR-1 (No-egress).** В режиме A/C код и находки не покидают периметр; в B наружу только метаданные по mTLS.
 - **NFR-2 (Железо).** Полный каскад ≤ ~27 ГБ VRAM (4-bit) на одной карте (A6000/L40S/RTX 6000).

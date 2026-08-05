@@ -49,16 +49,12 @@ def resolve_path(path, prefix):
     return path
 
 
+SEMGREP_BIN = os.environ.get("SEMGREP_BIN", "semgrep")  # на боксе без PATH: SEMGREP_BIN=/.../bin/semgrep
+
+
 def semgrep_scan(target):
-    """Кастомные правила → список (path, line, class)."""
-    cfgs = []
-    for y in ("d5_sysprompt_leak.yaml", "ainative_moat.yaml", "d4b8c5.yaml"):
-        p = os.path.join(RULES, y)
-        if os.path.exists(p):
-            cfgs += ["--config", p]
-    if not cfgs:
-        cfgs = ["--config", RULES]
-    cmd = ["semgrep", "scan", *cfgs, "--json", "--quiet", "--no-git-ignore",
+    """Все кастомные правила (вся RULES-папка, вкл. b5b) → список (path, line, class)."""
+    cmd = [SEMGREP_BIN, "scan", "--config", RULES, "--json", "--quiet", "--no-git-ignore",
            "--timeout", "30", "--max-target-bytes", "2000000", target]
     env = dict(os.environ, PATH=os.environ.get("PATH", ""))
     out = subprocess.run(cmd, capture_output=True, text=True, env=env).stdout
