@@ -40,6 +40,7 @@ Docker-registry, ни unauth-доступа к ArgoCD-приложениям, н
 | chat.prometey-lab.tech | Mattermost | app-login | закрыт ✅ |
 | n8n.prometey-lab.tech | n8n (автоматизация) | OIDC | закрыт ✅ |
 | pass.prometey-lab.ru | Passbolt (пароли) | app-login | закрыт ✅ |
+| keycloak.prometey-lab.tech | **Keycloak** (IdP/SSO) | admin-login | закрыт ✅ (см. F-K1 — admin-поверхность в интернет) |
 
 ---
 
@@ -69,9 +70,18 @@ Critical**, data-source sqlExpressions). Если развёрнут «голы�
 Раскрывает `authenticationMethod:oidc` и параметры UI. Стандартное поведение n8n (frontend читает
 настройки). Auth = OIDC (закрыт). **Рек.:** информационно.
 
-### INFO — обнаружен внутренний хост вне скоупа
-Из конфига ArgoCD виден `keycloak.prometey-lab.tech` (IdP). **В список владельца не входит →
-НЕ тестировался.** Отмечено для полноты карты; при желании владельца — добавить в скоуп отдельно.
+### F-K1 — Keycloak: admin-поверхность IdP торчит в интернет 🟡 Low–Medium
+`keycloak.prometey-lab.tech` (обнаружен в конфиге ArgoCD, **добавлен владельцем в скоуп 2026-08-05**).
+Проверка (read-only): **admin-консоль** `/admin/master/console/`→200 и **master-realm login**
+`/realms/master/…/auth`→302 **достижимы из интернета**. Каждый — за аутентификацией, НО это **IdP
+всей инфраструктуры** (SSO для ArgoCD/Jira/Confluence/n8n/…): компрометация admin = тотальный
+SSO-захват (blast radius = все приложения).
+**Позитив:** версия НЕ раскрыта (Quarkus-хэш `resources/1dd2g/`, не номер); саморегистрация юзеров
+ВЫКЛючена (`/login-actions/registration`→400); анонимная client-registration не GET-доступна (404);
+realm public-key/OIDC-discovery открыты — by design.
+**Рек.:** закрыть admin-консоль + master-realm-login за VPN/IP-allowlist/reverse-proxy-ACL (не
+выставлять админку IdP в интернет); подтвердить актуальный patch-level Keycloak (IdP = критичный,
+исторически серьёзные CVE); rate-limit на admin-login.
 
 ### Положительное (хорошая гигиена)
 - Единый **Keycloak SSO / SAML / OIDC** поверх ArgoCD/Jira/Confluence/n8n — централизованная авторизация.
