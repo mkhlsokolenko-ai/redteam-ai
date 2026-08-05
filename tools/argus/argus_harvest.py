@@ -34,9 +34,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "bench"))
 sys.path.insert(0, str(ROOT / "tools" / "analysis"))
 sys.path.insert(0, str(ROOT / "tools" / "context"))
+sys.path.insert(0, str(ROOT / "tools" / "codeql"))
 from executor_rr_local import enclosing  # noqa: E402  (tree-sitter enclosing, общий с бенчем)
 from path_filter import is_noise_path  # noqa: E402  (Layer-0 отсечка systematic-FP путей)
 from crossfile_context import build_crossfile_context  # noqa: E402  (Слой-1 cross-file источник ввода)
+from codeql_gate import codeql_scan  # noqa: E402  (CodeQL taint-гейт: классик source→sink + путь)
 
 RULES = str(ROOT / "tools" / "semgrep-rules")
 CODE_EXT = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs")
@@ -101,6 +103,8 @@ def main():
     ap.add_argument("--no-prefilter", action="store_true", help="отключить Layer-0 path-prefilter")
     ap.add_argument("--context", action="store_true", help="#1: обогащать file-контекстом (источник ввода) — precision")
     ap.add_argument("--crossfile", action="store_true", help="Слой-1: cross-file call-graph контекст источника ввода (сильнее --context)")
+    ap.add_argument("--codeql", action="store_true", help="union-гейт: + CodeQL taint (классик source→sink) с taint-путём в Экзекьютер")
+    ap.add_argument("--lang", default="python", help="язык для CodeQL (python/javascript/java/go)")
     a = ap.parse_args()
     pf = not a.no_prefilter
 
@@ -111,6 +115,27 @@ def main():
         cand = load_candidates(a.findings, prefilter=pf)
     else:
         sys.exit("нужен --findings ИЛИ --scan")
+
+    if a.codeql:  # union-гейт: CodeQL taint добавляет reasoning-классы (SSRF/eval), что Semgrep слеп
+        src = a.scan or a.src_prefix or "."
+        print(f"[argus] CodeQL taint-скан {src} ({a.lang})...", file=sys.stderr)
+        try:
+            cq = codeql_scan(src, a.lang)
+            have = {(c["path"], c["cls"], c["line"]) for c in cand}
+            added = 0
+            for c in cq:
+                k = (c["path"], c["cls"], c["line"])
+                if k not in have:
+                    cand.append({"path": c["path"], "cls": c["cls"], "line": c["line"],
+                                 "taint_path": c.get("taint_path")})
+                    have.add(k); added += 1
+                else:  # обогатим существующий (Semgrep) кандидат taint-путём CodeQL
+                    for e in cand:
+                        if (e["path"], e["cls"], e["line"]) == k:
+                            e["taint_path"] = c.get("taint_path")
+            print(f"[argus] CodeQL union +{added} → всего {len(cand)}", file=sys.stderr)
+        except Exception as ex:
+            print(f"[argus] CodeQL пропущен: {ex}", file=sys.stderr)
     print(f"[argus] уник кандидатов (path,class)={len(cand)}", file=sys.stderr)
 
     # дедуп против уже собранного
@@ -146,7 +171,11 @@ def main():
         code = enclosing(fpath, c["line"])
         if not code or len(code.strip()) < 40:
             return None
-        if a.crossfile:  # Слой-1: cross-file call-graph трассировка источника ввода (сильный рычаг)
+        if c.get("taint_path"):  # CodeQL: РЕАЛЬНЫЙ data-flow путь source→sink = точный cross-file контекст
+            tp = " → ".join(c["taint_path"])
+            code = ("=== TAINT-ПУТЬ (CodeQL data-flow, source→sink) ===\n" + tp +
+                    "\n=== КОД-КАНДИДАТ ===\n" + code)
+        elif a.crossfile:  # Слой-1: cross-file call-graph трассировка источника ввода (сильный рычаг)
             try:
                 ctx = build_crossfile_context(a.src_prefix or ".", fpath, c["line"])
             except Exception:

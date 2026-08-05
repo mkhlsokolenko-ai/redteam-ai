@@ -91,6 +91,23 @@ def parse_sarif(sarif):
     return cands
 
 
+def codeql_scan(src, lang="python", db=None):
+    """Переиспользуемый вход (для Argus): src → кандидаты с taint_path. Пути join'ятся к src."""
+    dbpath = db or tempfile.mkdtemp(prefix="cqldb_")
+    ok, err = build_db(src, lang, dbpath)
+    if not ok:
+        raise RuntimeError("codeql db build: " + err)
+    sarif = dbpath.rstrip("/") + ".sarif"
+    ok, err = analyze(dbpath, lang, sarif)
+    if not ok:
+        raise RuntimeError("codeql analyze: " + err)
+    cands = parse_sarif(sarif)
+    for c in cands:
+        if c["path"] and not os.path.isabs(c["path"]):
+            c["path"] = os.path.join(src, c["path"])
+    return cands
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True, help="корень исходников репо")
@@ -111,6 +128,9 @@ def main():
         sys.exit("[codeql] analyze failed:\n" + err)
 
     cands = parse_sarif(sarif)
+    for c in cands:
+        if c["path"] and not os.path.isabs(c["path"]):
+            c["path"] = os.path.join(a.src, c["path"])
     json.dump({"n": len(cands), "src": a.src, "candidates": cands},
               open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"CodeQL кандидатов: {len(cands)} → {a.out}")
