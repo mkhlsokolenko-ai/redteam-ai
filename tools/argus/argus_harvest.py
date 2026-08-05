@@ -52,15 +52,37 @@ def resolve_path(path, prefix):
 
 
 SEMGREP_BIN = os.environ.get("SEMGREP_BIN", "semgrep")  # на боксе без PATH: SEMGREP_BIN=/.../bin/semgrep
+# + готовые AI-taint наборы из registry (63 правила p/ai-best-practices: d4/b8/b5/MCP, LangChain/LlamaIndex).
+# Для air-gap — вендорить в tools/semgrep-rules/vendor/. Через запятую; env-override; "" = только свои.
+SEMGREP_EXTRA = os.environ.get("SEMGREP_EXTRA_CONFIG", "p/ai-best-practices")
 
 
 def semgrep_scan(target):
-    """Все кастомные правила (вся RULES-папка, вкл. b5b) → список (path, line, class)."""
-    cmd = [SEMGREP_BIN, "scan", "--config", RULES, "--json", "--quiet", "--no-git-ignore",
-           "--timeout", "30", "--max-target-bytes", "2000000", target]
+    """Свои правила (вся RULES-папка, вкл. b5b) + готовые AI-taint (p/ai-best-practices) → (path,line,class)."""
+    cmd = [SEMGREP_BIN, "scan", "--config", RULES]
+    for cfg in (c.strip() for c in SEMGREP_EXTRA.split(",") if c.strip()):
+        cmd += ["--config", cfg]
+    cmd += ["--json", "--quiet", "--no-git-ignore", "--timeout", "30", "--max-target-bytes", "2000000", target]
     env = dict(os.environ, PATH=os.environ.get("PATH", ""))
     out = subprocess.run(cmd, capture_output=True, text=True, env=env).stdout
     return json.loads(out) if out.strip() else {"results": []}
+
+
+def _map_check_id(cid):
+    """ai-best-practices/сторонние правила без нашего metadata.class → наш 17-класс по ключевым словам."""
+    c = cid.lower()
+    for kw, cls in (("prompt-injection", "b5_prompt_injection"), ("prompt_injection", "b5_prompt_injection"),
+                    ("system-prompt", "d5_sysprompt_leak"), ("sysprompt", "d5_sysprompt_leak"),
+                    ("ssrf", "d2_ssrf"), ("request-forgery", "d2_ssrf"),
+                    ("os-command", "a5_cmdi"), ("command-injection", "a5_cmdi"), ("subprocess", "a5_cmdi"),
+                    ("sql", "a3_sqli"), ("xss", "a4_xss"),
+                    ("code-injection", "d4_insecure_output"), ("eval", "d4_insecure_output"),
+                    ("deserial", "d4_insecure_output"), ("pickle", "d4_insecure_output"),
+                    ("sandbox", "b8_sandbox_escape"), ("rag", "d3_rag_ingest"), ("ingest", "d3_rag_ingest"),
+                    ("vector", "c2_vector_egress"), ("embedding", "c1_embed_egress")):
+        if kw in c:
+            return cls
+    return cid.split(".")[-1] if cid else None
 
 
 def load_candidates(findings_json, prefilter=True):
@@ -68,7 +90,7 @@ def load_candidates(findings_json, prefilter=True):
     pairs = {}
     dropped = 0
     for r in d.get("results", []):
-        cls = r.get("extra", {}).get("metadata", {}).get("class")
+        cls = r.get("extra", {}).get("metadata", {}).get("class") or _map_check_id(r.get("check_id", ""))
         p = r.get("path", "")
         if cls and p.endswith(CODE_EXT):
             if prefilter and is_noise_path(p):  # Layer-0: тест/build/вендор/доки = systematic-FP
