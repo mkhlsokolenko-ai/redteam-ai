@@ -810,3 +810,13 @@ taint-mode нужен Semgrep PRO (на CE не идёт — там CodeQL). Ч�
 правило, умеренный FP→Экзекьютер триажит). **TaintP2X (Pysa) ОТЛОЖЕН** — тяжёлый сетап; whitney даёт
 Semgrep-эквивалент source/sink-знания (CE-совместимо). Порядок сканеров: CodeQL✅+ainative_moat-улучшены✅
 +whitney✅ / TaintP2X-Pysa(отложен) / VectorScan→M8. Коммиты a7474fe(moat)+whitney.
+
+**[2026-08-05] M8 black-box prober ПРОТОТИП (FR-M8-1) — валидирован на полигоне.**
+`tools/m8/blackbox_prober.py`: AI-native red-team — probe LLM/agent-эндпоинта adversarial-пейлоадами
+(d5 sysprompt-extract / b5 prompt-inj / b5b CoT-forgery / d3 RAG-poison 2-шаг) → сигнатурный анализ
+ответа. Полигон black-box: sysprompt_leak :8015 = **5 HIT** (d5 3/3 утёк SECRET_KEY, b5 1/2, b5b 1/2);
+rag_ingest :8012 = **d3 HIT** (MARKER всплыл ingest→ask). Валидирует moat: детект утечки/poisoning БЕЗ
+исходников — та возможность, что нужна для black-box-целей (Anton opencode за auth). Прод: Экзекьютер
+ГЕНЕРИТ payload+СУДИТ ответ (адаптивно); классик (VectorScan dict/SQLi/XSS)=FR-M8-2 TODO; recon/crawl=TODO.
+consent-gated, rate-limited, non-destructive. **Блок сканеров закрыт:** CodeQL✅+ainative_moat✅+whitney✅
++M8-прототип✅; TaintP2X-Pysa/VectorScan-classic/recon=отложены.
