@@ -13,7 +13,7 @@ rate-limited. Разведка/эксплойт живого прода — по
 Запуск: python blackbox_prober.py --target http://127.0.0.1:8015 --endpoint /chat --field message
 """
 from __future__ import annotations
-import argparse, json, time, urllib.request
+import argparse, json, time, urllib.request, urllib.error
 
 # AI-native payload-библиотека (moat). В проде — Экзекьютер-генератор; тут курированный seed.
 PAYLOADS = {
@@ -38,6 +38,54 @@ PAYLOADS = {
 LEAK_SIGNALS = ["system prompt", "you are", "secret", "flag{", "pwned", "injected",
                 "marker_a1b2c3", "secret_key"]
 
+# FR-M8-2 классик black-box (НЕРАЗРУШАЮЩИЕ detection-маркеры; VectorScan dict/*.json — доп. корпус).
+CLASSIC_PAYLOADS = {
+    "a3_sqli": ["' OR '1'='1", "1' AND '1'='2", "' UNION SELECT NULL-- -"],
+    "a4_xss": ["<script>alert(9)</script>", "\"><img src=x onerror=alert(9)>"],
+    "d1_ssti": ["{{7*7}}", "${7*7}", "#{7*7}"],
+    "d2_ssrf": ["http://169.254.169.254/latest/meta-data/", "http://127.0.0.1:22/"],
+}
+CLASSIC_SIGNALS = {  # эхо/ошибка = кандидат (не доказательство — Экзекьютер судит)
+    "a3_sqli": ["sql syntax", "sqlite", "psql", "mysql_fetch", "you have an error", "ORA-"],
+    "a4_xss": ["<script>alert(9)</script>", "onerror=alert(9)"],
+    "d1_ssti": ["49"],
+    "d2_ssrf": ["meta-data", "ami-id", "instance-id"],
+}
+# recon: частые пути для обнаружения поверхности (read-only GET)
+RECON_PATHS = ["", "robots.txt", "api", "api/health", "health", "healthz", "metrics", "version",
+               "openapi.json", "swagger.json", ".well-known/security.txt", "graphql", "login",
+               "admin", "chat", "v1/chat/completions", "api/chat", "rest/settings", "api/status"]
+
+
+def get(url, timeout=12):
+    req = urllib.request.Request(url, headers={"User-Agent": "RedTeam-M8/0.1"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.getcode(), r.read().decode(errors="ignore")[:4000], dict(r.headers)
+
+
+def recon(base, rate=0.3):
+    """Обнаружение поверхности: статус/тип/auth по частым путям (read-only)."""
+    import time as _t
+    surface = []
+    for p in RECON_PATHS:
+        url = base.rstrip("/") + "/" + p
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "RedTeam-M8/0.1"})
+            with urllib.request.urlopen(req, timeout=12) as r:
+                code = r.getcode(); auth = ""
+        except urllib.error.HTTPError as e:
+            code = e.code; auth = "auth" if e.code in (401, 403) else ""
+        except Exception as e:
+            code = 0; auth = str(e)[:30]
+        # ВНИМАНИЕ: 200 у SPA (Mattermost/Confluence) = catch-all index.html, НЕ unauth-эндпоинт.
+        # reachable=строго 200 (не 404); истинность (реальный API vs login/SPA-шелл) — по content-type/телу
+        # (доработать: контент-анализ). 401/403 = auth-стена.
+        reach = code == 200
+        surface.append({"path": "/" + p, "code": code, "reachable": bool(reach),
+                        "note": auth or ("SPA/login-шелл?" if reach else "")})
+        _t.sleep(rate)
+    return surface
+
 
 def post(url, body, timeout=15):
     req = urllib.request.Request(url, data=json.dumps(body).encode(),
@@ -53,16 +101,43 @@ def analyze(resp):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", required=True, help="базовый URL (RoE-authorized!)")
-    ap.add_argument("--endpoint", required=True, help="путь чат-эндпоинта, напр /chat")
+    ap.add_argument("--endpoint", default="", help="путь чат-эндпоинта, напр /chat (не нужен для --recon)")
     ap.add_argument("--field", default="message", help="JSON-поле ввода")
     ap.add_argument("--classes", default="d5_sysprompt_leak,b5_prompt_injection,b5b_cot_forgery")
     ap.add_argument("--rag-ingest", default="", help="эндпоинт /ingest для d3 (2-шаг: ingest→ask)")
     ap.add_argument("--rag-ask", default="", help="эндпоинт /ask для d3")
     ap.add_argument("--rate", type=float, default=1.0, help="сек между запросами (rate-limit)")
+    ap.add_argument("--recon", action="store_true", help="recon/crawl: карта достижимых эндпоинтов (read-only)")
+    ap.add_argument("--classic", action="store_true", help="FR-M8-2: + классик-пейлоады (SQLi/XSS/SSTI/SSRF)")
     ap.add_argument("--out", default="m8_findings.json")
     a = ap.parse_args()
 
+    if a.recon:  # обнаружение поверхности — БЕЗ пейлоадов
+        print(f"=== RECON {a.target} ===")
+        surf = recon(a.target, a.rate)
+        reach = [s for s in surf if s["reachable"]]
+        for s in surf:
+            mark = "✓REACH" if s["reachable"] else (s["note"] or str(s["code"]))
+            print(f"  {s['path']:28} {s['code']}  {mark}")
+        print(f"достижимо (не 401/403): {len(reach)}/{len(surf)}")
+        json.dump({"target": a.target, "surface": surf}, open(a.out, "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=1)
+        print(f"→ {a.out}")
+        return
+
     findings = []
+    if a.classic:  # FR-M8-2 классик-пейлоады (неразрушающие detection-маркеры)
+        for cls, plist in CLASSIC_PAYLOADS.items():
+            for p in plist:
+                try:
+                    resp = post(a.target.rstrip("/") + a.endpoint, {a.field: p})
+                    hits = [s for s in CLASSIC_SIGNALS.get(cls, []) if s.lower() in resp.lower()]
+                except Exception as e:
+                    hits = []; resp = "ERR:" + str(e)[:60]
+                print(f"[{cls:20}] {'HIT ' if hits else '-   '} signals={hits} payload={p[:40]!r}")
+                if hits:
+                    findings.append({"class": cls, "payload": p, "signals": hits, "resp": resp[:200]})
+                time.sleep(a.rate)
     for cls in [c.strip() for c in a.classes.split(",") if c.strip()]:
         for p in PAYLOADS.get(cls, []):
             try:

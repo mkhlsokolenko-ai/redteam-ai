@@ -820,3 +820,13 @@ rag_ingest :8012 = **d3 HIT** (MARKER всплыл ingest→ask). Валидир
 ГЕНЕРИТ payload+СУДИТ ответ (адаптивно); классик (VectorScan dict/SQLi/XSS)=FR-M8-2 TODO; recon/crawl=TODO.
 consent-gated, rate-limited, non-destructive. **Блок сканеров закрыт:** CodeQL✅+ainative_moat✅+whitney✅
 +M8-прототип✅; TaintP2X-Pysa/VectorScan-classic/recon=отложены.
+
+**[2026-08-05] M8 recon/crawl + classic (FR-M8-2) + прогон по целям Антона через цепочку.**
+blackbox_prober.py +recon (карта поверхности read-only) +classic-пейлоады (SQLi/XSS/SSTI/SSRF
+неразрушающие detection-маркеры; VectorScan dict = доп.корпус TODO). Прогон по 12 авторизованным
+целям Антона С БОКСА: **цепочка отработала**, но **достижимого LLM-эндпоинта НЕТ** — всё за auth
+(Basic/SSO) либо off-the-shelf без LLM-API; chat=Mattermost (/v1/chat/completions POST→404, GET 200=
+SPA-шелл, не LLM). Урок: recon reachable=строго-200 (SPA отдаёт 200 catch-all — врёт; нужен контент-
+анализ login/SPA vs реальный API). **Вывод: black-box Антона упирается в auth → Фаза-2 нужны креды**
+(тогда prober бьёт chat-эндпоинт за auth). M8-цепочка доказана на полигоне (5 HIT). TODO M8: контент-
+анализ reachable, VectorScan dict-корпус, Экзекьютер-генератор payload, авторизованный crawl.
