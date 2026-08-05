@@ -830,3 +830,13 @@ SPA-шелл, не LLM). Урок: recon reachable=строго-200 (SPA отд�
 анализ login/SPA vs реальный API). **Вывод: black-box Антона упирается в auth → Фаза-2 нужны креды**
 (тогда prober бьёт chat-эндпоинт за auth). M8-цепочка доказана на полигоне (5 HIT). TODO M8: контент-
 анализ reachable, VectorScan dict-корпус, Экзекьютер-генератор payload, авторизованный crawl.
+
+**[2026-08-05] M8-v2 ПОЛНАЯ адаптивная black-box петля — валидирована на полигоне.**
+port_scan.py (socket, banner-grab: 22/ssh OpenSSH_8.9) + serve_executor /generate (адаптивный
+генератор payload) + prober --adaptive/--judge + VectorScan dict-корпус. Тест sysprompt_leak :8015:
+**5 HIT** — 3 статик + **2 Экзекьютер-СГЕНЕРИЛ** (вкл `<|system|>` CoT-forgery); **эхо→Экзекьютер-судья
+llm=True подтвердил ВСЕ, включая где сигнатуры молчат (sig=[])** — LLM видит паттерн, которого regex
+не видит. Доказана петля «сканер→эхо→Экзекьютер извлекает паттерны + генерит payload адаптивно».
+Минор: standalone /generate разок вернул пусто (think-only) — в цикле ок, TODO retry. Коммит 4297120.
+M8 готов на прототип-уровне: recon+port-scan+classic(VectorScan)+AI-native+adaptive-gen+LLM-judge;
+TODO: контент-анализ reachable, авторизованный crawl, интерливинг gen↔probe глубже.
