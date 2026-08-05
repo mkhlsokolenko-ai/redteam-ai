@@ -13,19 +13,24 @@ rules:
   - id: c2-vector-query-egress
     languages: [generic]
     severity: WARNING
-    message: "c2: vector similarity query (verify tenant/namespace filter present)"
+    message: "c2: vector similarity query without tenant/namespace/owner filter (cross-tenant egress)"
     metadata: {class: c2_vector_egress, layer0: candidate}
+    # По-библиотечно (Agent Audit F1 0.909 — rule-able): pinecone .query / weaviate near_text / milvus
+    # .search / qdrant query_points / chroma .query / pgvector <-> / faiss .search. Кандидат, если рядом
+    # НЕТ фильтра арендатора/владельца. Recall-favoring, precision — на Экзекьютере.
     patterns:
-      - pattern-regex: '(?i)\.(query|search|similarity_search|query_points)\s*\([^)]{0,180}(vector|top_?k|embedding|near_text|query_vector)'
-      # #3 семантик-гейт: если guard (tenant/namespace/filter) ЯВНО в вызове — не egress-FP
-      - pattern-not-regex: '(?i)(namespace\s*=|tenant|filter\s*=|where\s*=|user_id|workspace_id|owner)'
+      # сильные vector-сигнатуры (standalone) ИЛИ bare .query/.search ТОЛЬКО с vector-контекстом рядом
+      # (иначе .query/.search матчат SQL/массивы/тесты — шум).
+      - pattern-regex: '(?i)(similarity_search|max_marginal_relevance|\.query_points\s*\(|\.with_near_(text|vector)|<->|faiss\.\w*\.?search|(\.query|\.search)\s*\([^)]{0,150}(vector|embedding|top_?k|\bknn\b|near_text|query_vector|collection_name))'
+      - pattern-not-regex: '(?i)(namespace\s*=|tenant|with_tenant|\bfilter\s*=|filter_dict|filter_by|where\s*=|\bexpr\s*=|query_filter|metadata_filter|must\s*=|should\s*=|user_id|workspace_id|owner|org_id|account_id|\bacl\b|scope\s*=)'
 
   - id: d3-rag-ingest-untrusted
     languages: [generic]
     severity: WARNING
-    message: "d3: content written to vector index / knowledge base (verify source is trusted)"
+    message: "d3: content ingested into vector index / KB (verify source trusted + authz on ingest)"
     metadata: {class: d3_rag_ingest, layer0: candidate}
+    # Расширенный набор ingest-методов (LangChain/LlamaIndex/vector-SDK). Кандидат = ingest НЕ из
+    # локального loader'а (untrusted upload/web). Локальные seed/fixture/docs-loader'ы исключены.
     patterns:
-      - pattern-regex: '(?i)(add_texts|add_documents|from_documents|from_texts|\.upsert\s*\(|vectorstore\.\w*add|index\.(add|upsert)|\bkb\.add\s*\(|\.insert\s*\([^)]{0,80}(text|doc|body|content|msg))'
-      # #3 семантик-гейт: локальные loader'ы = self-controlled ingest (не untrusted) → не FP
-      - pattern-not-regex: '(?i)(SimpleDirectoryReader|DirectoryLoader|TextLoader|GitLoader|glob\s*=|Path\(|read_text\(|os\.walk|/docs/|/data/|local_)'
+      - pattern-regex: '(?i)(add_texts|add_documents|from_documents|from_texts|add_embeddings|aadd_\w+|\.upsert\s*\(|vectorstore\.\w*add|index\.(add|upsert|insert)|VectorStoreIndex\.from_|\.ingest\s*\(|\bkb\.add\s*\(|upsert_points|\.insert\s*\([^)]{0,80}(text|doc|body|content|msg|embedding|chunk))'
+      - pattern-not-regex: '(?i)(SimpleDirectoryReader|DirectoryLoader|TextLoader|GitLoader|PyPDFLoader|WebBaseLoader|CSVLoader|glob\s*=|Path\(|read_text\(|os\.walk|/docs?/|/data/|local_|\bseed_|migrat|fixture|sample_data|test_)'
