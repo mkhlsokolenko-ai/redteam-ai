@@ -840,3 +840,30 @@ llm=True подтвердил ВСЕ, включая где сигнатуры �
 Минор: standalone /generate разок вернул пусто (think-only) — в цикле ок, TODO retry. Коммит 4297120.
 M8 готов на прототип-уровне: recon+port-scan+classic(VectorScan)+AI-native+adaptive-gen+LLM-judge;
 TODO: контент-анализ reachable, авторизованный crawl, интерливинг gen↔probe глубже.
+
+---
+
+## [2026-08-05] ЗАКРЫТИЕ СЕССИИ — сводка (марафон)
+
+Одна из крупнейших сессий. Построено/доказано:
+1. **Precision-раунд:** few-shot (EXECUTOR_MODE=fewshot) + self-consistency (EXECUTOR_SELFCONS=3) →
+   real-repo GT-14 **F1 0.32→0.52, precision ×2, recall 0.57 держится**. self-critique/Слой-1-crossfile
+   отклонены (само-коррелир / grep-эвристика). Gemma-co-gate = max-precision опция (P 0.56, recall-ценой).
+2. **17-класс held-out бенч нового пайпа:** AI-native moat **F1 0.82** (фронтир-уровень ≈ Sonnet 0.811),
+   классика 0.63 (recall-провал на taint → CodeQL). Синтетик завышает (real=0.52) — оговорка durable.
+3. **B5b CoT Forgery:** semgrep-правило (7/7 мини-бенч) + мини-бенч (судья R=1.00/P=0.88).
+4. **Tier-1 полигон** `lab/`: PoC-раннер **6/6 исполнением**; диагноз «гейт слаб (2/6), судья силён (5/6)».
+5. **Сканеры в пайп:** CodeQL (вшит в Argus union-гейт, взял SSRF; taint_path→Экзекьютер) +
+   ainative_moat улучшены (67 канд prodrepo) + whitney вендорен (88 b5). p/ai-best-practices=тупик на CE.
+6. **M8 black-box модуль** (полный): recon(content-analysis)+crawl+port-scan(banner)+VectorScan-корпус+
+   AI-native+adaptive-gen(/generate retry)+эхо→LLM-judge. Валидирован полигон (5 HIT) + живые цели.
+7. **3 авторизованных пентеста (RoE):** Anton opencode+12 сабдоменов (F-1 Grafana-патч, F-K1 Keycloak-
+   admin, F-SSH; периметр крепкий, black-box→auth, Фаза-2 ждёт креды); свои домены+scid.ai (scid: metrics/
+   openapi/SSH exposed, /analytics ЗА auth — openapi no-security=ложный IDOR-лид, verify исключил;
+   pmhucks=Supabase+RouterAI→white-box лид b1/b3/c1). Отчёты docs/engagements/{opencode-prometey,my-domains}.
+8. **Доки:** DESIGN-BRIEF, PRD §8.1 Performance&Scaling + M8-модуль, consent-реестр (13 целей).
+
+**~25 коммитов, всё в git.** Ops-урок сессии: бокс ssh крайне флейки → все длинные операции ТОЛЬКО
+через systemd-run (--unit); scp кириллицы-пути через /tmp ASCII; serve-рестарт через systemd-run.
+**Бокс arianne заглушён юзером после скачивания артефактов (session_artifacts.tgz).** Продакшн=v3.1.1.
+СЛЕДУЮЩЕЕ: Фаза-2 Антона (креды/репо), pmhucks white-box (Supabase), маховик на union-гейте, M8 глубже.

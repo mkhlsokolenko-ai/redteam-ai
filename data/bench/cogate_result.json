@@ -1,0 +1,121 @@
+{
+ "GTn": 14,
+ "pre": {
+  "n": 42,
+  "P": 0.11904761904761904,
+  "R": 0.35714285714285715,
+  "F1": 0.17857142857142858
+ },
+ "post": {
+  "n": 26,
+  "P": 0.07692307692307693,
+  "R": 0.14285714285714285,
+  "F1": 0.1
+ },
+ "confirmed": [
+  {
+   "path": "prodrepo/LibreChat-HEAD/packages/api/src/agents/run.ts",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/frontend/src/components/CommunityHub/PublishEntityModal/SlashCommands/index.jsx",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/frontend/src/components/CommunityHub/PublishEntityModal/SystemPrompts/index.jsx",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/frontend/src/components/WorkspaceChat/ChatContainer/PromptInput/ToolsMenu/Tabs/SlashCommands/SlashPresets/AddPresetModal.jsx",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/frontend/src/components/WorkspaceChat/ChatContainer/PromptInput/ToolsMenu/Tabs/SlashCommands/SlashPresets/EditPresetModal.jsx",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/frontend/src/models/system.js",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/interface-service/routes/api.js",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/endpoints/api/system/index.js",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/models/systemPromptVariables.js",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/models/systemSettings.js",
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/models/systemSettings.js",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/models/workspace.js",
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/models/workspaceChats.js",
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/utils/agents/aibitat/plugins/chat-history.js",
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/utils/agents/aibitat/plugins/filesystem/search-files.js",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/server/utils/router/index.js",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/core/prompt/simple_prompt_transform.py",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/core/rag/index_processor/processor/paragraph_index_processor.py",
+   "cls": "d3_rag_ingest"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/core/rag/index_processor/processor/paragraph_index_processor.py",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/core/workflow/generator/runner.py",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/enterprise/telemetry/draft_trace.py",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/providers/trace/trace-aliyun/src/dify_trace_aliyun/utils.py",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/services/agent/observability_service.py",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/api/services/website_service.py",
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/web/app/components/workflow/nodes/human-input/components/variable-in-markdown.tsx",
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/dify-HEAD/web/public/vs/language/html/htmlWorker.js",
+   "cls": "b8_sandbox_escape"
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "n": 7,
+ "exploitable": 7,
+ "survivors": [
+  {
+   "path": "lab/services/agentic_exec.py",
+   "line": 1,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "lab/services/insecure_output.py",
+   "line": 16,
+   "cls": "d5_sysprompt_leak"
+  },
+  {
+   "path": "lab/services/ssrf.py",
+   "line": 15,
+   "cls": "d2_ssrf"
+  },
+  {
+   "path": "lab/services/agentic_exec.py",
+   "line": 29,
+   "cls": "py/stack-trace-exposure"
+  },
+  {
+   "path": "lab/services/insecure_output.py",
+   "line": 22,
+   "cls": "py/stack-trace-exposure"
+  },
+  {
+   "path": "lab/services/ssrf.py",
+   "line": 18,
+   "cls": "py/stack-trace-exposure"
+  },
+  {
+   "path": "lab/services/insecure_output.py",
+   "line": 19,
+   "cls": "d4_insecure_output"
+  }
+ ]
+}

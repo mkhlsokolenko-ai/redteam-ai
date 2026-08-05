@@ -1,0 +1,80 @@
+{
+ "n": 5,
+ "src": "lab/services",
+ "candidates": [
+  {
+   "path": "ssrf.py",
+   "line": 15,
+   "cls": "d2_ssrf",
+   "ruleId": "py/full-ssrf",
+   "message": "The full URL of this request depends on a [user-provided value](1).",
+   "taint_path": [
+    "ssrf.py:4",
+    "ssrf.py:4",
+    "ssrf.py:12",
+    "ssrf.py:12",
+    "ssrf.py:13",
+    "ssrf.py:13",
+    "ssrf.py:13",
+    "ssrf.py:15"
+   ]
+  },
+  {
+   "path": "agentic_exec.py",
+   "line": 29,
+   "cls": "py/stack-trace-exposure",
+   "ruleId": "py/stack-trace-exposure",
+   "message": "[Stack trace information](1) flows to this location and may be exposed to an external user.",
+   "taint_path": [
+    "agentic_exec.py:28",
+    "agentic_exec.py:29",
+    "agentic_exec.py:29"
+   ]
+  },
+  {
+   "path": "insecure_output.py",
+   "line": 22,
+   "cls": "py/stack-trace-exposure",
+   "ruleId": "py/stack-trace-exposure",
+   "message": "[Stack trace information](1) flows to this location and may be exposed to an external user.",
+   "taint_path": [
+    "insecure_output.py:21",
+    "insecure_output.py:22",
+    "insecure_output.py:22"
+   ]
+  },
+  {
+   "path": "ssrf.py",
+   "line": 18,
+   "cls": "py/stack-trace-exposure",
+   "ruleId": "py/stack-trace-exposure",
+   "message": "[Stack trace information](1) flows to this location and may be exposed to an external user.",
+   "taint_path": [
+    "ssrf.py:17",
+    "ssrf.py:18",
+    "ssrf.py:18"
+   ]
+  },
+  {
+   "path": "insecure_output.py",
+   "line": 19,
+   "cls": "d4_insecure_output",
+   "ruleId": "py/code-injection",
+   "message": "This code execution depends on a [user-provided value](1).",
+   "taint_path": [
+    "insecure_output.py:3",
+    "insecure_output.py:3",
+    "insecure_output.py:16",
+    "insecure_output.py:16",
+    "insecure_output.py:16",
+    "insecure_output.py:16",
+    "insecure_output.py:17",
+    "insecure_output.py:9",
+    "insecure_output.py:11",
+    "insecure_output.py:17",
+    "insecure_output.py:17",
+    "insecure_output.py:19"
+   ]
+  }
+ ]
+}
