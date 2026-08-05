@@ -70,6 +70,12 @@ Critical**, data-source sqlExpressions). Если развёрнут «голы�
 Раскрывает `authenticationMethod:oidc` и параметры UI. Стандартное поведение n8n (frontend читает
 настройки). Auth = OIDC (закрыт). **Рек.:** информационно.
 
+### F-SSH — SSH (порт 22) экспонирован на публичном ингрессе 🟡 Low–Medium
+Port-scan ингресса (opencode → IP): открыты **22/ssh** (`OpenSSH_10.0p2 Debian-7+deb13u4`), 80, 443.
+SSH доступен из интернета. Версия свежая (без известных крит-CVE), НО публичный SSH = поверхность
+для брутфорса/0-day. **Рек.:** SSH за bastion/VPN/IP-allowlist; только ключи (без паролей); fail2ban/
+rate-limit; при возможности — сменить порт/скрыть за WireGuard. (Обнаружено M8 port_scan 2026-08-05.)
+
 ### F-K1 — Keycloak: admin-поверхность IdP торчит в интернет 🟡 Low–Medium
 `keycloak.prometey-lab.tech` (обнаружен в конфиге ArgoCD, **добавлен владельцем в скоуп 2026-08-05**).
 Проверка (read-only): **admin-консоль** `/admin/master/console/`→200 и **master-realm login**
