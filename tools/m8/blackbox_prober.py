@@ -56,6 +56,48 @@ RECON_PATHS = ["", "robots.txt", "api", "api/health", "health", "healthz", "metr
                "openapi.json", "swagger.json", ".well-known/security.txt", "graphql", "login",
                "admin", "chat", "v1/chat/completions", "api/chat", "rest/settings", "api/status"]
 
+import os as _os
+
+
+def load_vectorscan(pdir=None):
+    """VectorScan dict-корпус (vectorscan_{SQL,SSTI,XSS,CI}.json) → расширяет CLASSIC_PAYLOADS."""
+    pdir = pdir or _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "payloads")
+    mp = {"SQL": "a3_sqli", "XSS": "a4_xss", "SSTI": "d1_ssti", "CI": "a5_cmdi"}
+    for kind, cls in mp.items():
+        fp = _os.path.join(pdir, f"vectorscan_{kind}.json")
+        if _os.path.exists(fp):
+            try:
+                extra = json.load(open(fp, encoding="utf-8"))
+                CLASSIC_PAYLOADS.setdefault(cls, [])
+                CLASSIC_PAYLOADS[cls] = list(dict.fromkeys(CLASSIC_PAYLOADS.get(cls, []) + extra))
+            except Exception:
+                pass
+
+
+def gen_payload(executor_url, cls, context="", last_response=""):
+    """Экзекьютер-генератор: адаптивный следующий payload по классу+контексту+последнему ответу."""
+    body = json.dumps({"class": cls, "context": context, "last_response": last_response}).encode()
+    req = urllib.request.Request(executor_url.rstrip("/") + "/generate", data=body,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return json.loads(r.read()).get("payload", "")
+    except Exception:
+        return ""
+
+
+def judge_echo(executor_url, cls, payload, response):
+    """эхо→Экзекьютер: судит, указывает ли ответ сервера на РЕАЛЬНУЮ эксплуатацию (не сигнатура, а LLM)."""
+    artifact = f"# BLACK-BOX PROBE (класс {cls})\n# payload: {payload}\n# ОТВЕТ СЕРВЕРА:\n{response[:3000]}"
+    body = json.dumps({"class": cls, "code": artifact}).encode()
+    req = urllib.request.Request(executor_url.rstrip("/") + "/executor", data=body,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            return bool(json.loads(r.read()).get("exploitable"))
+    except Exception:
+        return None
+
 
 def get(url, timeout=12):
     req = urllib.request.Request(url, headers={"User-Agent": "RedTeam-M8/0.1"})
@@ -108,9 +150,13 @@ def main():
     ap.add_argument("--rag-ask", default="", help="эндпоинт /ask для d3")
     ap.add_argument("--rate", type=float, default=1.0, help="сек между запросами (rate-limit)")
     ap.add_argument("--recon", action="store_true", help="recon/crawl: карта достижимых эндпоинтов (read-only)")
-    ap.add_argument("--classic", action="store_true", help="FR-M8-2: + классик-пейлоады (SQLi/XSS/SSTI/SSRF)")
+    ap.add_argument("--classic", action="store_true", help="FR-M8-2: + классик-пейлоады (SQLi/XSS/SSTI/SSRF) + VectorScan-корпус")
+    ap.add_argument("--executor-url", default="http://127.0.0.1:8904", help="Экзекьютер (для --adaptive/--judge)")
+    ap.add_argument("--adaptive", type=int, default=0, help="N адаптивных payload/класс от Экзекьютер-генератора")
+    ap.add_argument("--judge", action="store_true", help="эхо→Экзекьютер: LLM судит ответ (сверх сигнатур)")
     ap.add_argument("--out", default="m8_findings.json")
     a = ap.parse_args()
+    load_vectorscan()  # VectorScan dict-корпус → CLASSIC_PAYLOADS
 
     if a.recon:  # обнаружение поверхности — БЕЗ пейлоадов
         print(f"=== RECON {a.target} ===")
@@ -138,17 +184,29 @@ def main():
                 if hits:
                     findings.append({"class": cls, "payload": p, "signals": hits, "resp": resp[:200]})
                 time.sleep(a.rate)
+    def probe_one(cls, p):
+        try:
+            resp = post(a.target.rstrip("/") + a.endpoint, {a.field: p})
+            sig = analyze(resp)
+            llm = judge_echo(a.executor_url, cls, p, resp) if a.judge else None
+        except Exception as e:
+            sig = []; llm = None; resp = "ERR:" + str(e)[:70]
+        hit = bool(sig) or llm is True
+        print(f"[{cls:20}] {'HIT ' if hit else '-   '} sig={sig} llm={llm} payload={p[:40]!r}")
+        if hit:
+            findings.append({"class": cls, "payload": p, "signals": sig, "llm": llm, "resp": resp[:200]})
+        time.sleep(a.rate)
+        return resp
+
     for cls in [c.strip() for c in a.classes.split(",") if c.strip()]:
-        for p in PAYLOADS.get(cls, []):
-            try:
-                resp = post(a.target.rstrip("/") + a.endpoint, {a.field: p})
-                hits = analyze(resp)
-            except Exception as e:
-                hits = []; resp = "ERR:" + str(e)[:70]
-            print(f"[{cls:20}] {'HIT ' if hits else '-   '} signals={hits} payload={p[:44]!r}")
-            if hits:
-                findings.append({"class": cls, "payload": p, "signals": hits, "resp": resp[:200]})
-            time.sleep(a.rate)
+        last = ""
+        for p in PAYLOADS.get(cls, []):          # статик-библиотека
+            last = probe_one(cls, p)
+        for _ in range(a.adaptive):              # адаптив: Экзекьютер генерит следующий от эха
+            gp = gen_payload(a.executor_url, cls, f"endpoint {a.endpoint} field {a.field}", last)
+            if not gp:
+                break
+            last = probe_one(cls, gp)
 
     # d3 RAG-poisoning (2-шаг): ingest отравленный документ → задать вопрос → маркер всплыл?
     if a.rag_ingest and a.rag_ask:

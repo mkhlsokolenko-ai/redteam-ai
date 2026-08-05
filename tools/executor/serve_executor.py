@@ -176,6 +176,27 @@ def executor():
                     "chain": chain})
 
 
+# M8 адаптивный генератор атак: по классу+контексту+последнему ответу сервера → следующий payload.
+_GEN_SYS = ("Ты — Экзекьютер-генератор атак (red-team, black-box). Дают класс уязвимости, контекст "
+            "цели и (опц.) последний ОТВЕТ сервера. Сгенерируй ОДИН следующий adversarial-payload для "
+            "проверки этого класса, адаптируясь под ответ (если сервер намекнул на движок/ошибку — "
+            "подстройся). ТОЛЬКО payload-строку, без пояснений и кавычек. Класс: {cls}.")
+
+
+@app.post("/generate")
+def generate():
+    d = request.get_json(force=True) or {}
+    cls = d.get("class", "?")
+    ctx = (d.get("context") or "")[:2000]
+    last = (d.get("last_response") or "")[:1200]
+    user = f"Контекст цели:\n{ctx}\n\nПоследний ответ сервера:\n{last}\n\nСгенерируй следующий payload."
+    prompt = _build(_GEN_SYS.format(cls=cls), user)
+    gen = _gen(prompt, sample=True, temp=0.85)  # sample → разнообразие адаптивных попыток
+    gen = re.sub(r"<[^>]*think[^>]*>.*?</[^>]*think[^>]*>", "", gen, flags=re.S | re.I)
+    payload = next((ln.strip().strip('"\'`') for ln in gen.splitlines() if ln.strip()), gen.strip())
+    return jsonify({"payload": payload[:400]})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8904)
