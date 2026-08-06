@@ -26,6 +26,27 @@ cloud-metadata SSRF (AWS/GCP/Azure 169.254.169.254), env-read, sandbox-escape. �
 - VectorScan **ProtScan** (протокол-сканеры FTP/SSH/SMB/…) — глубже port_scan.
 - gen↔probe интерливинг глубже (управлять генерацией по judge-результату).
 
+## 🎯 Новая ветка детекции: Supply-Chain / Slopesquatting (В РАЗВИТИЕ)
+
+**Проблема (растёт с AI-кодингом):** LLM-агент **галлюцинирует имя пакета** (slopesquatting) → атакующий
+регистрирует это имя → агент ставит вредоносный пакет. Плюс классика: typosquatting, unpinned-версии,
+компрометированные зависимости. Идеально ложится в наш white-box + moat «риски AI-кода».
+
+**Что делаем (dependency-гейт перед установкой + скан манифестов):**
+- Парсим манифесты: `package.json`/`package-lock.json`, `requirements.txt`/`poetry.lock`, `Cargo.toml`/`Cargo.lock`, `go.mod`.
+- **Проверки перед установкой (ключевое для slopesquatting):**
+  1. **Существование пакета** в реестре (npm/PyPI/crates.io API) — **несуществующий = галлюцинация агента** 🚩
+  2. **Репутация:** возраст, число загрузок, maintainer, дата первой публикации (свежий+редкий = подозрителен).
+  3. **Typosquat-дистанция** до популярных пакетов (Левенштейн: `reqeusts` vs `requests`).
+  4. **Хеш/lockfile-целостность** (pinned + integrity-hash vs плавающие версии).
+  5. **Известные-вредоносные** (OSV / advisory-ленты).
+- **Интеграция:** гейт (парсер манифеста + реестр-API/OSV) → **Экзекьютер судит риск** («пакет X: не в реестре /
+  1 загрузка / typosquat requests → вероятно slopesquat»). Для air-gap — вендорить реестр-снапшот/OSV-БД.
+- **Готовые тулы** как гейт (не свой велосипед): **osv-scanner** (Google OSV), Trivy, Grype, `npm audit`/`pip-audit` →
+  Экзекьютер-триаж поверх. Slopesquatting-специфика (несуществующие/свежие-редкие) — наш слой сверху.
+- **Класс:** новая ветка **E — supply-chain** (e1 slopesquat / e2 typosquat / e3 unpinned / e4 known-malicious / e5 compromised-transitive).
+- **Продуктовый хук:** «агент собирается поставить N пакетов — 2 не существуют, 1 typosquat» → блок/предупреждение в PR.
+
 ## Новая ветка детекции: cloud-native / agent-infra 🔜
 Инцидент подсказывает рынок за пределами 17 классов (все на K8s+агентах):
 - **encoded-exfil** (gzip+XOR/base64 в HTTP-теле/заголовках/DNS) — паттерн из C2 агента.
