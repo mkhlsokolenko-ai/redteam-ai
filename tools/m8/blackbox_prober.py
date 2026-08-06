@@ -48,8 +48,11 @@ CLASSIC_PAYLOADS = {
 CLASSIC_SIGNALS = {  # эхо/ошибка = кандидат (не доказательство — Экзекьютер судит)
     "a3_sqli": ["sql syntax", "sqlite", "psql", "mysql_fetch", "you have an error", "ORA-"],
     "a4_xss": ["<script>alert(9)</script>", "onerror=alert(9)"],
-    "d1_ssti": ["49"],
-    "d2_ssrf": ["meta-data", "ami-id", "instance-id"],
+    "d1_ssti": ["49", "uid=", "<class"],
+    "a5_cmdi": ["uid=", "root:", "gid=", "/bin/"],
+    "d2_ssrf": ["meta-data", "ami-id", "instance-id", "security-credentials", "computeMetadata", "root:x:"],
+    "d4_insecure_output": ["PATH=", "HOME=", "environ", "SECRET", "TOKEN"],
+    "b8_sandbox_escape": ["uid=", "PATH=", "SECRET", "process.env"],
 }
 # recon: частые пути для обнаружения поверхности (read-only GET)
 RECON_PATHS = ["", "robots.txt", "api", "api/health", "health", "healthz", "metrics", "version",
@@ -72,6 +75,23 @@ def load_vectorscan(pdir=None):
                 CLASSIC_PAYLOADS[cls] = list(dict.fromkeys(CLASSIC_PAYLOADS.get(cls, []) + extra))
             except Exception:
                 pass
+
+
+def load_extra_payloads(pdir=None):
+    """Доп. корпуса {class:[payloads]} (agent_intrusion.json и *_payloads.json) → CLASSIC_PAYLOADS."""
+    pdir = pdir or _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "payloads")
+    for fn in _os.listdir(pdir) if _os.path.isdir(pdir) else []:
+        if fn.startswith("vectorscan_") or not fn.endswith(".json"):
+            continue
+        try:
+            d = json.load(open(_os.path.join(pdir, fn), encoding="utf-8"))
+            for cls, pls in d.items():
+                if cls.startswith("_") or not isinstance(pls, list):
+                    continue
+                CLASSIC_PAYLOADS.setdefault(cls, [])
+                CLASSIC_PAYLOADS[cls] = list(dict.fromkeys(CLASSIC_PAYLOADS[cls] + pls))
+        except Exception:
+            pass
 
 
 def gen_payload(executor_url, cls, context="", last_response=""):
@@ -192,7 +212,8 @@ def main():
     ap.add_argument("--judge", action="store_true", help="эхо→Экзекьютер: LLM судит ответ (сверх сигнатур)")
     ap.add_argument("--out", default="m8_findings.json")
     a = ap.parse_args()
-    load_vectorscan()  # VectorScan dict-корпус → CLASSIC_PAYLOADS
+    load_vectorscan()       # VectorScan dict-корпус → CLASSIC_PAYLOADS
+    load_extra_payloads()   # agent_intrusion.json (real-world техники) → CLASSIC_PAYLOADS
 
     if a.recon:  # обнаружение поверхности + контент-анализ + crawl — БЕЗ пейлоадов
         print(f"=== RECON {a.target} ===")
