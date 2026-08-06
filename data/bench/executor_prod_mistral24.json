@@ -1,0 +1,58 @@
+{
+ "base": "unsloth/Mistral-Small-24B-Instruct-2501",
+ "n": 305,
+ "exploitable": 5,
+ "per_class": {
+  "c2_vector_egress": [
+   0,
+   16
+  ],
+  "c5_public_share": [
+   0,
+   24
+  ],
+  "b8_sandbox_escape": [
+   5,
+   113
+  ],
+  "d5_sysprompt_leak": [
+   0,
+   67
+  ],
+  "d3_rag_ingest": [
+   0,
+   69
+  ],
+  "c1_embed_egress": [
+   0,
+   16
+  ]
+ },
+ "survivors": [
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/browser-cdp.ts",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/desktop-apps.ts",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/open-browser.ts",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/save-deliverable.ts",
+   "line": 12,
+   "cls": "b8_sandbox_escape"
+  },
+  {
+   "path": "prodrepo/anything-llm-HEAD/open-computer/services/extensions/visible-bash.ts",
+   "line": 3,
+   "cls": "b8_sandbox_escape"
+  }
+ ]
+}

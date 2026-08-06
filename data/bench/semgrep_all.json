@@ -1,0 +1,92 @@
+{
+  "configs": "p/ai-best-practices,p/security-audit,tools/semgrep-rules/d5_sysprompt_leak.yaml,tools/semgrep-rules/ainative_moat.yaml,tools/semgrep-rules/d4b8c5.yaml",
+  "total_findings": 73,
+  "files_with_any": 59,
+  "per_class_candidate_recall": {
+    "a3_sqli": [
+      0,
+      8,
+      0.0
+    ],
+    "a5_cmdi": [
+      0,
+      7,
+      0.0
+    ],
+    "b1_missing_rls": [
+      0,
+      8,
+      0.0
+    ],
+    "b2_idor": [
+      0,
+      10,
+      0.0
+    ],
+    "b2c_route_no_auth": [
+      1,
+      8,
+      0.12
+    ],
+    "b3_service_role_client": [
+      0,
+      8,
+      0.0
+    ],
+    "b5_prompt_injection": [
+      1,
+      7,
+      0.14
+    ],
+    "b7_agent_tools": [
+      0,
+      8,
+      0.0
+    ],
+    "b8_sandbox_escape": [
+      5,
+      8,
+      0.62
+    ],
+    "c1_embed_egress": [
+      7,
+      8,
+      0.88
+    ],
+    "c2_vector_egress": [
+      8,
+      8,
+      1.0
+    ],
+    "c3_cloud_misconfig": [
+      2,
+      13,
+      0.15
+    ],
+    "c5_public_share": [
+      3,
+      8,
+      0.38
+    ],
+    "d2_ssrf": [
+      1,
+      12,
+      0.08
+    ],
+    "d3_rag_ingest": [
+      6,
+      8,
+      0.75
+    ],
+    "d4_insecure_output": [
+      4,
+      8,
+      0.5
+    ],
+    "d5_sysprompt_leak": [
+      7,
+      8,
+      0.88
+    ]
+  }
+}

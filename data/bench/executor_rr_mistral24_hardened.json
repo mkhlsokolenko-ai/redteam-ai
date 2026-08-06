@@ -1,0 +1,34 @@
+{
+ "base": "unsloth/Mistral-Small-24B-Instruct-2501",
+ "n": 36,
+ "exploitable": 1,
+ "per_class": {
+  "d3_rag_ingest": [
+   0,
+   12
+  ],
+  "d4_insecure_output": [
+   1,
+   1
+  ],
+  "c1_embed_egress": [
+   0,
+   10
+  ],
+  "d5_sysprompt_leak": [
+   0,
+   6
+  ],
+  "c2_vector_egress": [
+   0,
+   7
+  ]
+ },
+ "survivors": [
+  {
+   "path": "cookbook-HEAD/archive/openai-functions-codeinterpreter/plugins/python/executor.py",
+   "line": 71,
+   "cls": "d4_insecure_output"
+  }
+ ]
+}

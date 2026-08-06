@@ -1,0 +1,10 @@
+{
+ "n_candidates": 196,
+ "models": {
+  "Fable5": {
+   "n_surv": 0,
+   "survivors": [],
+   "per_class": {}
+  }
+ }
+}
