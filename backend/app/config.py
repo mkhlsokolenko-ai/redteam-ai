@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     env: str = "dev"
     secret_key: str = "dev-insecure-secret"
     database_url: str = "sqlite:///./redteam.db"
+    redis_url: str = ""                    # redis://redis:6379/0 (кэш + очередь сканов)
     base_url: str = "http://localhost:8080"
 
     # Тариф по объёму (docs/ECONOMICS-AND-BILLING.md)

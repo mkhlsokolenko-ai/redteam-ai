@@ -1,7 +1,7 @@
 # RedTeam — Продакшн-архитектура (B2C self-serve)
 
 > Единый источник для сборки прода. Решения зафиксированы 2026-08-07.
-> Домен: **red-team.tech**. App-tier: Selectel VPS `5.129.192.63` (nsk-1, РФ). GPU-воркер: отдельный бокс.
+> Домен: **red-team.tech**. App-tier: Timeweb VPS `5.129.192.63` (nsk-1, РФ). GPU-воркер: отдельный бокс.
 
 ---
 
@@ -11,7 +11,7 @@
 | GPU-инференс в проде | **Всегда-вкл GPU-воркер** — отдельный бокс, backend дёргает по приватному туннелю (не публичный) |
 | Платежи | **ЮKassa** (карты+СБП, prepaid-депозит, вебхуки); юрлицо = ИП Соколенко |
 | Auth | **Email magic-link** (без паролей); телефон/биллинг добираем в кабинете |
-| Хостинг ПДн | РФ (Selectel Новосибирск) — 152-ФЗ |
+| Хостинг ПДн | РФ (Timeweb Новосибирск) — 152-ФЗ |
 | GPU-рент | ТОЛЬКО под дообучение, напрямую с нашей машины — НЕ прод-серсинг |
 
 ---
@@ -21,7 +21,7 @@
                     Пользователь (браузер, red-team.tech)
                                 │ HTTPS
                     ┌───────────▼─────────────┐
-                    │  Selectel VPS 5.129.192.63 (app-tier, РФ, без GPU) │
+                    │  Timeweb VPS 5.129.192.63 (app-tier, РФ, без GPU) │
                     │  Caddy :80/:443 (авто-TLS Let's Encrypt)           │
                     │    ├─ red-team.tech → FastAPI (127.0.0.1:8080)   │
                     │    └─ (twenty/svod — чужие vhost, НЕ трогаем)      │
@@ -72,7 +72,7 @@ scans(id, user_id, repo_url, loc, tier, cost_kopecks, status,
 findings(id, scan_id, cls, severity, confidence, file, line,
          attack_chain, sink, taint_path, paywalled)
 ```
-**152-ФЗ:** email+phone = ПДн → хранение в РФ (✓ Selectel nsk), явное согласие (`pdn_consent_at`) на регистрации, политика конфиденциальности, шифрование at-rest (диск/поля), право на удаление. PAN карт не касаемся — ЮKassa hosted.
+**152-ФЗ:** email+phone = ПДн → хранение в РФ (✓ Timeweb nsk), явное согласие (`pdn_consent_at`) на регистрации, политика конфиденциальности, шифрование at-rest (диск/поля), право на удаление. PAN карт не касаемся — ЮKassa hosted.
 
 ---
 
@@ -102,7 +102,7 @@ POST /scans {repo_url, tier}
 ---
 
 ## 6. Домен red-team.tech — прокидка
-1. **DNS** (у регистратора/Selectel): `A red-team.tech → 5.129.192.63`, `A www → 5.129.192.63`. — *действие юзера.*
+1. **DNS** (у регистратора/Timeweb): `A red-team.tech → 5.129.192.63`, `A www → 5.129.192.63`. — *действие юзера.*
 2. **Caddy** на боксе: vhost red-team.tech → `reverse_proxy 127.0.0.1:8080`, авто-TLS.
 3. Проверить занятость :80/:443 (twenty/svod), встроиться не ломая.
 
@@ -112,7 +112,7 @@ POST /scans {repo_url, tier}
 | Фаза | Что | Где | Блокеры |
 |---|---|---|---|
 | **0** | Бэкенд-каркас: FastAPI + модели БД + auth-заглушка + scan-оркестрация (GPU за интерфейсом-моком) + cloc-оценка + billing-леджер | локально → git | — |
-| **1** | Деплой на Selectel: свой Postgres + systemd + Caddy-vhost + TLS + DNS | prod-бокс | DNS (юзер), доступ к :80/:443 (проверить) |
+| **1** | Деплой на Timeweb: свой Postgres + systemd + Caddy-vhost + TLS + DNS | prod-бокс | DNS (юзер), доступ к :80/:443 (проверить) |
 | **2** | GPU-воркер: поднять бокс, пересобрать каскад, туннель, подменить мок на реальный `/executor` | GPU-бокс | аренда бокса с egress |
 | **3** | ЮKassa live (ключи, webhook, kassa-договор) + magic-link SMTP | prod | ЮKassa-аккаунт ИП |
 | **4** | Фронт из дизайн-системы → подключить к API → go-live | prod | — |

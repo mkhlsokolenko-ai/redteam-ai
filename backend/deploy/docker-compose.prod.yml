@@ -1,0 +1,57 @@
+# RedTeam APP-TIER prod-стек на Timeweb 5.129.192.63. Изолирован от twenty/svod.
+# (GPU-каскад деплоится отдельно — см. /deploy на боксе инференса.)
+# Наружу только Caddy (80/443); postgres/redis/backend — внутри сети compose.
+# Запуск: cd backend/deploy && docker compose -f docker-compose.prod.yml up -d --build
+name: redteam
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: redteam
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: redteam
+    volumes:
+      - redteam_pg:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U redteam"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:latest
+    restart: unless-stopped
+    command: ["redis-server", "--save", "60", "1"]
+    volumes:
+      - redteam_redis:/data
+
+  backend:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  redteam_pg:
+  redteam_redis:
+  caddy_data:
+  caddy_config:
