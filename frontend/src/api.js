@@ -1,0 +1,34 @@
+// API-клиент red-team.tech. Same-origin (Caddy проксирует /auth,/scans,/billing на backend),
+// поэтому httpOnly session-cookie работает без CORS.
+
+async function req(path, opts = {}) {
+  const r = await fetch(path, {
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    ...opts,
+  });
+  let data = {};
+  try { data = await r.json(); } catch { /* пустое тело */ }
+  if (!r.ok) {
+    const err = new Error(typeof data.detail === "string" ? data.detail : `Ошибка ${r.status}`);
+    err.status = r.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+export const api = {
+  // auth
+  authRequest: (email) => req("/auth/request", { method: "POST", body: JSON.stringify({ email }) }),
+  authVerify: (token) => req(`/auth/verify?token=${encodeURIComponent(token)}`),
+  me: () => req("/auth/me"),
+  logout: () => req("/auth/logout", { method: "POST" }),
+  // billing
+  balance: () => req("/billing/balance"),
+  // scans
+  estimate: (repo_url, tier = "fast") => req("/scans/estimate", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
+  createScan: (repo_url, tier = "fast") => req("/scans", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
+  listScans: () => req("/scans"),
+  getScan: (id) => req(`/scans/${id}`),
+};

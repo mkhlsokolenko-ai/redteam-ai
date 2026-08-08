@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>red-team.tech — сканер уязвимостей AI-кода</title>
+  <link rel="icon" href="/assets/logo-a-blindspot.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg-0); color: var(--text-1); font-family: var(--font-ui); }
+    a { color: var(--link, #EF1735); text-decoration: none; }
+    ::placeholder { color: var(--text-3); }
+    @keyframes rt-spin { to { transform: rotate(360deg); } }
+    @keyframes rt-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>

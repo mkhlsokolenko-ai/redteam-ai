@@ -37,13 +37,14 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  caddy:
-    image: caddy:2
+  caddy:                       # фронт (Vite dist) + авто-TLS + прокси API — собирается из frontend/
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

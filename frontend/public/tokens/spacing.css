@@ -1,0 +1,32 @@
+:root {
+  /* ── Spacing: лестница 8 / 12 / 24 / 96 ── */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --sp-9: 96px;
+
+  /* ── Radius: три значения и всё ── */
+  --radius-s: 4px;     /* бейджи, теги */
+  --radius-m: 6px;     /* кнопки, инпуты */
+  --radius-l: 12px;    /* карточки, панели — потолок */
+  --radius-pill: 9999px;
+
+  /* ── Elevation: hairline-инсеты вместо теней ── */
+  --shadow-panel: inset 0 0 0 1px var(--border-1);
+  --shadow-raised: rgba(0, 0, 0, 0.4) 0 2px 4px 0;
+  --shadow-modal: rgba(8, 9, 10, 0.6) 0 4px 32px 0;
+  --shadow-cta: rgba(0, 0, 0, 0.08) 0 1px 1px 0;
+  --focus-ring: 0 0 0 1px var(--accent);
+
+  /* ── Layout ── */
+  --content-max: 1200px;
+  --section-gap: 96px;
+  --card-padding: 24px;
+  --transition-fast: 0.15s ease;
+  --transition-base: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}

@@ -1,9 +1,0 @@
-# Caddy: авто-TLS (Let's Encrypt) для red-team.tech → backend:8080.
-red-team.tech {
-	reverse_proxy backend:8080
-	encode gzip
-}
-
-www.red-team.tech {
-	redir https://red-team.tech{uri} permanent
-}

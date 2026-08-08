@@ -58,7 +58,8 @@ def request_link(body: AuthRequest, db: DbSession = Depends(get_db)):
     ))
     db.commit()
 
-    link = f"{settings.base_url}/auth/verify?token={raw}"
+    # ссылка ведёт на фронт-страницу /enter, которая вызовет GET /auth/verify
+    link = f"{settings.base_url}/enter?token={raw}"
     _send_magic_link(email, link)
 
     resp = {"ok": True, "message": "Ссылка отправлена на почту"}
