@@ -1,0 +1,80 @@
+"""E2E-тест продуктового флоу: auth (magic-link) → billing-леджер → скан с гейтом баланса.
+Запуск: cd backend && pip install pytest && DATABASE_URL=sqlite:///./_test.db pytest -q
+"""
+import os
+import tempfile
+
+os.environ.setdefault("ENV", "dev")
+os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.gettempdir()}/rt_test.db")
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.db import Base, engine
+from app.main import app
+
+
+@pytest.fixture()
+def client():
+    # свежая схема на каждый тест (без удаления файла — на Windows он залочен движком)
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    with TestClient(app) as c:
+        yield c
+
+
+def _login(c, email="u@e.com"):
+    link = c.post("/auth/request", json={"email": email}).json()["dev_link"]
+    tok = link.split("token=")[1]
+    assert c.get("/auth/verify", params={"token": tok}).status_code == 200
+
+
+def test_health(client):
+    assert client.get("/health").json()["status"] == "ok"
+
+
+def test_auth_magic_link(client):
+    assert client.get("/auth/me").status_code == 401
+    _login(client)
+    r = client.get("/auth/me")
+    assert r.status_code == 200 and r.json()["email"] == "u@e.com"
+    # одноразовость: повторный verify тем же токеном отвергается
+    link = client.post("/auth/request", json={"email": "u@e.com"}).json()["dev_link"]
+    tok = link.split("token=")[1]
+    assert client.get("/auth/verify", params={"token": tok}).status_code == 200
+    assert client.get("/auth/verify", params={"token": tok}).status_code == 400
+
+
+def test_scan_requires_balance(client):
+    _login(client)
+    repo = "https://github.com/acme/app"
+    est = client.post("/scans/estimate", json={"repo_url": repo}).json()
+    assert est["cost_kopecks"] >= 2500 and est["enough"] is False
+    assert client.post("/scans", json={"repo_url": repo}).status_code == 402
+
+
+def test_full_scan_flow(client):
+    _login(client)
+    repo = "https://github.com/acme/app"
+    client.post("/billing/dev/credit", json={"amount_kopecks": 50000})
+    r = client.post("/scans", json={"repo_url": repo, "tier": "thorough"})
+    assert r.status_code == 200
+    sc = r.json()
+    assert sc["status"] == "done" and len(sc["findings"]) >= 1
+    # пейвол: фикс-детали скрыты
+    assert sc["findings"][0]["paywalled"] is True
+    assert "attack_chain" not in sc["findings"][0]
+    # списание
+    assert sc["balance_kopecks"] == 50000 - sc["cost_kopecks"]
+    assert client.get("/billing/balance").json()["balance_kopecks"] == sc["balance_kopecks"]
+
+
+def test_scan_isolation_between_users(client):
+    _login(client, "a@e.com")
+    client.post("/billing/dev/credit", json={"amount_kopecks": 50000})
+    sid = client.post("/scans", json={"repo_url": "https://github.com/a/b"}).json()["id"]
+    client.post("/auth/logout")
+    _login(client, "b@e.com")
+    # чужой скан не виден
+    assert client.get(f"/scans/{sid}").status_code == 404
+    assert client.get("/scans").json() == []

@@ -1,0 +1,124 @@
+"""Auth: passwordless magic-link (design S5).
+
+Флоу: POST /auth/request{email} → письмо со ссылкой → GET /auth/verify?token= → сессия (httpOnly cookie).
+ПДн: создание юзера = согласие на обработку (pdn_consent_at); фронт показывает галку перед запросом.
+Dev без SMTP: ссылка логируется в консоль и (только ENV=dev) возвращается в ответе для тестов.
+"""
+import hashlib
+import secrets
+import uuid
+from datetime import timedelta
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, EmailStr
+from sqlalchemy import select
+from sqlalchemy.orm import Session as DbSession
+
+from .config import settings
+from .db import get_db
+from .models import MagicToken, Session, User, utcnow
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+SESSION_COOKIE = "rt_session"
+SESSION_TTL_DAYS = 30
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _send_magic_link(email: str, link: str) -> None:
+    """Отправка письма. Без SMTP — логируем (dev). SMTP-доставку добьём в Фазе 3."""
+    if settings.smtp_host:
+        # TODO Фаза 3: реальная отправка через SMTP
+        pass
+    print(f"[magic-link] {email} -> {link}")
+
+
+class AuthRequest(BaseModel):
+    email: EmailStr
+
+
+@router.post("/request")
+def request_link(body: AuthRequest, db: DbSession = Depends(get_db)):
+    """Запросить вход. Всегда 200 (не раскрываем, есть ли юзер)."""
+    email = body.email.lower()
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        user = User(email=email, pdn_consent_at=utcnow())  # регистрация = согласие на ПДн
+        db.add(user)
+        db.flush()
+
+    raw = secrets.token_urlsafe(32)
+    db.add(MagicToken(
+        token_hash=_hash(raw),
+        user_id=user.id,
+        expires_at=utcnow() + timedelta(minutes=settings.magic_link_ttl_min),
+    ))
+    db.commit()
+
+    link = f"{settings.base_url}/auth/verify?token={raw}"
+    _send_magic_link(email, link)
+
+    resp = {"ok": True, "message": "Ссылка отправлена на почту"}
+    if not settings.is_prod:
+        resp["dev_link"] = link  # только dev — для тестов
+    return resp
+
+
+@router.get("/verify")
+def verify(token: str, response: Response, db: DbSession = Depends(get_db)):
+    """Проверить magic-link → создать сессию (httpOnly cookie)."""
+    mt = db.scalar(select(MagicToken).where(MagicToken.token_hash == _hash(token)))
+    if mt is None or mt.used_at is not None or mt.expires_at < utcnow():
+        raise HTTPException(status_code=400, detail="Ссылка недействительна или устарела")
+
+    mt.used_at = utcnow()
+    user = db.get(User, mt.user_id)
+    user.email_verified = True
+
+    sid = uuid.uuid4().hex + uuid.uuid4().hex
+    db.add(Session(
+        id=sid, user_id=user.id,
+        expires_at=utcnow() + timedelta(days=SESSION_TTL_DAYS),
+    ))
+    db.commit()
+
+    response.set_cookie(
+        SESSION_COOKIE, sid, max_age=SESSION_TTL_DAYS * 86400,
+        httponly=True, samesite="lax", secure=settings.is_prod,
+    )
+    return {"ok": True, "user": {"id": user.id, "email": user.email}}
+
+
+def current_user(
+    rt_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+    db: DbSession = Depends(get_db),
+) -> User:
+    """Зависимость: текущий юзер по сессии-куке. 401 если нет/протухла."""
+    if not rt_session:
+        raise HTTPException(status_code=401, detail="Не авторизован")
+    sess = db.get(Session, rt_session)
+    if sess is None or sess.expires_at < utcnow():
+        raise HTTPException(status_code=401, detail="Сессия истекла")
+    return db.get(User, sess.user_id)
+
+
+@router.post("/logout")
+def logout(response: Response,
+           rt_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+           db: DbSession = Depends(get_db)):
+    if rt_session:
+        sess = db.get(Session, rt_session)
+        if sess:
+            db.delete(sess)
+            db.commit()
+    response.delete_cookie(SESSION_COOKIE)
+    return {"ok": True}
+
+
+@router.get("/me")
+def me(user: User = Depends(current_user)):
+    return {"id": user.id, "email": user.email, "phone": user.phone,
+            "balance_kopecks": user.balance_kopecks}

@@ -1,0 +1,112 @@
+"""Модель данных RedTeam (см. docs/PRODUCTION-ARCHITECTURE.md §3).
+
+ПДн (152-ФЗ): email+phone = персональные данные → хранение в РФ, согласие (pdn_consent_at).
+Карты НЕ храним — только id платежа ЮKassa (PCI на стороне провайдера).
+"""
+from datetime import datetime, timezone
+
+from sqlalchemy import (BigInteger, Boolean, DateTime, ForeignKey, Integer,
+                        String, Text)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def utcnow() -> datetime:
+    """Naive UTC — консистентно для SQLite (dev) и Postgres (prod)."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    phone: Mapped[str | None] = mapped_column(String(32), nullable=True)   # ПДн
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    pdn_consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    role: Mapped[str] = mapped_column(String(16), default="user")          # user | admin
+    balance_kopecks: Mapped[int] = mapped_column(BigInteger, default=0)    # денормализ. кэш леджера
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    ledger: Mapped[list["BillingLedger"]] = relationship(back_populates="user")
+    scans: Mapped[list["Scan"]] = relationship(back_populates="user")
+
+
+class MagicToken(Base):
+    __tablename__ = "magic_tokens"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Session(Base):
+    __tablename__ = "sessions"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)          # opaque session id
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    ua: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class BillingLedger(Base):
+    """Prepaid-леджер: append-only. balance_after = баланс после операции."""
+    __tablename__ = "billing_ledger"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    delta_kopecks: Mapped[int] = mapped_column(BigInteger)                 # + пополнение / − списание
+    reason: Mapped[str] = mapped_column(String(32))                       # topup | scan | refund | adjust
+    ref: Mapped[str | None] = mapped_column(String(64), nullable=True)    # payment_id / scan_id
+    balance_after: Mapped[int] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    user: Mapped["User"] = relationship(back_populates="ledger")
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    yookassa_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    amount_kopecks: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(16), default="pending")    # pending|succeeded|canceled
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    captured_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Scan(Base):
+    __tablename__ = "scans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    repo_url: Mapped[str] = mapped_column(String(512))
+    loc: Mapped[int] = mapped_column(Integer, default=0)
+    tier: Mapped[str] = mapped_column(String(16), default="fast")         # fast | thorough
+    cost_kopecks: Mapped[int] = mapped_column(BigInteger, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="queued")     # queued|running|done|failed
+    grade: Mapped[str | None] = mapped_column(String(2), nullable=True)   # A..F
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    user: Mapped["User"] = relationship(back_populates="scans")
+    findings: Mapped[list["Finding"]] = relationship(back_populates="scan")
+
+
+class Finding(Base):
+    __tablename__ = "findings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scan_id: Mapped[int] = mapped_column(ForeignKey("scans.id"), index=True)
+    cls: Mapped[str] = mapped_column(String(32))                          # a3/b2/d2/... (17 классов)
+    severity: Mapped[str] = mapped_column(String(8))                     # low|med|high|crit
+    confidence: Mapped[str] = mapped_column(String(16))                  # отдельная ось (design G2)
+    file: Mapped[str] = mapped_column(String(512))
+    line: Mapped[int] = mapped_column(Integer, default=0)
+    attack_chain: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sink: Mapped[str | None] = mapped_column(Text, nullable=True)
+    taint_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    paywalled: Mapped[bool] = mapped_column(Boolean, default=True)        # фикс за пейволом (S4)
+
+    scan: Mapped["Scan"] = relationship(back_populates="findings")
