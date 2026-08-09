@@ -54,11 +54,12 @@ cloud-metadata SSRF (AWS/GCP/Azure 169.254.169.254), env-read, sandbox-escape. �
 - **Класс:** новая ветка **E — supply-chain** (e1 slopesquat / e2 typosquat / e3 unpinned / e4 known-malicious / e5 compromised-transitive).
 - **Продуктовый хук:** «агент собирается поставить N пакетов — 2 не существуют, 1 typosquat» → блок/предупреждение в PR.
 
-## 🔎 Аудит конфигов AI-агентов (grep опасных флагов) 🔜
-> Внесено 2026-08-09 (ресёрч по black-box аудиту вайб-кодинга).
-- **Что:** быстрый детектор захардкоженных опасных флагов в конфигах проприетарных AI-агентов — `bypassPermissions`, `allowDangerouslySkipPermissions: true` и подобные, дающие агенту бесконтрольный root/skip-подтверждений.
-- **Как:** grep/regex-слой (0 VRAM, как coverage_scan) по конфигам (json/yaml/env/toml) + Экзекьютер-триаж достижимости. Первый шаг ручного black-box аудита → автоматизировать.
-- **Куда:** новый под-класс в ветке config/access (рядом с b3_service_role_client); в M8 black-box как recon-сигнатура.
+## ✅ Аудит изоляции песочниц/агентов — ГЕЙТ ПОСТРОЕН (`tools/audit/isolation_gate.py`)
+> Внесено 2026-08-09, реализовано 2026-08-09 после разбора побега Claude Cowork.
+- **Что:** grep-гейт (0 VRAM) опасной конфигурации изоляции + флагов AI-агентов → триаж Экзекьютером. Класс `b8_sandbox_escape`.
+- **Разбор Cowork (CVE-2026-46331 pedit-COW):** kernel-баг стал компрометом SSH-ключей ТОЛЬКО из-за конфиги — VirtioFS смонтировал ФС хоста **целиком на запись** + включённые **unprivileged user namespaces**. Ядро не сканируем, но 3/5 звеньев цепочки — статически детектируемая мисконфига.
+- **7 сигнатур:** broad_rw_mount (`/`,`$HOME`,`~`→контейнер на rw) · sensitive_mount (`.ssh`/`.aws`/`.kube`/`docker.sock`/`.env`) · privileged · host_namespace (net/pid/ipc=host) · dangerous_caps (SYS_ADMIN/ALL) · isolation_off (seccomp/apparmor unconfined, userns=host, `unprivileged_userns_clone=1`) · agent_bypass (`bypassPermissions`/`allowDangerouslySkipPermissions`/`--dangerously-skip-permissions`/`autoApprove`/yolo). Тест 2/2 (`test_isolation_gate.py`).
+- **TODO:** добавить `b8_sandbox_escape`-примеры этих мисконфиг в surface-корпус Гончей (по образцу ветки E); интегрировать гейт в M8 black-box + в основной каскад рядом с Semgrep/CodeQL.
 
 ## 🤖 Валидация фрейма «AI-агент как сканер» (Red-Team агент)
 > Подтверждение нашего же подхода из ресёрча: вместо классических DAST (Burp/ZAP) на вайб-код натравливают другую LLM в изолированной сессии в роли атакующего.
