@@ -106,6 +106,18 @@ def test_domain_verify_flow(client):
     assert len(client.get("/domains").json()) == 1
 
 
+def test_topup_requires_yookassa_keys(client):
+    _login(client)
+    r = client.post("/billing/topup", json={"amount_kopecks": 50000})
+    assert r.status_code == 503                              # ключи ЮKassa не заданы в тесте
+    assert client.post("/billing/topup", json={"amount_kopecks": 5000}).status_code == 422  # < мин 100₽
+
+
+def test_webhook_idempotent_unknown(client):
+    r = client.post("/billing/webhook", json={"object": {"id": "pay_nonexistent"}})
+    assert r.status_code == 200 and r.json()["ok"] is True   # неизвестный платёж — ok, без зачисления
+
+
 def test_domains_require_auth(client):
     assert client.get("/domains").status_code == 401
     assert client.post("/domains", json={"domain": "example.com"}).status_code == 401

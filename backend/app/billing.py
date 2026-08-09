@@ -1,20 +1,27 @@
-"""Биллинг. Фаза 0: только чтение баланса + dev-пополнение (для тестов).
+"""Биллинг: prepaid-баланс + пополнение через ЮKassa (СБП/карта/Т-Pay) с чеком НПД (самозанятый).
 
-ЮKassa-пополнение (`/topup` + `/webhook`) — ФАЗА 3 (в конце): требует живой домен +
-страницу с данными самозанятого/ИП для регистрации мерчанта. До тех пор баланс
-пополняется вручную (dev-эндпоинт / админ-начисление), внутренний леджер уже работает.
+Флоу пополнения:
+  POST /billing/topup {amount_kopecks} → создаём платёж в ЮKassa (с receipt для чека НПД) →
+  возвращаем confirmation_url → фронт редиректит на оплату →
+  ЮKassa шлёт вебхук payment.succeeded → сервер ПЕРЕПРОВЕРЯЕТ статус по API → зачисляем в леджер (идемпотентно).
+Чек НПД: receipt в платеже + привязка «Мой налог» к ЮKassa → автофискализация в ФНС.
 """
-from fastapi import APIRouter, Depends, HTTPException
+import uuid
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from . import ledger
 from .auth import current_user
 from .config import settings
 from .db import get_db
-from .models import User
+from .models import Payment, User, utcnow
 
 router = APIRouter(prefix="/billing", tags=["billing"])
+YK_API = "https://api.yookassa.ru/v3"
 
 
 @router.get("/balance")
@@ -23,20 +30,88 @@ def balance(user: User = Depends(current_user)):
 
 
 class CreditRequest(BaseModel):
-    amount_kopecks: int = Field(gt=0, le=10_000_00)   # ≤10000₽ за раз (dev-предохранитель)
+    amount_kopecks: int = Field(gt=0, le=10_000_00)
 
 
 @router.post("/dev/credit")
-def dev_credit(body: CreditRequest, db: DbSession = Depends(get_db),
-               user: User = Depends(current_user)):
-    """DEV-ONLY ручное пополнение (пока нет ЮKassa). В проде — 404."""
+def dev_credit(body: CreditRequest, db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+    """DEV-ONLY ручное пополнение. В проде — 404."""
     if settings.is_prod:
         raise HTTPException(status_code=404)
-    new_balance = ledger.apply(db, user, body.amount_kopecks, reason="topup", ref="dev")
+    nb = ledger.apply(db, user, body.amount_kopecks, reason="topup", ref="dev")
     db.commit()
-    return {"ok": True, "balance_kopecks": new_balance}
+    return {"ok": True, "balance_kopecks": nb}
 
 
-# TODO Фаза 3 (домен + страница самозанятого готовы):
-#   POST /billing/topup   → создать платёж ЮKassa → redirect на оплату
-#   POST /billing/webhook → payment.succeeded → ledger.apply(+amount, reason="topup", ref=payment_id)
+# ── ЮKassa ─────────────────────────────────────────────────────────────────
+
+def _yk_auth():
+    if not (settings.yookassa_shop_id and settings.yookassa_secret_key):
+        raise HTTPException(status_code=503, detail="Оплата временно недоступна")
+    return (settings.yookassa_shop_id, settings.yookassa_secret_key)
+
+
+class TopupRequest(BaseModel):
+    amount_kopecks: int = Field(ge=10000, le=1_000_000_00)   # мин 100₽
+
+
+@router.post("/topup")
+def topup(body: TopupRequest, db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+    """Создать платёж ЮKassa на пополнение баланса. Возвращает confirmation_url."""
+    rub = f"{body.amount_kopecks / 100:.2f}"
+    payload = {
+        "amount": {"value": rub, "currency": "RUB"},
+        "capture": True,
+        "confirmation": {"type": "redirect", "return_url": f"{settings.base_url}/?topup=done"},
+        "description": f"Пополнение баланса red-team.tech на {rub} ₽",
+        "metadata": {"user_id": str(user.id)},
+        "receipt": {                                          # чек НПД (самозанятый)
+            "customer": {"email": user.email},
+            "items": [{
+                "description": "Пополнение баланса red-team.tech",
+                "quantity": "1.00",
+                "amount": {"value": rub, "currency": "RUB"},
+                "vat_code": 1,                                # без НДС
+                "payment_subject": "service",
+                "payment_mode": "full_prepayment",
+            }],
+        },
+    }
+    try:
+        r = httpx.post(f"{YK_API}/payments", json=payload, auth=_yk_auth(),
+                       headers={"Idempotence-Key": uuid.uuid4().hex}, timeout=20)
+        r.raise_for_status()
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=502, detail=f"ЮKassa: {e}")
+    p = r.json()
+    db.add(Payment(user_id=user.id, yookassa_id=p["id"], amount_kopecks=body.amount_kopecks, status="pending"))
+    db.commit()
+    return {"confirmation_url": p["confirmation"]["confirmation_url"], "payment_id": p["id"]}
+
+
+@router.post("/webhook")
+async def webhook(request: Request, db: DbSession = Depends(get_db)):
+    """Уведомление ЮKassa. НЕ доверяем телу — перепроверяем статус по API, зачисляем идемпотентно."""
+    body = await request.json()
+    obj = (body or {}).get("object", {})
+    pid = obj.get("id")
+    if not pid:
+        return {"ok": True}
+    pay = db.scalar(select(Payment).where(Payment.yookassa_id == pid))
+    if pay is None or pay.status == "succeeded":
+        return {"ok": True}                                   # неизвестный или уже зачтён (идемпотентность)
+    # серверная перепроверка статуса
+    try:
+        r = httpx.get(f"{YK_API}/payments/{pid}", auth=_yk_auth(), timeout=20)
+        r.raise_for_status()
+        status = r.json().get("status")
+    except httpx.HTTPError:
+        return {"ok": False}
+    if status == "succeeded":
+        user = db.get(User, pay.user_id)
+        ledger.apply(db, user, pay.amount_kopecks, reason="topup", ref=pid)
+        pay.status = "succeeded"; pay.captured_at = utcnow()
+        db.commit()
+    elif status == "canceled":
+        pay.status = "canceled"; db.commit()
+    return {"ok": True}

@@ -11,6 +11,18 @@ export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScanR
   const [err, setErr] = React.useState("");
   const [scans, setScans] = React.useState([]);
   const [balance, setBalance] = React.useState(user.balance_kopecks || 0);
+  const [amount, setAmount] = React.useState(50000);
+  const [payErr, setPayErr] = React.useState("");
+
+  const topup = async () => {
+    setPayErr("");
+    try {
+      const r = await api.topup(amount);
+      window.location = r.confirmation_url;                // редирект на оплату ЮKassa
+    } catch (e) {
+      setPayErr(e.status === 503 ? "Оплата подключается — скоро" : (e.message || "Ошибка оплаты"));
+    }
+  };
 
   const load = async () => {
     try { setScans(await api.listScans()); } catch {}
@@ -65,12 +77,24 @@ export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScanR
         </Card>
 
         <Card pad={24} style={{ marginBottom: 20 }}>
-          <div style={{ display: "flex", alignItems: "center" }}>
+          <div style={{ display: "flex", alignItems: "center", marginBottom: 14 }}>
             <Caps style={{ flex: 1 }}>Баланс</Caps>
             <span style={{ font: "510 18px var(--font-mono)", color: "var(--text-1)" }}>{rub(balance)}</span>
           </div>
-          <div style={{ font: "12.5px var(--font-ui)", color: "var(--text-3)", marginTop: 8 }}>
-            Пополнение (СБП / карта) — скоро. Списание по объёму: 1₽ за 100 строк, мин 150₽.</div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            {[10000, 50000, 100000].map(a => (
+              <button key={a} onClick={() => setAmount(a)}
+                style={{ padding: "9px 18px", borderRadius: "var(--radius-m)", cursor: "pointer",
+                font: "510 14px var(--font-mono)", transition: "all var(--transition-fast)",
+                border: "1px solid " + (amount === a ? "var(--accent-border)" : "var(--border-2)"),
+                background: amount === a ? "var(--accent-bg)" : "var(--bg-2)",
+                color: amount === a ? "var(--accent)" : "var(--text-1)" }}>{rub(a)}</button>
+            ))}
+            <Button style={{ marginLeft: "auto" }} onClick={topup}>Пополнить · СБП/карта</Button>
+          </div>
+          {payErr ? <div style={{ color: "var(--accent)", font: "13px var(--font-ui)", marginTop: 10 }}>{payErr}</div> : null}
+          <div style={{ font: "12px var(--font-ui)", color: "var(--text-3)", marginTop: 10 }}>
+            Списание по объёму: 1₽ за 100 строк, мин 150₽. Чек НПД придёт на почту.</div>
         </Card>
 
         <Card pad={24}>
