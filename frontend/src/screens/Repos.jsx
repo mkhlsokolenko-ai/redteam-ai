@@ -15,7 +15,7 @@ export default function Repos({ onHome, onScanRepo }) {
     try { setConnected(await api.connectedRepos()); } catch {}
     try { setCatalog(await api.addonCatalog()); } catch {}
   };
-  React.useEffect(() => { load(); }, []);
+  React.useEffect(() => { load(); loadGithub(); }, []);   // сразу показываем и подключённые, и все репо из GitHub
 
   const loadGithub = async () => {
     setGhErr("");

@@ -55,10 +55,14 @@ export default function App() {
         try {
           await api.authVerify(url.searchParams.get("token"));
           track("signup");
-          setScreen("account");
+          setScreen("repos");                    // после входа — сразу к репозиториям
         } catch (e) {
           setVerifyErr(e.message || "Ссылка недействительна или устарела");
         }
+        window.history.replaceState({}, "", "/");
+      } else if (url.searchParams.get("github") === "connected") {
+        track("signup");
+        setScreen("repos");                      // после GitHub-входа — тоже к репозиториям
         window.history.replaceState({}, "", "/");
       }
       try { setUser(await api.me()); } catch { setUser(null); }
