@@ -70,7 +70,7 @@ export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScanR
             {["fast", "thorough"].map(t => (
               <label key={t} style={{ cursor: "pointer", color: tier === t ? "var(--text-1)" : "var(--text-3)" }}>
                 <input type="radio" checked={tier === t} onChange={() => setTier(t)} style={{ marginRight: 6 }} />
-                {t === "fast" ? "Быстрый (бесплатно)" : "Тщательный (1₽/100 строк)"}</label>
+                {t === "fast" ? "Быстрый · 1₽/100 строк (мин 50₽)" : "Тщательный · 3₽/100 строк"}</label>
             ))}
           </div>
           {err ? <div style={{ color: "var(--accent)", font: "13px var(--font-ui)", marginTop: 10 }}>{err}</div> : null}
@@ -98,7 +98,7 @@ export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScanR
           </div>
           {payErr ? <div style={{ color: "var(--accent)", font: "13px var(--font-ui)", marginTop: 10 }}>{payErr}</div> : null}
           <div style={{ font: "12px var(--font-ui)", color: "var(--text-3)", marginTop: 10 }}>
-            Списание по объёму: 1₽ за 100 строк, мин 150₽. Чек НПД придёт на почту.</div>
+            Быстрый 1₽/100 строк (мин 50₽) · Тщательный 3₽/100 (дисконт выше 100K). Чек НПД придёт на почту.</div>
         </Card>
 
         <Card pad={24}>
