@@ -10,6 +10,9 @@ import Results from "./screens/Results.jsx";
 import FindingDetail from "./screens/FindingDetail.jsx";
 import Cabinet from "./screens/Cabinet.jsx";
 import Repos from "./screens/Repos.jsx";
+import RepoDetail from "./screens/RepoDetail.jsx";
+import Report from "./screens/Report.jsx";
+import BlackBox from "./screens/BlackBox.jsx";
 import Billing from "./screens/Billing.jsx";
 import Auth from "./screens/Auth.jsx";
 
@@ -92,10 +95,15 @@ export default function App() {
   if (screen === "results" && ctx.result) {
     return <Results result={ctx.result} onAuth={gotoAuth}
       onNewScan={() => setScreen(ctx.result.id ? "account" : "landing")}
-      onOpenFinding={f => { setCtx(c => ({ ...c, finding: f })); setScreen("finding"); }} />;
+      onReport={r => { setCtx(c => ({ ...c, report: r })); setScreen("report"); }}
+      onOpenFinding={f => { setCtx(c => ({ ...c, finding: f, findingBack: "results" })); setScreen("finding"); }} />;
+  }
+  if (screen === "report" && ctx.report) {
+    return <Report scan={ctx.report} onBack={() => setScreen("results")}
+      onPricing={() => { window.location = "/pricing"; }} />;
   }
   if (screen === "finding" && ctx.finding) {
-    return <FindingDetail finding={ctx.finding} onBack={() => setScreen("results")} onUnlock={gotoAuth} />;
+    return <FindingDetail finding={ctx.finding} onBack={() => setScreen(ctx.findingBack || "results")} onUnlock={gotoAuth} />;
   }
   if (screen === "auth") {
     return (
@@ -116,7 +124,19 @@ export default function App() {
   }
   if (screen === "repos" && user) {
     return <Repos onHome={() => setScreen("account")}
-      onScanRepo={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx({ repo: url, run: () => api.createScan(url, tier) }); setScreen("progress"); }} />;
+      onScanRepo={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx({ repo: url, run: () => api.createScan(url, tier) }); setScreen("progress"); }}
+      onOpenRepo={r => { setCtx(c => ({ ...c, repoDetail: r })); setScreen("repodetail"); }}
+      onBlackBox={() => setScreen("blackbox")} />;
+  }
+  if (screen === "repodetail" && user && ctx.repoDetail) {
+    return <RepoDetail repo={ctx.repoDetail} user={user} onBack={() => setScreen("repos")}
+      onBilling={() => setScreen("billing")}
+      onRescan={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx(c => ({ ...c, repo: url, run: () => api.createScan(url, tier) })); setScreen("progress"); }}
+      onOpenFinding={f => { setCtx(c => ({ ...c, finding: f, findingBack: "repodetail" })); setScreen("finding"); }}
+      onOpenReport={r => { setCtx(c => ({ ...c, report: r })); setScreen("report"); }} />;
+  }
+  if (screen === "blackbox" && user) {
+    return <BlackBox user={user} onHome={() => setScreen("account")} onBilling={() => setScreen("billing")} />;
   }
 
   // landing (default)

@@ -3,7 +3,7 @@ import React from "react";
 import { UI } from "../ui.jsx";
 import { api } from "../api.js";
 
-export default function Repos({ onHome, onScanRepo }) {
+export default function Repos({ onHome, onScanRepo, onOpenRepo, onBlackBox }) {
   const { TopNav, Card, Button, Caps } = UI;
   const [connected, setConnected] = React.useState([]);
   const [catalog, setCatalog] = React.useState([]);
@@ -38,7 +38,11 @@ export default function Repos({ onHome, onScanRepo }) {
     <div>
       <TopNav onHome={onHome} right={<Button variant="ghost" size="sm" onClick={onHome}>← Кабинет</Button>} />
       <div style={{ maxWidth: 760, margin: "0 auto", padding: "40px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
-        <h2 style={{ font: "510 24px var(--font-ui)", margin: "0 0 20px" }}>Мои репозитории</h2>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 12, margin: "0 0 20px" }}>
+          <h2 style={{ font: "510 24px var(--font-ui)", margin: 0, flex: 1 }}>Мои репозитории</h2>
+          <a href="#" onClick={e => { e.preventDefault(); onBlackBox && onBlackBox(); }}
+            style={{ font: "13px var(--font-ui)", color: "var(--accent)" }}>🌐 Проверить живой сайт (black-box) →</a>
+        </div>
         {msg ? <div style={{ color: "var(--accent)", font: "13px var(--font-ui)", marginBottom: 12 }}>{msg}</div> : null}
 
         <Card pad={24} style={{ marginBottom: 20 }}>
@@ -48,7 +52,9 @@ export default function Repos({ onHome, onScanRepo }) {
               {connected.map(r => (
                 <div key={r.id} style={{ borderBottom: "1px solid var(--border-1)", paddingBottom: 12 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-                    <span style={{ font: "510 14px var(--font-mono)", color: "var(--text-1)", flex: 1 }}>{r.full_name}</span>
+                    <a href="#" onClick={e => { e.preventDefault(); onOpenRepo && onOpenRepo(r); }}
+                      style={{ font: "510 14px var(--font-mono)", color: "var(--text-1)", flex: 1, textDecoration: "none" }}>{r.full_name} →</a>
+                    <Button variant="secondary" size="sm" onClick={() => onOpenRepo && onOpenRepo(r)}>Карточка</Button>
                     <Button size="sm" onClick={() => onScanRepo("https://github.com/" + r.full_name)}>Скан ▶</Button>
                   </div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

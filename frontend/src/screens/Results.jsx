@@ -2,7 +2,7 @@
 import React from "react";
 import { UI } from "../ui.jsx";
 
-export default function Results({ result, onNewScan, onAuth, onOpenFinding }) {
+export default function Results({ result, onNewScan, onAuth, onOpenFinding, onReport }) {
   const { TopNav, Button, Card, Chip, SevDot, SevPill, Conf, Tag, Grade, Caps } = UI;
   const [filter, setFilter] = React.useState("Все");
   const findings = result.findings || [];
@@ -71,7 +71,7 @@ export default function Results({ result, onNewScan, onAuth, onOpenFinding }) {
 
         <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
           {result.id ? (
-            <Button onClick={() => window.open(`/scans/${result.id}/report`, "_blank")}>⬇ Скачать отчёт</Button>
+            <Button onClick={() => onReport ? onReport(result) : window.open(`/scans/${result.id}/report`, "_blank")}>⬇ Отчёт</Button>
           ) : (
             <Button onClick={onAuth}>🔓 Открыть фиксы</Button>
           )}

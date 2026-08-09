@@ -97,6 +97,15 @@ UI.Progress = ({ value, eta }) =>
     {eta ? <span style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, color: "var(--text-3)" }}>{eta}</span> : null}
   </div>;
 
+UI.Toggle = ({ on, onClick, disabled }) =>
+  <button onClick={disabled ? undefined : onClick} disabled={disabled} aria-pressed={!!on}
+    style={{ width: 38, height: 22, borderRadius: 999, flex: "none", padding: 2, cursor: disabled ? "not-allowed" : "pointer",
+      border: "1px solid " + (on ? "var(--accent)" : "var(--border-2)"),
+      background: on ? "var(--accent)" : "var(--bg-2)", opacity: disabled ? 0.5 : 1,
+      transition: "all var(--transition-fast)", position: "relative" }}>
+    <span style={{ display: "block", width: 16, height: 16, borderRadius: 99, background: "#fff",
+      transform: on ? "translateX(16px)" : "translateX(0)", transition: "transform var(--transition-fast)" }} /></button>;
+
 UI.TopNav = ({ onHome, right }) =>
   <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "0 32px", height: 56,
     borderBottom: "1px solid var(--border-1)", background: "rgba(11,15,20,0.85)", backdropFilter: "blur(12px)",
