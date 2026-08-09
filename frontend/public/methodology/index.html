@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Методика и бенчмарк red-team.tech — как мы меряемся с открытыми и фронтир-моделями</title>
+  <meta name="description" content="Открытый бенчмарк AI-SaaS AppSec: 17 классов уязвимостей (OWASP LLM Top-10 + классика), held-out 226 примеров. Сравнение нашего локального каскада с Sonnet 4.6, GPT-5.2, Gemini 2.5, DeepSeek, Qwen3-235B, Kimi и Semgrep. Честные цифры: recall, precision, false-positive load." />
+  <link rel="canonical" href="https://red-team.tech/methodology" />
+  <link rel="icon" href="/assets/logo-a-blindspot.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Методика и бенчмарк red-team.tech" />
+  <meta property="og:description" content="Открытый бенчмарк 17 классов AppSec: наш локальный каскад vs фронтир и SAST. Честные цифры." />
+  <meta property="og:url" content="https://red-team.tech/methodology" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "TechArticle", "headline": "Методика и бенчмарк red-team.tech",
+        "author": { "@type": "Person", "name": "Соколенко Михаил Вячеславович" },
+        "about": "Бенчмарк детекции уязвимостей AI-кода: 17 классов, сравнение локального каскада с фронтир-LLM и SAST",
+        "url": "https://red-team.tech/methodology" },
+      { "@type": "Dataset", "name": "AI-SaaS AppSec Benchmark",
+        "description": "Held-out бенчмарк из 226 примеров по 17 классам уязвимостей (9 классических CWE + 8 AI-native OWASP LLM Top-10) для оценки детекторов уязвимостей AI-кода.",
+        "creator": { "@type": "Organization", "name": "red-team.tech" },
+        "url": "https://huggingface.co/datasets/Qwovadis/red-team-appsec-benchmark" },
+      { "@type": "FAQPage", "mainEntity": [
+        { "@type": "Question", "name": "Кто точнее — red-team.tech или фронтир-модели вроде GPT и Claude?",
+          "acceptedAnswer": { "@type": "Answer", "text": "На чистом recall фронтир-модели (Claude Sonnet 4.6, GPT-5.2) выше: они ловят больше уязвимостей. Но им нужно отправить ваш код во внешний API. red-team.tech работает 100% локально (код не покидает машину), даёт минимальный шум (самый низкий false-positive load среди reasoning-систем — 0.21 против 0.67 у Sonnet) и кратно превосходит классические SAST-сканеры на AI-native классах." } },
+        { "@type": "Question", "name": "Почему обычные сканеры (Semgrep, SonarQube) не находят такие уязвимости?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Классический SAST ищет синтаксические паттерны и слеп к AI-native уязвимостям (prompt injection, утечки в embeddings, RAG-poisoning). В нашем бенчмарке Semgrep показал F1=0.00 на всех 8 AI-native классах. Эти уязвимости требуют понимания смысла кода, а не паттерна." } },
+        { "@type": "Question", "name": "Как измеряется бенчмарк?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Held-out набор из 226 размеченных примеров по 17 классам. Каждой системе даётся код и определения всех 17 классов; она размечает уязвимости. Считаем recall (доля пойманных), precision (доля верных срабатываний), macro-F1 и LOAD — число ложных срабатываний на пример." } }
+      ] }
+    ]
+  }
+  </script>
+  <style>
+    body { margin: 0; background: var(--bg-0); color: var(--text-body); font-family: var(--font-ui); line-height: 1.6; }
+    a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    header { display: flex; align-items: center; gap: 20px; padding: 0 32px; height: 56px; border-bottom: 1px solid var(--border-1); }
+    .wm { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-weight: 510; color: #EF1735; }
+    nav a { color: var(--text-2); font-size: 14px; margin-left: 18px; }
+    main { max-width: 860px; margin: 0 auto; padding: 48px 24px 72px; }
+    h1 { font: 590 40px/1.2 var(--font-ui); letter-spacing: -0.02em; color: var(--text-1); margin: 0 0 8px; }
+    h2 { font: 510 24px var(--font-ui); color: var(--text-1); margin: 40px 0 12px; }
+    h3 { font: 510 17px var(--font-ui); color: var(--text-1); margin: 24px 0 8px; }
+    p, li { font-size: 15.5px; }
+    .lead { font-size: 18px; color: var(--text-1); }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; font-family: var(--font-mono); font-size: 13px; }
+    th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border-1); }
+    th:first-child, td:first-child { text-align: left; }
+    thead th { color: var(--text-2); font-weight: 510; border-bottom: 1px solid var(--border-2); }
+    .us { background: var(--accent-bg); }
+    .win { color: var(--sev-low); } .bad { color: var(--sev-critical); }
+    .note { color: var(--text-2); font-size: 13.5px; }
+    footer { border-top: 1px solid var(--border-1); padding: 24px 32px; text-align: center; color: var(--text-3); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="wm" href="/"><img src="/assets/logo-a-blindspot.svg" width="20" height="20" alt="" />red-team</a>
+    <nav><a href="/about">О нас</a><a href="/methodology">Методика</a><a href="/approach">Подход</a></nav>
+  </header>
+  <main>
+    <h1>Методика и бенчмарк</h1>
+    <p class="lead">Мы измеряем себя честно и публично. Ниже — как устроен наш бенчмарк детекции уязвимостей AI-кода и как наш локальный каскад выглядит рядом с фронтир-моделями (Claude, GPT, Gemini) и классическим SAST (Semgrep).</p>
+
+    <h2>Что мы меряем</h2>
+    <p><strong>AI-SaaS AppSec Benchmark</strong> — held-out набор из <strong>226 размеченных примеров</strong> по <strong>17 классам уязвимостей</strong>: 9 классических (SQLi, command injection, IDOR, broken access control / RLS, SSRF, cloud misconfig и др. — CWE) и 8 AI-native (prompt injection, утечки в embeddings, RAG-poisoning, insecure output, system-prompt leak и др. — OWASP LLM Top-10).</p>
+
+    <h2>Как измеряем</h2>
+    <p>Каждой системе даётся код и определения всех 17 классов; она размечает найденные уязвимости. Фронтир-модели работают zero-shot одним проходом (им отдаётся весь код + все определения — условия скорее в их пользу). Наш каскад проходит полный precision-очищающий конвейер. Метрики:</p>
+    <ul>
+      <li><strong>Recall</strong> — доля реальных уязвимостей, которые система поймала.</li>
+      <li><strong>Precision</strong> — доля срабатываний, которые оказались настоящими.</li>
+      <li><strong>macro-F1</strong> — баланс recall и precision, усреднённый по классам.</li>
+      <li><strong>LOAD</strong> — число ложных срабатываний на один пример (шум, который читает человек).</li>
+    </ul>
+
+    <h2>Результаты: наш каскад vs фронтир vs SAST</h2>
+    <table>
+      <thead><tr><th>Система</th><th>exact</th><th>macro-F1</th><th>F1 AI-native</th><th>recall</th><th>LOAD ↓</th></tr></thead>
+      <tbody>
+        <tr class="us"><td><strong>red-team.tech (каскад, локально)</strong></td><td>0.575</td><td>0.402</td><td>0.431</td><td>0.363</td><td class="win"><strong>0.212</strong></td></tr>
+        <tr><td>Claude Sonnet 4.6 <span class="note">(egress)</span></td><td>0.429</td><td>0.594</td><td>0.637</td><td class="win">0.808</td><td>0.673</td></tr>
+        <tr><td>GPT-5.2 <span class="note">(egress)</span></td><td>0.518</td><td>0.590</td><td>0.680</td><td>0.722</td><td>0.465</td></tr>
+        <tr><td>Gemini 2.5 Pro <span class="note">(egress)</span></td><td>0.478</td><td>0.543</td><td>0.621</td><td>0.598</td><td>0.385</td></tr>
+        <tr><td>DeepSeek <span class="note">(egress)</span></td><td>0.593</td><td>0.544</td><td>0.640</td><td>0.590</td><td>0.332</td></tr>
+        <tr><td>Qwen3-235B <span class="note">(egress)</span></td><td>0.500</td><td>0.559</td><td>0.611</td><td>0.657</td><td>0.447</td></tr>
+        <tr><td>Kimi 2.6 <span class="note">(egress)</span></td><td>0.482</td><td>0.288</td><td>0.224</td><td>0.210</td><td>0.031</td></tr>
+        <tr><td>Semgrep <span class="note">(SAST)</span></td><td>0.394</td><td>0.058</td><td class="bad">0.000</td><td>0.059</td><td>0.027</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Held-out n=226. exact — доля примеров, размеченных точно. LOAD ↓ — меньше = меньше шума.</p>
+
+    <h2>Как это честно читать</h2>
+    <p><strong>Фронтир-модели точнее по recall — и мы это не прячем.</strong> Claude Sonnet 4.6 и GPT-5.2 ловят больше уязвимостей, чем наш 3B-каскад. Но за это платят тем, что <strong>ваш код уходит во внешний API</strong> третьей стороны.</p>
+    <p>Наши три преимущества, которые видно в цифрах:</p>
+    <ul>
+      <li><strong>Локальность (no-egress).</strong> Каскад работает на вашей машине; код никуда не отправляется. Для приватного, корпоративного и КИИ-кода это не «плюс», а условие.</li>
+      <li><strong>Минимум шума.</strong> Наш <strong>LOAD 0.21</strong> — самый низкий среди reasoning-систем (у Sonnet 0.67, у GPT-5.2 0.47). Меньше ложных срабатываний = меньше времени на разбор мусора.</li>
+      <li><strong>Мы бьём классический SAST всухую.</strong> Semgrep на всех 8 AI-native классах — <strong class="bad">F1 = 0.00</strong> (слеп к prompt injection, утечкам в embeddings, RAG-poisoning). Наш каскад там — 0.43. Именно SAST, а не фронтир, — реальный конкурент на рынке «сканеров кода».</li>
+    </ul>
+    <p>И там, где мы срабатываем, мы срабатываем <strong>уверенно</strong>: precision = 1.0 на классах утечки в embeddings (c1), insecure output (d4) и missing RLS (b1) — если каскад показал такую находку, она настоящая.</p>
+
+    <h2>Важный нюанс: бенчмарк — это разметка, а атака — это эксплойт</h2>
+    <p>Цифры выше измеряют <strong>разметку</strong> уязвимостей на «доброкачественной» задаче. В реальной детекции фронтир-API упираются в <strong>киберзащитные ограничения (guardrails)</strong>: когда модель просят не «пометить класс», а <strong>построить рабочую цепочку эксплуатации</strong> (а именно это доказывает, что уязвимость настоящая), публичные API вроде Claude и GPT часто <strong>отказываются или смягчают ответ</strong> из-за safety-настроек. Результат — <strong>пропущенная атака</strong>: модель «из осторожности» не подтверждает эксплуатируемость, и находка теряется.</p>
+    <p>Наш каскад строит эксплойт локально специализированными моделями, которым не мешают guardrails, — поэтому на шаге «докажи, что это реально эксплуатируется» мы не упираемся в отказы. Это ещё одна причина, почему высокий recall фронтира на bench-разметке не переносится один-в-один в живой red-team: <strong>то, что фронтир отказывается декодировать или атаковать, специализированная локальная модель доводит до PoC.</strong></p>
+
+    <h2>Открытый бенчмарк</h2>
+    <p>Полный набор данных, разметка и код оценки публикуются на Hugging Face — чтобы результаты можно было воспроизвести: <a href="https://huggingface.co/datasets/Qwovadis/red-team-appsec-benchmark">huggingface.co/datasets/Qwovadis/red-team-appsec-benchmark</a>.</p>
+
+    <h2>Частые вопросы</h2>
+    <h3>Кто точнее — red-team.tech или GPT/Claude?</h3>
+    <p>На recall фронтир выше, но требует egress кода. Мы — локально, с минимальным шумом, и превосходим SAST на AI-native уязвимостях.</p>
+    <h3>Почему Semgrep/SonarQube этого не находят?</h3>
+    <p>SAST ищет синтаксис и слеп к смысловым AI-native уязвимостям. В бенче Semgrep = 0.00 F1 на AI-native.</p>
+    <h3>Можно проверить ваши цифры?</h3>
+    <p>Да — датасет и скрипты оценки открыты на Hugging Face (ссылка выше).</p>
+  </main>
+  <footer>© 2026 red-team.tech · Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935</footer>
+</body>
+</html>

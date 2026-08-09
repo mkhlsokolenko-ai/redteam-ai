@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>О red-team.tech — сканер уязвимостей, которые прячет AI-код</title>
+  <meta name="description" content="red-team.tech — локальный AI-native сканер безопасности для кода, написанного с помощью AI. Находит RLS, IDOR, prompt injection, утечки данных наружу. Код не покидает вашу машину. Для вайб-кодеров, фаундеров и команд на Next.js/Supabase/RAG." />
+  <link rel="canonical" href="https://red-team.tech/about" />
+  <link rel="icon" href="/assets/logo-a-blindspot.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="О red-team.tech" />
+  <meta property="og:description" content="Локальный AI-native сканер уязвимостей AI-кода. Код не уходит наружу." />
+  <meta property="og:url" content="https://red-team.tech/about" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="application/ld+json">
+  { "@context": "https://schema.org", "@type": "AboutPage",
+    "mainEntity": { "@type": "Organization", "name": "red-team.tech", "url": "https://red-team.tech/",
+      "description": "Локальный AI-native сканер уязвимостей для кода, написанного с помощью AI: RLS, IDOR, prompt injection, утечки данных. No-egress.",
+      "founder": { "@type": "Person", "name": "Соколенко Михаил Вячеславович" } } }
+  </script>
+  <style>
+    body { margin: 0; background: var(--bg-0); color: var(--text-body); font-family: var(--font-ui); line-height: 1.6; }
+    a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    header { display: flex; align-items: center; gap: 20px; padding: 0 32px; height: 56px; border-bottom: 1px solid var(--border-1); }
+    .wm { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-weight: 510; color: #EF1735; }
+    nav a { color: var(--text-2); font-size: 14px; margin-left: 18px; }
+    main { max-width: 760px; margin: 0 auto; padding: 48px 24px 72px; }
+    h1 { font: 590 40px/1.2 var(--font-ui); letter-spacing: -0.02em; color: var(--text-1); margin: 0 0 8px; }
+    h2 { font: 510 24px var(--font-ui); color: var(--text-1); margin: 40px 0 12px; }
+    p, li { font-size: 15.5px; }
+    .lead { font-size: 18px; color: var(--text-1); }
+    footer { border-top: 1px solid var(--border-1); padding: 24px 32px; text-align: center; color: var(--text-3); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="wm" href="/"><img src="/assets/logo-a-blindspot.svg" width="20" height="20" alt="" />red-team</a>
+    <nav><a href="/about">О нас</a><a href="/methodology">Методика</a><a href="/approach">Подход</a></nav>
+  </header>
+  <main>
+    <h1>О red-team.tech</h1>
+    <p class="lead">red-team.tech — это сканер безопасности для кода, написанного с помощью AI. Мы находим уязвимости, которые AI-код прячет чаще всего: broken access control (RLS), IDOR, prompt injection и утечки данных наружу. И делаем это локально — код не покидает вашу машину.</p>
+
+    <h2>Проблема</h2>
+    <p>AI-ассистенты пишут код, который работает, но незаметно небезопасен: забытая проверка прав, RLS-политика с дырой, пользовательский ввод в system-промпте, персональные данные, уходящие во внешний API. Классические сканеры это не ловят — они ищут синтаксис, а не смысл. А отправлять весь код во внешний LLM ради проверки — само по себе утечка.</p>
+
+    <h2>Что мы делаем</h2>
+    <p>Вставляешь ссылку на публичный GitHub-репозиторий — получаешь дашборд находок с доказательством эксплуатируемости (attack-chain до PoC), а не абстрактной «оценкой уверенности модели». Уверенность (confidence) у нас — отдельная ось от severity: видно, что подтверждено, а что требует ручной проверки. Ложные срабатывания не показываем.</p>
+
+    <h2>Чем мы отличаемся</h2>
+    <ul>
+      <li><strong>Локально, no-egress.</strong> Каскад из специализированных моделей работает на вашей инфраструктуре — код никуда не отправляется. Для приватного и корпоративного кода это условие, а не опция.</li>
+      <li><strong>AI-native, а не только классика.</strong> Мы покрываем OWASP LLM Top-10 (prompt injection, утечки в embeddings, RAG-poisoning), где классические SAST-сканеры показывают ноль. <a href="/methodology">Смотри бенчмарк →</a></li>
+      <li><strong>Доказательство, а не оценка.</strong> Каждая находка — с цепочкой эксплуатации и точкой в коде, а не «модель уверена на 0.87».</li>
+      <li><strong>Без guardrail-отказов.</strong> Публичные API (Claude, GPT) из-за киберзащитных настроек часто отказываются строить эксплойт или атаковать — и пропускают реальную уязвимость «из осторожности». Специализированные локальные модели доводят находку до PoC. <a href="/methodology">Подробнее в методике →</a></li>
+      <li><strong>Честность как фича.</strong> Мы публично сравниваем себя с фронтир-моделями и не преувеличиваем: где они сильнее — так и пишем.</li>
+    </ul>
+
+    <h2>Для кого</h2>
+    <p>Для разработчиков и фаундеров, которые быстро собирают продукты с помощью AI на Next.js / Supabase / Firebase / RAG, и хотят поймать слепые зоны до того, как их найдут другие. Для команд с приватным кодом — доступен on-prem (air-gapped, ноль внешних вызовов).</p>
+  </main>
+  <footer>© 2026 red-team.tech · Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935</footer>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Подход red-team.tech — каскад «найти → доказать эксплуатируемость» локально</title>
+  <meta name="description" content="Как red-team.tech находит уязвимости AI-кода: каскад из символьных сканеров (Semgrep, CodeQL) и специализированных локальных моделей — Гончая ищет кандидатов, Экзекьютер строит эксплойт, co-gate отсеивает ложное. Декорреляция судей, no-egress, доказательство вместо оценки." />
+  <link rel="canonical" href="https://red-team.tech/approach" />
+  <link rel="icon" href="/assets/logo-a-blindspot.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Подход red-team.tech — каскад детекции" />
+  <meta property="og:description" content="Символьные сканеры + специализированные локальные модели: найти кандидата → построить эксплойт → отсеять ложное. Локально." />
+  <meta property="og:url" content="https://red-team.tech/approach" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="application/ld+json">
+  { "@context": "https://schema.org", "@type": "TechArticle",
+    "headline": "Подход red-team.tech: каскад детекции уязвимостей AI-кода",
+    "author": { "@type": "Person", "name": "Соколенко Михаил Вячеславович" },
+    "about": "Архитектура детекции: символьные сканеры + специализированные локальные LLM, exploit-construction, декорреляция, no-egress",
+    "url": "https://red-team.tech/approach" }
+  </script>
+  <style>
+    body { margin: 0; background: var(--bg-0); color: var(--text-body); font-family: var(--font-ui); line-height: 1.6; }
+    a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    header { display: flex; align-items: center; gap: 20px; padding: 0 32px; height: 56px; border-bottom: 1px solid var(--border-1); }
+    .wm { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-weight: 510; color: #EF1735; }
+    nav a { color: var(--text-2); font-size: 14px; margin-left: 18px; }
+    main { max-width: 760px; margin: 0 auto; padding: 48px 24px 72px; }
+    h1 { font: 590 40px/1.2 var(--font-ui); letter-spacing: -0.02em; color: var(--text-1); margin: 0 0 8px; }
+    h2 { font: 510 24px var(--font-ui); color: var(--text-1); margin: 40px 0 12px; }
+    h3 { font: 510 17px var(--font-ui); color: var(--text-1); margin: 22px 0 6px; }
+    p, li { font-size: 15.5px; }
+    .lead { font-size: 18px; color: var(--text-1); }
+    .flow { font-family: var(--font-mono); font-size: 13.5px; color: var(--text-1); background: var(--bg-inset);
+      border: 1px solid var(--border-1); border-radius: 12px; padding: 18px 20px; margin: 16px 0; white-space: pre-wrap; }
+    footer { border-top: 1px solid var(--border-1); padding: 24px 32px; text-align: center; color: var(--text-3); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="wm" href="/"><img src="/assets/logo-a-blindspot.svg" width="20" height="20" alt="" />red-team</a>
+    <nav><a href="/about">О нас</a><a href="/methodology">Методика</a><a href="/approach">Подход</a></nav>
+  </header>
+  <main>
+    <h1>Подход</h1>
+    <p class="lead">Мы не спрашиваем одну большую модель «есть ли тут уязвимость». Мы строим каскад: символьные сканеры находят кандидатов, специализированная модель пытается построить рабочий эксплойт, а независимый «второй судья» отсеивает ложное. Всё — локально, без отправки кода наружу.</p>
+
+    <h2>Каскад</h2>
+    <div class="flow">репозиторий
+  → RECALL-ГЕЙТ: Semgrep + CodeQL (taint-анализ) + Гончая-3B  — находят кандидатов
+  → КОНТЕКСТ: охватывающая функция + taint-путь (cross-file)
+  → ЭКЗЕКЬЮТЕР (24B): «построй атаку» — доказательство эксплуатируемости
+  → CO-GATE: независимая модель отсеивает ложные (декорреляция)
+  → находки с attack-chain + confidence</div>
+
+    <h3>1. Recall-гейт — найти кандидатов</h3>
+    <p>Символьные сканеры (Semgrep, CodeQL с taint-анализом источник→сток) плюс наша модель «Гончая» широко собирают подозрительные места. Задача этого слоя — не пропустить, поэтому он намеренно щедрый.</p>
+
+    <h3>2. Экзекьютер — доказать, а не угадать</h3>
+    <p>Ключевой слой. Вместо оценки «похоже на уязвимость» специализированная модель пытается <strong>построить цепочку эксплуатации</strong>: как недоверенные данные доходят до опасного стока. Если атаку построить нельзя — находки нет. Так мы отсекаем правдоподобные, но нереальные срабатывания.</p>
+
+    <h3>3. Co-gate — независимый судья</h3>
+    <p>Финальную проверку делает <strong>другая</strong> модель (из другого семейства), которой поставлена задача опровергнуть находку. Разные модели ошибаются по-разному — их несогласие ловит ложные срабатывания, которые одна модель пропустила бы. Это и даёт наш низкий уровень шума.</p>
+
+    <h2>Почему декорреляция важна</h2>
+    <p>Если все стадии — одна и та же модель, они соглашаются друг с другом и общие ошибки проходят насквозь. Мы намеренно берём модели из разных семейств на разных стадиях: то, что уверенно пропустила одна, ловит другая. Ансамбль независимых судей точнее любого из них по отдельности.</p>
+
+    <h2>Confidence отдельно от severity</h2>
+    <p>Критичность (severity) и уверенность (confidence) — две разные оси. Высокая критичность не значит «точно есть». Мы показываем их раздельно: <strong>✓ подтверждено</strong> (эксплойт построен) против <strong>⚠ требует проверки</strong> (кандидат). Пользователь читает цепочку до PoC, а не число.</p>
+
+    <h2>Локально по дизайну</h2>
+    <p>Весь каскад — специализированные модели, которые помещаются на одну GPU-карту и работают на вашей инфраструктуре. Код не уходит во внешний API. Это и есть наш moat: фронтир-модель точнее на recall, но требует egress; мы жертвуем частью recall ради приватности, низкого шума и специализации на AI-native классах. <a href="/methodology">Цифры — в бенчмарке →</a></p>
+    <p><strong>Ещё одно ограничение фронтир-API — их же guardrails.</strong> На шаге «построй эксплойт» (то, чем Экзекьютер доказывает реальность уязвимости) публичные модели вроде Claude и GPT из-за киберзащитных настроек часто отказываются или смягчают ответ — и уязвимость проходит незамеченной. Локальные специализированные модели такого ограничения не имеют: что фронтир отказывается атаковать, наш каскад доводит до PoC.</p>
+
+    <h2>17 классов уязвимостей</h2>
+    <p>9 классических (SQLi, command injection, IDOR, broken access control / RLS, service_role в клиенте, SSRF, cloud misconfig, публичный доступ) и 8 AI-native из OWASP LLM Top-10 (prompt injection, agent-tools abuse, sandbox escape, утечки в embeddings, cross-tenant vector egress, RAG-poisoning, insecure output, system-prompt leak).</p>
+  </main>
+  <footer>© 2026 red-team.tech · Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935</footer>
+</body>
+</html>

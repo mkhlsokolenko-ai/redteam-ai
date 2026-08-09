@@ -51,7 +51,10 @@ export default function Landing({ onScan, onLogin }) {
     <div>
       <div style={{ display: "flex", alignItems: "center", padding: "0 32px", height: 56 }}>
         <Wordmark />
-        <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+        <div style={{ marginLeft: "auto", display: "flex", gap: 18, alignItems: "center" }}>
+          <a href="/about" style={{ color: "var(--text-2)", font: "14px var(--font-ui)" }}>О нас</a>
+          <a href="/methodology" style={{ color: "var(--text-2)", font: "14px var(--font-ui)" }}>Методика</a>
+          <a href="/approach" style={{ color: "var(--text-2)", font: "14px var(--font-ui)" }}>Подход</a>
           <Button variant="secondary" size="sm" onClick={onLogin}>Войти</Button>
         </div>
       </div>

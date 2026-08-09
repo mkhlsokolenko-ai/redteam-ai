@@ -8,10 +8,11 @@ red-team.tech {
 		reverse_proxy backend:8080
 	}
 
-	# SPA — всё остальное отдаём index.html (клиентский роутинг: /, /enter, ...)
+	# Статические контент-страницы (/about, /methodology, /approach) → их index.html;
+	# всё остальное → SPA index.html (клиентский роутинг: /, /enter, ...)
 	handle {
 		root * /srv
-		try_files {path} /index.html
+		try_files {path} {path}/index.html /index.html
 		file_server
 	}
 }
