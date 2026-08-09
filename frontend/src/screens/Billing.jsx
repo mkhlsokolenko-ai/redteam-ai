@@ -1,0 +1,73 @@
+// S8 — Баланс и оплата: пополнение (ЮKassa СБП/карта) + история операций.
+import React from "react";
+import { UI } from "../ui.jsx";
+import { api } from "../api.js";
+
+export default function Billing({ onHome }) {
+  const { TopNav, Card, Button, Caps } = UI;
+  const [balance, setBalance] = React.useState(0);
+  const [amount, setAmount] = React.useState(50000);
+  const [hist, setHist] = React.useState([]);
+  const [err, setErr] = React.useState("");
+
+  const load = async () => {
+    try { setBalance((await api.balance()).balance_kopecks); } catch {}
+    try { setHist(await api.history()); } catch {}
+  };
+  React.useEffect(() => { load(); }, []);
+
+  const topup = async () => {
+    setErr("");
+    try { const r = await api.topup(amount); window.location = r.confirmation_url; }
+    catch (e) { setErr(e.status === 503 ? "Оплата подключается — скоро" : (e.message || "Ошибка оплаты")); }
+  };
+  const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
+  const dt = s => { try { return new Date(s).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+
+  return (
+    <div>
+      <TopNav onHome={onHome} right={<Button variant="ghost" size="sm" onClick={onHome}>← Кабинет</Button>} />
+      <div style={{ maxWidth: 680, margin: "0 auto", padding: "40px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
+        <h2 style={{ font: "510 24px var(--font-ui)", margin: "0 0 20px" }}>Баланс и оплата</h2>
+
+        <Card pad={24} style={{ marginBottom: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", marginBottom: 14 }}>
+            <Caps style={{ flex: 1 }}>Текущий баланс</Caps>
+            <span style={{ font: "590 22px var(--font-mono)", color: "var(--text-1)" }}>{rub(balance)}</span>
+          </div>
+          <Caps style={{ marginBottom: 10 }}>Пополнить</Caps>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            {[10000, 50000, 100000, 300000].map(a => (
+              <button key={a} onClick={() => setAmount(a)}
+                style={{ padding: "10px 18px", borderRadius: "var(--radius-m)", cursor: "pointer",
+                font: "510 15px var(--font-mono)", transition: "all var(--transition-fast)",
+                border: "1px solid " + (amount === a ? "var(--accent-border)" : "var(--border-2)"),
+                background: amount === a ? "var(--accent-bg)" : "var(--bg-2)",
+                color: amount === a ? "var(--accent)" : "var(--text-1)" }}>{rub(a)}</button>
+            ))}
+            <Button style={{ marginLeft: "auto", height: 42 }} onClick={topup}>Пополнить · СБП/карта</Button>
+          </div>
+          {err ? <div style={{ color: "var(--accent)", font: "13px var(--font-ui)", marginTop: 10 }}>{err}</div> : null}
+          <div style={{ font: "12px var(--font-ui)", color: "var(--text-3)", marginTop: 10 }}>
+            Оплата через ЮKassa (СБП, карта, Т-Pay). Чек НПД придёт на почту. Возврат остатка — по запросу.</div>
+        </Card>
+
+        <Card pad={24}>
+          <Caps style={{ marginBottom: 12 }}>История операций</Caps>
+          {hist.length === 0 ? <div style={{ color: "var(--text-3)", font: "13px var(--font-ui)" }}>Пока пусто.</div> : (
+            <div style={{ font: "12.5px/2.2 var(--font-mono)" }}>
+              {hist.map((h, i) => (
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, borderTop: i ? "1px solid var(--border-1)" : "none", padding: "4px 0" }}>
+                  <span style={{ color: "var(--text-3)", width: 96, flex: "none" }}>{dt(h.created_at)}</span>
+                  <span style={{ color: "var(--text-2)", flex: 1 }}>{h.reason_ru}{h.ref ? " · " + h.ref : ""}</span>
+                  <span style={{ color: h.delta_kopecks > 0 ? "var(--confirm)" : "var(--text-1)", fontWeight: 510 }}>
+                    {h.delta_kopecks > 0 ? "+" : ""}{rub(h.delta_kopecks)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

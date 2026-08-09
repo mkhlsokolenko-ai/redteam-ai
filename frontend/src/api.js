@@ -26,6 +26,7 @@ export const api = {
   logout: () => req("/auth/logout", { method: "POST" }),
   // billing
   balance: () => req("/billing/balance"),
+  history: () => req("/billing/history"),
   topup: (amount_kopecks) => req("/billing/topup", { method: "POST", body: JSON.stringify({ amount_kopecks }) }),
   // scans
   demoScan: (repo_url, tier = "fast") => req("/scans/demo", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),

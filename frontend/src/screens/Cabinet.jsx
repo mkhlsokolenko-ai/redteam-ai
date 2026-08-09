@@ -3,7 +3,7 @@ import React from "react";
 import { UI } from "../ui.jsx";
 import { api } from "../api.js";
 
-export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScan, onRepos }) {
+export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScan, onRepos, onBilling }) {
   const { TopNav, Card, Button, Caps } = UI;
   const [url, setUrl] = React.useState("");
   const [tier, setTier] = React.useState("thorough");
@@ -75,18 +75,7 @@ export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScan,
             <Caps style={{ flex: 1 }}>Баланс</Caps>
             <span style={{ font: "510 18px var(--font-mono)", color: "var(--text-1)" }}>{rub(balance)}</span>
           </div>
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            {[10000, 50000, 100000].map(a => (
-              <button key={a} onClick={() => setAmount(a)}
-                style={{ padding: "9px 18px", borderRadius: "var(--radius-m)", cursor: "pointer",
-                font: "510 14px var(--font-mono)", transition: "all var(--transition-fast)",
-                border: "1px solid " + (amount === a ? "var(--accent-border)" : "var(--border-2)"),
-                background: amount === a ? "var(--accent-bg)" : "var(--bg-2)",
-                color: amount === a ? "var(--accent)" : "var(--text-1)" }}>{rub(a)}</button>
-            ))}
-            <Button style={{ marginLeft: "auto" }} onClick={topup}>Пополнить · СБП/карта</Button>
-          </div>
-          {payErr ? <div style={{ color: "var(--accent)", font: "13px var(--font-ui)", marginTop: 10 }}>{payErr}</div> : null}
+          <Button variant="secondary" onClick={onBilling}>Пополнить и история операций →</Button>
           <div style={{ font: "12px var(--font-ui)", color: "var(--text-3)", marginTop: 10 }}>
             Быстрый 1₽/100 строк (мин 50₽) · Тщательный 3₽/100 (дисконт выше 100K). Чек НПД придёт на почту.</div>
         </Card>

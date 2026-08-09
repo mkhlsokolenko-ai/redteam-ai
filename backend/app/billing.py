@@ -29,6 +29,18 @@ def balance(user: User = Depends(current_user)):
     return {"balance_kopecks": user.balance_kopecks}
 
 
+@router.get("/history")
+def history(db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+    """История операций баланса (пополнения/списания) для кабинета."""
+    from .models import BillingLedger
+    rows = db.scalars(select(BillingLedger).where(BillingLedger.user_id == user.id)
+                      .order_by(BillingLedger.id.desc()).limit(50)).all()
+    _reason = {"topup": "Пополнение", "scan": "Скан", "addon": "Функция", "refund": "Возврат", "adjust": "Коррекция"}
+    return [{"delta_kopecks": r.delta_kopecks, "reason": r.reason,
+             "reason_ru": _reason.get(r.reason, r.reason), "ref": r.ref,
+             "balance_after_kopecks": r.balance_after, "created_at": r.created_at.isoformat()} for r in rows]
+
+
 class CreditRequest(BaseModel):
     amount_kopecks: int = Field(gt=0, le=10_000_00)
 
