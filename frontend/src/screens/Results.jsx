@@ -6,10 +6,15 @@ export default function Results({ result, onNewScan, onAuth, onOpenFinding, onRe
   const { TopNav, Button, Card, Chip, SevDot, SevPill, Conf, Tag, Grade, Caps } = UI;
   const [filter, setFilter] = React.useState("Все");
   const findings = result.findings || [];
-  const sev = result.summary?.severity || {};
-  const conf = result.summary?.confidence || {};
   const groups = ["Все", ...Array.from(new Set(findings.map(f => f.group).filter(Boolean)))];
   const list = findings.filter(x => filter === "Все" || x.group === filter);
+  const isAi = f => /^[bd]/.test(f.cls || "");
+  const stats = {
+    confirmed: findings.filter(f => f.confidence === "confirmed").length,
+    review: findings.filter(f => f.confidence === "uncertain").length,
+    likely_fp: findings.filter(f => f.confidence === "likely_fp").length,
+    ai: findings.filter(isAi).length,
+  };
 
   return (
     <div>
@@ -28,14 +33,19 @@ export default function Results({ result, onNewScan, onAuth, onOpenFinding, onRe
           <Grade grade={result.grade} size={44} />
         </div>
 
-        <Card pad={18} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 20 }}>
-          <Caps style={{ marginRight: 4 }}>Сводка</Caps>
-          {sev.critical ? <SevPill level="critical" count={sev.critical} /> : null}
-          {sev.high ? <SevPill level="high" count={sev.high} /> : null}
-          {sev.medium ? <SevPill level="medium" count={sev.medium} /> : null}
-          <span style={{ width: 1, height: 18, background: "var(--border-2)", margin: "0 4px" }} />
-          <Conf verdict="confirmed" /><span style={{ font: "510 12px var(--font-mono)", color: "var(--text-2)" }}>{conf.confirmed || 0}</span>
-          <Conf verdict="uncertain" /><span style={{ font: "510 12px var(--font-mono)", color: "var(--text-2)" }}>{conf.uncertain || 0}</span>
+        <Card pad={0} style={{ marginBottom: 18 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)" }}>
+            {[["Подтверждено", stats.confirmed, "var(--sev-critical)", "цепочка построена целиком"],
+              ["Нужна проверка", stats.review, "var(--uncertain)", "судьи разошлись"],
+              ["Скорее ложное", stats.likely_fp, "var(--text-3)", "второй судья опроверг"],
+              ["AI-native", stats.ai, "var(--tag-violet, #B48CFF)", "не видят обычные сканеры"]].map(([l, v, c, n], i) => (
+              <div key={l} style={{ padding: "18px 20px", borderLeft: i ? "1px solid var(--border-1)" : "none" }}>
+                <Caps>{l}</Caps>
+                <div style={{ font: "400 30px/1.15 var(--font-mono)", letterSpacing: "-0.03em", color: c, margin: "10px 0 6px" }}>{v}</div>
+                <div style={{ font: "11.5px var(--font-ui)", color: "var(--text-3)" }}>{n}</div>
+              </div>
+            ))}
+          </div>
         </Card>
 
         {groups.length > 2 ? (

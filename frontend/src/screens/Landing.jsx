@@ -1,14 +1,17 @@
-// S1 — Landing: ввод GitHub-URL + живой счётчик + запуск демо-скана. Портирован из дизайна.
+// S1 — Landing по дизайн-системе: герой + анимированные счётчики + тумблер цели +
+// запуск демо-скана (репозиторий) / вход для black-box (живой сайт).
 import React from "react";
 import { UI } from "../ui.jsx";
 
-function Counter() {
+// Счётчики: репозитории / файлы / подтверждённые дыры — как в дизайне (карточка 3-в-ряд).
+function Counters() {
+  const { Card, Caps } = UI;
   const target = { repos: 1441, files: 198474, vulns: 356 };
   const [v, setV] = React.useState({ repos: 0, files: 0, vulns: 0 });
   React.useEffect(() => {
-    const t0 = performance.now(), dur = 1400;
+    const t0 = performance.now(), dur = 1200;
     let raf;
-    const tick = (t) => {
+    const tick = t => {
       const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
       setV({ repos: Math.round(target.repos * e), files: Math.round(target.files * e), vulns: Math.round(target.vulns * e) });
       if (p < 1) raf = requestAnimationFrame(tick);
@@ -16,84 +19,131 @@ function Counter() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
-  const fmt = n => n.toLocaleString("ru-RU");
-  const Item = ({ n, l }) => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <span style={{ font: "510 40px/1.15 var(--font-mono)", fontVariantNumeric: "tabular-nums" }}>{fmt(n)}</span>
-      <span style={{ font: "12.5px var(--font-ui)", color: "var(--text-3)" }}>{l}</span>
+  const Item = ({ n, l, i }) => (
+    <div style={{ padding: "18px 24px", borderLeft: i ? "1px solid var(--border-1)" : "none" }}>
+      <Caps>{l}</Caps>
+      <div style={{ font: "400 32px/1.15 var(--font-mono)", letterSpacing: "-0.03em", color: "var(--text-1)",
+        marginTop: 10, fontVariantNumeric: "tabular-nums" }}>{n.toLocaleString("ru-RU")}</div>
     </div>
   );
   return (
-    <div style={{ display: "flex", gap: 48, justifyContent: "center", marginTop: 32, padding: "24px 32px",
-      background: "var(--bg-1)", border: "1px solid var(--border-1)", borderRadius: "var(--radius-l)" }}>
-      <Item n={v.repos} l="репозиториев проверено" />
-      <Item n={v.files} l="файлов проанализировано" />
-      <Item n={v.vulns} l="подтверждённых уязвимостей" />
-    </div>
+    <Card pad={0} style={{ margin: "48px auto 40px", maxWidth: 640 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)" }}>
+        <Item n={v.repos} l="репозиториев" i={0} />
+        <Item n={v.files} l="файлов" i={1} />
+        <Item n={v.vulns} l="подтверждённых дыр" i={2} />
+      </div>
+    </Card>
   );
 }
 
+const MODES = [["repo", "📁", "Код в репозитории", "читаем исходники и строим цепочку"],
+  ["domain", "🌐", "Живой сайт (black-box)", "смотрим снаружи, как атакующий"]];
+
 export default function Landing({ onScan, onLogin }) {
   const { Button, Wordmark } = UI;
+  const [mode, setMode] = React.useState("repo");
   const [url, setUrl] = React.useState("");
   const [err, setErr] = React.useState("");
   const [focus, setFocus] = React.useState(false);
-  const scan = () => {
+
+  const start = () => {
     const v = url.trim();
-    if (!v) { setErr("Вставь ссылку на репозиторий"); return; }
-    if (!/^(https?:\/\/)?(www\.)?github\.com\/[^/]+\/[^/]+/.test(v)) {
-      setErr("Только публичный github.com/* — для приватного кода смотри on-prem"); return;
+    if (mode === "repo") {
+      if (!v) return setErr("Вставь ссылку на репозиторий");
+      if (!/^(https?:\/\/)?(www\.)?github\.com\/[^/]+\/[^/]+/.test(v))
+        return setErr("Для кода нужен github.com/* — или переключись на сайт");
+      onScan(v.startsWith("http") ? v : "https://" + v.replace(/^www\./, ""));
+    } else {
+      // black-box требует входа + подтверждения домена
+      onLogin();
     }
-    const norm = v.startsWith("http") ? v : "https://" + v.replace(/^www\./, "");
-    onScan(norm);
   };
+
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", padding: "0 32px", height: 56 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 20, padding: "0 32px", height: 60,
+        borderBottom: "1px solid var(--border-1)", position: "sticky", top: 0, zIndex: 20,
+        background: "rgba(8,9,10,0.86)", backdropFilter: "blur(12px)" }}>
         <Wordmark />
-        <div style={{ marginLeft: "auto", display: "flex", gap: 18, alignItems: "center" }}>
-          <a href="/about" style={{ color: "var(--text-2)", font: "14px var(--font-ui)" }}>О нас</a>
-          <a href="/methodology" style={{ color: "var(--text-2)", font: "14px var(--font-ui)" }}>Методика</a>
-          <a href="/approach" style={{ color: "var(--text-2)", font: "14px var(--font-ui)" }}>Подход</a>
-          <a href="/pricing" style={{ color: "var(--text-2)", font: "14px var(--font-ui)" }}>Цены</a>
-          <Button variant="secondary" size="sm" onClick={onLogin}>Войти</Button>
+        <div style={{ marginLeft: "auto", display: "flex", gap: 4, alignItems: "center" }}>
+          {[["Цены", "/pricing"], ["Методология", "/methodology"], ["О нас", "/about"], ["Правила", "/terms"]].map(([l, h]) => (
+            <a key={h} href={h} style={{ padding: "7px 12px", borderRadius: "var(--radius-m)",
+              color: "var(--text-2)", font: "400 13.5px var(--font-ui)" }}>{l}</a>
+          ))}
+          <Button variant="ghost" size="sm" onClick={onLogin}>Войти</Button>
         </div>
       </div>
-      <div style={{ maxWidth: 760, margin: "0 auto", padding: "88px 24px 64px", textAlign: "center", animation: "rt-up 0.5s ease-out" }}>
-        <h1 style={{ font: "590 52px/1.15 var(--font-ui)", margin: 0, letterSpacing: "-0.02em", textWrap: "balance" }}>
-          Найди слепые зоны, которые прячет AI-код</h1>
-        <p style={{ font: "400 16px/1.55 var(--font-ui)", color: "var(--text-2)", margin: "18px auto 0", maxWidth: 560, textWrap: "pretty" }}>
-          RLS, IDOR, prompt injection, утечки данных наружу — то, что не видят обычные сканеры</p>
-        <Counter />
-        <div style={{ display: "flex", gap: 10, maxWidth: 620, margin: "40px auto 0" }}>
+
+      <div style={{ maxWidth: 900, margin: "0 auto", padding: "80px 24px 64px", animation: "rt-up 0.5s ease-out" }}>
+        <div style={{ textAlign: "center" }}>
+          <h1 style={{ font: "590 56px/1.05 var(--font-ui)", letterSpacing: "-0.022em", margin: 0,
+            color: "var(--text-1)", textWrap: "balance" }}>
+            Находим дыры, которые <b style={{ fontWeight: 590, color: "var(--accent)" }}>прячет</b> AI-код</h1>
+          <p style={{ font: "400 17px/1.5 var(--font-ui)", letterSpacing: "-0.011em", color: "var(--text-2)",
+            margin: "20px auto 0", maxWidth: 620, textWrap: "pretty" }}>
+            Не «модель считает подозрительным», а цепочка от точки ввода до PoC — с готовым фиксом.</p>
+        </div>
+
+        <Counters />
+
+        <div style={{ display: "flex", gap: 10, maxWidth: 640, margin: "0 auto 12px" }}>
+          {MODES.map(([k, icon, label, note]) => (
+            <button key={k} onClick={() => { setMode(k); setErr(""); }}
+              style={{ flex: 1, textAlign: "left", padding: "12px 14px", cursor: "pointer",
+                borderRadius: "var(--radius-m)", transition: "all var(--transition-fast)",
+                border: "1px solid " + (mode === k ? "var(--border-2)" : "var(--border-1)"),
+                background: mode === k ? "rgba(255,255,255,0.06)" : "transparent" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 14 }}>{icon}</span>
+                <span style={{ font: "510 13px var(--font-ui)", color: mode === k ? "var(--text-1)" : "var(--text-2)" }}>{label}</span>
+              </div>
+              <div style={{ font: "11.5px var(--font-ui)", color: "var(--text-3)", marginTop: 5 }}>{note}</div>
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: "flex", gap: 10, maxWidth: 640, margin: "0 auto" }}>
           <div style={{ flex: 1, display: "flex", alignItems: "center", background: "var(--bg-inset)",
             border: "1px solid " + (err ? "var(--sev-critical)" : focus ? "var(--accent)" : "var(--border-2)"),
-            borderRadius: "var(--radius-m)", padding: "0 16px", height: 48, transition: "all var(--transition-fast)" }}>
+            boxShadow: focus ? "var(--focus-ring)" : "none", borderRadius: "var(--radius-m)",
+            padding: "0 16px", height: 48, transition: "all var(--transition-fast)" }}>
             <input value={url} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
               onChange={e => { setUrl(e.target.value); setErr(""); }}
-              onKeyDown={e => e.key === "Enter" && scan()} placeholder="github.com/user/repo"
+              onKeyDown={e => e.key === "Enter" && start()}
+              placeholder={mode === "repo" ? "github.com/you/repo" : "shop.ru"}
               style={{ flex: 1, background: "transparent", border: "none", outline: "none",
                 color: "var(--text-1)", font: "400 14px var(--font-mono)", minWidth: 0 }} />
           </div>
-          <Button size="lg" style={{ height: 48 }} onClick={scan}>Скан ▶</Button>
+          <Button size="lg" style={{ height: 48 }} onClick={start}>Проверить ▶</Button>
         </div>
-        <div style={{ font: "12.5px var(--font-ui)", color: err ? "var(--sev-critical)" : "var(--text-3)", marginTop: 10 }}>
-          {err || "только публичный репозиторий · без регистрации"}</div>
-        <div style={{ font: "12px var(--font-ui)", color: "var(--text-3)", marginTop: 6 }}>
-          анализируем код через AI — не сканируй здесь корпоративный/чувствительный код</div>
-        <div style={{ font: "13px var(--font-ui)", color: "var(--text-2)", marginTop: 24 }}>
-          Находки: severity + confidence (✓ подтверждено / ⚠ требует проверки), без FP</div>
+        <div style={{ textAlign: "center", font: "12.5px var(--font-ui)",
+          color: err ? "var(--sev-critical)" : "var(--text-3)", marginTop: 10 }}>
+          {err || (mode === "repo"
+            ? "первый демо-скан бесплатно · дальше от 50 ₽ (1 ₽ за 100 строк)"
+            : "для живого сайта нужен вход и подтверждение владения доменом")}</div>
+        <div style={{ textAlign: "center", font: "12px var(--font-ui)", color: "var(--text-3)", marginTop: 6 }}>
+          сканируй только своё — <a href="/terms" style={{ color: "var(--text-2)", textDecoration: "underline", textUnderlineOffset: 2 }}>правила и ответственность</a></div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14, marginTop: 64 }}>
+          {[["Цепочка, а не флаг", "Каждая находка — путь от точки ввода до отсутствующего guard и PoC. Понятно, почему это дыра."],
+            ["Честная уверенность", "Второй независимый судья перепроверяет вывод. Спорное помечаем «нужна проверка», а не выдаём за факт."],
+            ["Платишь за строки", "Цена считается от объёма кода, который мы реально прочитали. Никакой подписки за доступ."]].map(([t, d]) => (
+            <UI.Card key={t} pad={20}>
+              <div style={{ font: "510 15px var(--font-ui)", color: "var(--text-1)" }}>{t}</div>
+              <div style={{ font: "13px/1.55 var(--font-ui)", color: "var(--text-2)", marginTop: 8, textWrap: "pretty" }}>{d}</div>
+            </UI.Card>
+          ))}
+        </div>
       </div>
 
       <footer style={{ borderTop: "1px solid var(--border-1)", marginTop: 40, padding: "24px 32px", textAlign: "center",
         font: "12px/1.7 var(--font-ui)", color: "var(--text-3)" }}>
-        <div>© 2026 red-team.tech — сканер уязвимостей AI-кода</div>
+        <div>© 2026 red-team.tech — AI-native AppSec-сканер</div>
         <div style={{ marginTop: 4 }}>
-          Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935 · <a href="mailto:mkhlsokolenko@gmail.com" style={{ color: "var(--text-3)" }}>mkhlsokolenko@gmail.com</a>
-        </div>
+          Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935 · <a href="mailto:mkhlsokolenko@gmail.com" style={{ color: "var(--text-3)" }}>mkhlsokolenko@gmail.com</a></div>
         <div style={{ marginTop: 6 }}>
-          <a href="/pricing" style={{ color: "var(--text-3)" }}>Цены</a> · <a href="/terms" style={{ color: "var(--text-3)" }}>Оферта</a> · <a href="/privacy" style={{ color: "var(--text-3)" }}>Политика данных</a>
-        </div>
+          <a href="/pricing" style={{ color: "var(--text-3)" }}>Цены</a> · <a href="/terms" style={{ color: "var(--text-3)" }}>Оферта</a> · <a href="/privacy" style={{ color: "var(--text-3)" }}>Политика данных</a></div>
       </footer>
     </div>
   );
