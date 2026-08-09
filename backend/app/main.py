@@ -9,7 +9,7 @@ from fastapi import FastAPI
 
 from .config import settings
 from .db import init_db
-from . import auth, billing, scans, domains
+from . import auth, billing, scans, domains, github
 
 
 @asynccontextmanager
@@ -25,6 +25,7 @@ app.include_router(auth.router)
 app.include_router(billing.router)
 app.include_router(scans.router)
 app.include_router(domains.router)
+app.include_router(github.router)
 
 
 @app.get("/health")

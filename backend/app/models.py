@@ -26,6 +26,8 @@ class User(Base):
     pdn_consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     role: Mapped[str] = mapped_column(String(16), default="user")          # user | admin
     balance_kopecks: Mapped[int] = mapped_column(BigInteger, default=0)    # денормализ. кэш леджера
+    github_login: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    github_token: Mapped[str | None] = mapped_column(String(255), nullable=True)   # TODO шифровать
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     ledger: Mapped[list["BillingLedger"]] = relationship(back_populates="user")

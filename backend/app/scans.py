@@ -20,11 +20,18 @@ router = APIRouter(prefix="/scans", tags=["scans"])
 
 
 def scan_cost_kopecks(loc: int, tier: str = "thorough") -> int:
-    """Тариф по объёму и тиру: быстрый 1₽/100 строк, тщательный 3₽/100 строк, минимум 150₽."""
-    rate = (settings.price_kopecks_per_100loc_fast if tier == "fast"
-            else settings.price_kopecks_per_100loc_thorough)
-    by_volume = math.ceil(loc / 100) * rate
-    return max(settings.min_scan_kopecks, by_volume)
+    """Тариф по объёму и тиру.
+    Быстрый: 1₽/100 строк, мин 50₽. Тщательный: 3₽/100 до 100K, 1.5₽/100 выше (объёмный дисконт), мин 150₽."""
+    if tier == "fast":
+        cost = math.ceil(loc / 100) * settings.price_kopecks_per_100loc_fast
+        return max(settings.min_fast_kopecks, cost)
+    thr = settings.thorough_discount_threshold_loc
+    if loc <= thr:
+        cost = math.ceil(loc / 100) * settings.price_kopecks_per_100loc_thorough
+    else:
+        cost = ((thr // 100) * settings.price_kopecks_per_100loc_thorough
+                + math.ceil((loc - thr) / 100) * settings.price_kopecks_per_100loc_thorough_hi)
+    return max(settings.min_scan_kopecks, cost)
 
 
 class ScanRequest(BaseModel):

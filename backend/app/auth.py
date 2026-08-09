@@ -78,19 +78,18 @@ def verify(token: str, response: Response, db: DbSession = Depends(get_db)):
     mt.used_at = utcnow()
     user = db.get(User, mt.user_id)
     user.email_verified = True
-
-    sid = uuid.uuid4().hex + uuid.uuid4().hex
-    db.add(Session(
-        id=sid, user_id=user.id,
-        expires_at=utcnow() + timedelta(days=SESSION_TTL_DAYS),
-    ))
-    db.commit()
-
-    response.set_cookie(
-        SESSION_COOKIE, sid, max_age=SESSION_TTL_DAYS * 86400,
-        httponly=True, samesite="lax", secure=settings.is_prod,
-    )
+    new_session(db, user, response)
     return {"ok": True, "user": {"id": user.id, "email": user.email}}
+
+
+def new_session(db: DbSession, user: User, response: Response) -> str:
+    """Создать сессию + выставить httpOnly-куку. Возвращает session id. Коммитит."""
+    sid = uuid.uuid4().hex + uuid.uuid4().hex
+    db.add(Session(id=sid, user_id=user.id, expires_at=utcnow() + timedelta(days=SESSION_TTL_DAYS)))
+    db.commit()
+    response.set_cookie(SESSION_COOKIE, sid, max_age=SESSION_TTL_DAYS * 86400,
+                        httponly=True, samesite="lax", secure=settings.is_prod)
+    return sid
 
 
 def current_user(

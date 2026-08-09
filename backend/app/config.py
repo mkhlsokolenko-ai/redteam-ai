@@ -11,10 +11,13 @@ class Settings(BaseSettings):
     redis_url: str = ""                    # redis://redis:6379/0 (кэш + очередь сканов)
     base_url: str = "http://localhost:8080"
 
-    # Тариф по тиру (все сканы платные): быстрый 1₽/100 строк, тщательный 3₽/100 строк
-    price_kopecks_per_100loc_fast: int = 100       # 1₽ за 100 строк
-    price_kopecks_per_100loc_thorough: int = 300   # 3₽ за 100 строк
-    min_scan_kopecks: int = 15000                  # мин 150₽ за прогон
+    # Тариф по тиру (все сканы платные)
+    price_kopecks_per_100loc_fast: int = 100          # быстрый: 1₽ за 100 строк
+    min_fast_kopecks: int = 5000                      # быстрый мин 50₽ (дешёвый тизер)
+    price_kopecks_per_100loc_thorough: int = 300      # тщательный: 3₽ за 100 строк
+    price_kopecks_per_100loc_thorough_hi: int = 150   # тщательный выше порога: 1.5₽ (объёмный дисконт)
+    thorough_discount_threshold_loc: int = 100000     # порог дисконта — 100K строк
+    min_scan_kopecks: int = 15000                     # тщательный мин 150₽
 
     # Auth / почта
     smtp_host: str = ""
@@ -27,6 +30,10 @@ class Settings(BaseSettings):
     # ЮKassa
     yookassa_shop_id: str = ""
     yookassa_secret_key: str = ""
+
+    # GitHub OAuth (вход + список репо)
+    github_client_id: str = ""
+    github_client_secret: str = ""
 
     # GPU-воркер (пусто = мок)
     gpu_worker_url: str = ""
