@@ -3,6 +3,7 @@
 import React from "react";
 import { UI } from "./ui.jsx";
 import { api } from "./api.js";
+import { pageview, track } from "./analytics.js";
 import Landing from "./screens/Landing.jsx";
 import ScanProgress from "./screens/ScanProgress.jsx";
 import Results from "./screens/Results.jsx";
@@ -50,6 +51,7 @@ export default function App() {
       if (url.pathname === "/enter" && url.searchParams.get("token")) {
         try {
           await api.authVerify(url.searchParams.get("token"));
+          track("signup");
           setScreen("account");
         } catch (e) {
           setVerifyErr(e.message || "Ссылка недействительна или устарела");
@@ -63,6 +65,9 @@ export default function App() {
 
   const logout = async () => { try { await api.logout(); } catch {} setUser(null); setScreen("landing"); };
   const gotoAuth = () => setScreen(user ? "account" : "auth");
+
+  // SPA-хиты аналитики на каждом экране воронки
+  React.useEffect(() => { pageview("/" + screen); }, [screen]);
 
   if (loading) {
     return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-3)", fontFamily: "var(--font-mono)" }}>загрузка…</div>;
@@ -91,7 +96,7 @@ export default function App() {
   return (
     <>
       {verifyErr ? <div style={{ textAlign: "center", padding: 12, background: "var(--accent-bg)", color: "var(--accent)", font: "13px var(--font-mono)" }}>{verifyErr}</div> : null}
-      <Landing onScan={r => { setCtx({ repo: r }); setScreen("progress"); }} onLogin={gotoAuth} />
+      <Landing onScan={r => { track("scan_started", { repo: r }); setCtx({ repo: r }); setScreen("progress"); }} onLogin={gotoAuth} />
     </>
   );
 }

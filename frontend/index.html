@@ -60,8 +60,8 @@
 
   <!-- ── Аналитика. Активируется, когда вставлены реальные ID (иначе inert). ── -->
   <script>
-    window.__YM_ID__ = "";        // Яндекс.Метрика: номер счётчика (напр. 98765432)
-    window.__GA_ID__ = "";        // Google Analytics 4: Measurement ID (напр. G-XXXXXXXXXX)
+    window.__YM_ID__ = 111434148; // Яндекс.Метрика: номер счётчика
+    window.__GA_ID__ = "";        // Google Analytics 4: Measurement ID (напр. G-XXXXXXXXXX) — ждём
   </script>
   <!-- Yandex.Metrika -->
   <script>
@@ -70,7 +70,7 @@
       m[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}
       k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})
       (window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");
-      ym(window.__YM_ID__,"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});
+      ym(window.__YM_ID__,"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true,ecommerce:"dataLayer"});
     }
   </script>
   <!-- Google Analytics 4 -->
