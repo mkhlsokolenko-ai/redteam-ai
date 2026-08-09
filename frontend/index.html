@@ -3,8 +3,51 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>red-team.tech — сканер уязвимостей AI-кода</title>
+
+  <!-- SEO -->
+  <title>red-team.tech — сканер уязвимостей AI-кода: RLS, IDOR, prompt injection, утечки данных</title>
+  <meta name="description" content="red-team.tech находит уязвимости, которые прячет AI-код: broken access control (RLS), IDOR, prompt injection, утечки данных наружу. Локальный AI-native AppSec-сканер с exploit-доказательством и разделением severity/confidence. Скан публичного GitHub-репозитория без регистрации." />
+  <meta name="keywords" content="сканер уязвимостей, AI-код, prompt injection, IDOR, RLS, broken access control, AppSec, OWASP LLM Top-10, exploit, безопасность кода, static analysis, LLM security" />
+  <meta name="author" content="Соколенко Михаил Вячеславович" />
+  <link rel="canonical" href="https://red-team.tech/" />
   <link rel="icon" href="/assets/logo-a-blindspot.svg" />
+
+  <!-- Open Graph / Twitter -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://red-team.tech/" />
+  <meta property="og:title" content="red-team.tech — найди слепые зоны, которые прячет AI-код" />
+  <meta property="og:description" content="RLS, IDOR, prompt injection, утечки данных наружу — то, что не видят обычные сканеры. Скан публичного GitHub-репо без регистрации." />
+  <meta property="og:image" content="https://red-team.tech/assets/logo-a-blindspot.svg" />
+  <meta property="og:locale" content="ru_RU" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="red-team.tech — сканер уязвимостей AI-кода" />
+  <meta name="twitter:description" content="RLS, IDOR, prompt injection, утечки данных — то, что прячет AI-код." />
+
+  <!-- Структурированные данные (GEO: цитируемость AI-движками) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "red-team.tech",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "Web",
+        "url": "https://red-team.tech/",
+        "description": "AI-native сканер безопасности для кода, написанного с помощью AI. Находит RLS/broken access control, IDOR, prompt injection, утечки данных (PII egress), SSRF и другие уязвимости из OWASP LLM Top-10 и классического AppSec. Каждая находка сопровождается доказательством эксплуатируемости; уверенность (confidence) отделена от severity.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "RUB", "description": "Первый скан публичного GitHub-репозитория бесплатно" }
+      },
+      {
+        "@type": "Organization",
+        "name": "red-team.tech",
+        "url": "https://red-team.tech/",
+        "founder": { "@type": "Person", "name": "Соколенко Михаил Вячеславович" },
+        "email": "mkhlsokolenko@gmail.com"
+      }
+    ]
+  }
+  </script>
+
   <link rel="stylesheet" href="/styles.css" />
   <style>
     * { box-sizing: border-box; }
@@ -14,9 +57,34 @@
     @keyframes rt-spin { to { transform: rotate(360deg); } }
     @keyframes rt-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   </style>
+
+  <!-- ── Аналитика. Активируется, когда вставлены реальные ID (иначе inert). ── -->
+  <script>
+    window.__YM_ID__ = "";        // Яндекс.Метрика: номер счётчика (напр. 98765432)
+    window.__GA_ID__ = "";        // Google Analytics 4: Measurement ID (напр. G-XXXXXXXXXX)
+  </script>
+  <!-- Yandex.Metrika -->
+  <script>
+    if (window.__YM_ID__) {
+      (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+      m[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}
+      k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})
+      (window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");
+      ym(window.__YM_ID__,"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});
+    }
+  </script>
+  <!-- Google Analytics 4 -->
+  <script>
+    if (window.__GA_ID__) {
+      var s=document.createElement("script");s.async=1;s.src="https://www.googletagmanager.com/gtag/js?id="+window.__GA_ID__;document.head.appendChild(s);
+      window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}window.gtag=gtag;
+      gtag("js",new Date());gtag("config",window.__GA_ID__);
+    }
+  </script>
 </head>
 <body>
   <div id="root"></div>
+  <noscript>red-team.tech — AI-native сканер уязвимостей кода (RLS, IDOR, prompt injection, утечки данных). Включите JavaScript.</noscript>
   <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

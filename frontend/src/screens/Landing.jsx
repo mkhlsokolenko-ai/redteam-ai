@@ -80,6 +80,14 @@ export default function Landing({ onScan, onLogin }) {
         <div style={{ font: "13px var(--font-ui)", color: "var(--text-2)", marginTop: 24 }}>
           Находки: severity + confidence (✓ подтверждено / ⚠ требует проверки), без FP</div>
       </div>
+
+      <footer style={{ borderTop: "1px solid var(--border-1)", marginTop: 40, padding: "24px 32px", textAlign: "center",
+        font: "12px/1.7 var(--font-ui)", color: "var(--text-3)" }}>
+        <div>© 2026 red-team.tech — сканер уязвимостей AI-кода</div>
+        <div style={{ marginTop: 4 }}>
+          Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935 · <a href="mailto:mkhlsokolenko@gmail.com" style={{ color: "var(--text-3)" }}>mkhlsokolenko@gmail.com</a>
+        </div>
+      </footer>
     </div>
   );
 }
