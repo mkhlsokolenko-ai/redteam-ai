@@ -3,8 +3,8 @@ import React from "react";
 import { UI } from "../ui.jsx";
 import { api } from "../api.js";
 
-export default function Billing({ onHome }) {
-  const { TopNav, Card, Button, Caps } = UI;
+export default function Billing({ onHome, user, go }) {
+  const { AuthNav, Card, Button, Caps } = UI;
   const [balance, setBalance] = React.useState(0);
   const [amount, setAmount] = React.useState(50000);
   const [hist, setHist] = React.useState([]);
@@ -26,7 +26,7 @@ export default function Billing({ onHome }) {
 
   return (
     <div>
-      <TopNav onHome={onHome} right={<Button variant="ghost" size="sm" onClick={onHome}>← Кабинет</Button>} />
+      <AuthNav go={go} active="billing" user={{ ...(user || {}), balance_kopecks: balance }} />
       <div style={{ maxWidth: 680, margin: "0 auto", padding: "40px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <h2 style={{ font: "510 24px var(--font-ui)", margin: "0 0 20px" }}>Баланс и оплата</h2>
 

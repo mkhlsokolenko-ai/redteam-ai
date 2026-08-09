@@ -7,8 +7,8 @@ const rub = k => (k > 0 ? "+" : "") + (k / 100).toLocaleString("ru-RU") + " ₽"
 const fmtDt = s => { try { return new Date(s).toLocaleString("ru-RU", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
 const FILTERS = [["all", "Все"], ["scan", "Сканы"], ["addon", "Функции"], ["topup", "Пополнения"], ["refund", "Возвраты"]];
 
-export default function Ledger({ user, onHome, onBilling }) {
-  const { TopNav, AccountChip, Card, Button, Caps } = UI;
+export default function Ledger({ user, go, onHome, onBilling }) {
+  const { AuthNav, Card, Button, Caps } = UI;
   const [rows, setRows] = React.useState([]);
   const [filter, setFilter] = React.useState("all");
   const [loading, setLoading] = React.useState(true);
@@ -20,7 +20,7 @@ export default function Ledger({ user, onHome, onBilling }) {
 
   return (
     <div>
-      <TopNav onHome={onHome} right={<AccountChip user={user} onAccount={onHome} onBilling={onBilling} />} />
+      <AuthNav go={go} active="ledger" user={user} />
       <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 18 }}>
           <h2 style={{ font: "510 24px var(--font-ui)", margin: 0, flex: 1 }}>Расходы</h2>

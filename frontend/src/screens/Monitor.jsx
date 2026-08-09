@@ -9,8 +9,8 @@ const TRIGGERS = [["pr", "На каждый Pull Request", "скан тольк�
 const CHANNELS = [["email", "Почта", "адрес e-mail"], ["telegram", "Telegram", "@username или chat id"],
   ["webhook", "Webhook", "https://…"]];
 
-export default function Monitor({ repo, user, onBack, onBilling, onAccount }) {
-  const { TopNav, AccountChip, Card, Button, Caps, Toggle, Chip } = UI;
+export default function Monitor({ repo, user, go, onBack, onBilling, onAccount }) {
+  const { AuthNav, Card, Button, Caps, Toggle, Chip } = UI;
   const [enabled, setEnabled] = React.useState(!!repo.monitoring);
   const [trigger, setTrigger] = React.useState(repo.scan_trigger || "pr");
   const [channel, setChannel] = React.useState(repo.notify_channel || "email");
@@ -33,7 +33,7 @@ export default function Monitor({ repo, user, onBack, onBilling, onAccount }) {
 
   return (
     <div>
-      <TopNav onHome={onBack} right={<AccountChip user={user} onAccount={onAccount} onBilling={onBilling} />} />
+      <AuthNav go={go} active="repos" user={user} />
       <div style={{ maxWidth: 640, margin: "0 auto", padding: "40px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 4 }}>
           <h2 style={{ font: "510 24px var(--font-ui)", margin: 0 }}>Мониторинг</h2>

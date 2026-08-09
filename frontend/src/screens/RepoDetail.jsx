@@ -5,8 +5,8 @@ import { api } from "../api.js";
 
 const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
 
-export default function RepoDetail({ repo, user, onBack, onRescan, onOpenFinding, onOpenReport, onBilling, onAccount, onMonitor }) {
-  const { TopNav, AccountChip, Card, Button, Caps, Chip, Toggle, Grade, SevDot } = UI;
+export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFinding, onOpenReport, onBilling, onAccount, onMonitor }) {
+  const { AuthNav, Card, Button, Caps, Chip, Toggle, Grade, SevDot } = UI;
   const [addons, setAddons] = React.useState([]);           // каталог функций
   const [active, setActive] = React.useState(new Set(repo.addons || []));
   const [scans, setScans] = React.useState([]);             // сканы этого репо
@@ -58,7 +58,7 @@ export default function RepoDetail({ repo, user, onBack, onRescan, onOpenFinding
 
   return (
     <div>
-      <TopNav onHome={onBack} right={<AccountChip user={user} onAccount={onAccount} onBilling={onBilling} />} />
+      <AuthNav go={go} active="repos" user={user} />
 
       <div style={{ maxWidth: 1180, margin: "0 auto", padding: "24px 24px 56px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>

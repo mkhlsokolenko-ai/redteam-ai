@@ -144,6 +144,37 @@ UI.LocMeter = ({ lines, files, label = "строк кода в репозито�
   );
 };
 
+// Навигация авторизованной зоны (как parts.jsx Nav): разделы + баланс + Новый скан.
+UI.AuthNav = ({ go, active, user }) => {
+  const items = [["repos", "Мои репозитории"], ["blackbox", "Black-box"], ["ledger", "Расходы"], ["profile", "Профиль"]];
+  const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 18, padding: "0 32px", height: 60,
+      borderBottom: "1px solid var(--border-1)", background: "rgba(8,9,10,0.86)", backdropFilter: "blur(12px)",
+      position: "sticky", top: 0, zIndex: 20 }}>
+      <UI.Wordmark onClick={() => go("repos")} size={15} />
+      <div style={{ display: "flex", gap: 2 }}>
+        {items.map(([k, label]) => {
+          const on = active === k;
+          return (
+            <button key={k} onClick={() => go(k)}
+              style={{ padding: "7px 12px", border: "none", cursor: "pointer", borderRadius: "var(--radius-m)",
+                background: on ? "rgba(255,255,255,0.06)" : "transparent", color: on ? "var(--text-1)" : "var(--text-2)",
+                font: (on ? 510 : 400) + " 13.5px var(--font-ui)", whiteSpace: "nowrap", transition: "all var(--transition-fast)" }}>{label}</button>
+          );
+        })}
+      </div>
+      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
+        <button onClick={() => go("billing")}
+          style={{ background: "transparent", border: "none", cursor: "pointer", padding: 0,
+            font: "12.5px var(--font-mono)", color: "var(--text-2)", whiteSpace: "nowrap" }}>
+          баланс <span style={{ color: "var(--text-1)" }}>{rub(user?.balance_kopecks || 0)}</span></button>
+        <UI.Button variant="secondary" size="sm" onClick={() => go("account")}>Новый скан</UI.Button>
+      </div>
+    </div>
+  );
+};
+
 UI.Live = ({ label = "live" }) =>
   <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 9px", borderRadius: 999,
     background: "var(--sev-critical-bg, rgba(235,87,87,0.12))", color: "var(--accent)",

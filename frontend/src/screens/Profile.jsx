@@ -6,8 +6,8 @@ import { api } from "../api.js";
 const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
 const fmtDate = s => { try { return new Date(s).toLocaleDateString("ru-RU", { day: "2-digit", month: "long", year: "numeric" }); } catch { return "—"; } };
 
-export default function Profile({ user, onHome, onLogout, onBilling }) {
-  const { TopNav, AccountChip, Card, Button, Caps } = UI;
+export default function Profile({ user, go, onHome, onLogout, onBilling }) {
+  const { AuthNav, Card, Button, Caps } = UI;
   const [me, setMe] = React.useState(user);
   React.useEffect(() => { api.me().then(setMe).catch(() => {}); }, []);
 
@@ -23,7 +23,7 @@ export default function Profile({ user, onHome, onLogout, onBilling }) {
 
   return (
     <div>
-      <TopNav onHome={onHome} right={<AccountChip user={me} onAccount={onHome} onBilling={onBilling} />} />
+      <AuthNav go={go} active="profile" user={me} />
       <div style={{ maxWidth: 640, margin: "0 auto", padding: "40px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <h2 style={{ font: "510 24px var(--font-ui)", margin: "0 0 20px" }}>Профиль</h2>
 

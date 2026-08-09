@@ -6,8 +6,8 @@ import { api } from "../api.js";
 
 const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
 
-export default function Repos({ onHome, onScanRepo, onOpenRepo, onBlackBox }) {
-  const { TopNav, Card, Button, Caps, Grade } = UI;
+export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlackBox }) {
+  const { AuthNav, Card, Button, Caps, Grade } = UI;
   const [connected, setConnected] = React.useState([]);
   const [ghRepos, setGhRepos] = React.useState(null);   // null=не грузили
   const [ghErr, setGhErr] = React.useState("");
@@ -51,7 +51,7 @@ export default function Repos({ onHome, onScanRepo, onOpenRepo, onBlackBox }) {
 
   return (
     <div>
-      <TopNav onHome={onHome} right={<Button variant="ghost" size="sm" onClick={onHome}>← Кабинет</Button>} />
+      <AuthNav go={go} active="repos" user={user} />
 
       {/* PageHead */}
       <div style={{ borderBottom: "1px solid var(--border-1)" }}>

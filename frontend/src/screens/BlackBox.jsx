@@ -45,8 +45,8 @@ const Row = ({ k, v, mono = true, copy }) => (
   </div>
 );
 
-export default function BlackBox({ onHome, onBilling, user }) {
-  const { TopNav, Card, Button, Caps } = UI;
+export default function BlackBox({ onHome, onBilling, user, go }) {
+  const { AuthNav, Card, Button, Caps } = UI;
   const [step, setStep] = React.useState("domain");
   const [val, setVal] = React.useState("");
   const [method, setMethod] = React.useState("dns-txt");
@@ -94,11 +94,7 @@ export default function BlackBox({ onHome, onBilling, user }) {
 
   return (
     <div>
-      <TopNav onHome={onHome} right={
-        <span style={{ font: "510 13px var(--font-mono)", color: "var(--text-2)" }}>
-          {user?.email} · <a href="#" onClick={e => { e.preventDefault(); onBilling && onBilling(); }}
-            style={{ color: "var(--text-1)" }}>{((user?.balance_kopecks || 0) / 100).toLocaleString("ru-RU")} ₽</a>
-        </span>} />
+      <AuthNav go={go} active="blackbox" user={user} />
       <div style={{ maxWidth: 720, margin: "0 auto", padding: "44px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
           <span style={{ fontSize: 17 }}>🌐</span>

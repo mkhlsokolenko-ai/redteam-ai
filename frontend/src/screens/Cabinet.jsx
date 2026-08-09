@@ -3,8 +3,8 @@ import React from "react";
 import { UI } from "../ui.jsx";
 import { api } from "../api.js";
 
-export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScan, onRepos, onBilling, onProfile, onLedger, onBlackBox }) {
-  const { TopNav, Card, Button, Caps } = UI;
+export default function Cabinet({ user, go, onLogout, onHome, onOpenScan, onNewScan, onRepos, onBilling, onProfile, onLedger, onBlackBox }) {
+  const { AuthNav, Card, Button, Caps } = UI;
   const [url, setUrl] = React.useState("");
   const [tier, setTier] = React.useState("thorough");
   const [busy, setBusy] = React.useState(false);
@@ -39,10 +39,7 @@ export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScan,
   const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
   return (
     <div>
-      <TopNav onHome={onHome} right={
-        <span style={{ font: "510 13px var(--font-mono)", color: "var(--text-2)" }}>
-          {user.email} · <span style={{ color: "var(--text-1)" }}>{rub(balance)}</span>
-        </span>} />
+      <AuthNav go={go} active="account" user={{ ...user, balance_kopecks: balance }} />
       <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <h2 style={{ font: "510 24px var(--font-ui)", margin: "0 0 16px" }}>Кабинет</h2>
 
