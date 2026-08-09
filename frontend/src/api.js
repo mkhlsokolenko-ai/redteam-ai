@@ -27,6 +27,7 @@ export const api = {
   // billing
   balance: () => req("/billing/balance"),
   // scans
+  demoScan: (repo_url, tier = "fast") => req("/scans/demo", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
   estimate: (repo_url, tier = "fast") => req("/scans/estimate", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
   createScan: (repo_url, tier = "fast") => req("/scans", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
   listScans: () => req("/scans"),

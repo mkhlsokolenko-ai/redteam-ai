@@ -69,6 +69,18 @@ def test_full_scan_flow(client):
     assert client.get("/billing/balance").json()["balance_kopecks"] == sc["balance_kopecks"]
 
 
+def test_demo_scan_anonymous(client):
+    # демо-скан без auth: находки есть, фикс-детали скрыты
+    r = client.post("/scans/demo", json={"repo_url": "https://github.com/acme/app"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["grade"] and len(d["findings"]) >= 3
+    f = d["findings"][0]
+    assert f["title"] and f["paywalled"] is True
+    assert "attack_chain" not in f and "sink" not in f          # пейвол
+    assert d["summary"]["total"] == len(d["findings"])
+
+
 def test_scan_isolation_between_users(client):
     _login(client, "a@e.com")
     client.post("/billing/dev/credit", json={"amount_kopecks": 50000})

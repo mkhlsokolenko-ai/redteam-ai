@@ -3,7 +3,7 @@ import React from "react";
 import { UI } from "../ui.jsx";
 import { api } from "../api.js";
 
-export default function Auth() {
+export default function Auth({ onBack }) {
   const { Button, Card, Wordmark } = UI;
   const [email, setEmail] = React.useState("");
   const [sent, setSent] = React.useState(false);
@@ -57,6 +57,11 @@ export default function Auth() {
 
         <p style={{ font: "11.5px/1.5 var(--font-ui)", color: "var(--text-3)", textAlign: "center", margin: "20px 0 0" }}>
           Регистрируясь, ты соглашаешься с офертой и политикой обработки данных.</p>
+        {onBack ? (
+          <div style={{ textAlign: "center", marginTop: 14 }}>
+            <a href="#" onClick={e => { e.preventDefault(); onBack(); }} style={{ font: "12.5px var(--font-ui)", color: "var(--text-3)" }}>← на главную</a>
+          </div>
+        ) : null}
       </Card>
     </div>
   );

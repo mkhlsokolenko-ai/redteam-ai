@@ -5,8 +5,8 @@
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import (BigInteger, Boolean, DateTime, ForeignKey, Integer,
-                        String, Text)
+from sqlalchemy import (JSON, BigInteger, Boolean, DateTime, ForeignKey,
+                        Integer, String, Text)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -100,8 +100,12 @@ class Finding(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     scan_id: Mapped[int] = mapped_column(ForeignKey("scans.id"), index=True)
     cls: Mapped[str] = mapped_column(String(32))                          # a3/b2/d2/... (17 классов)
+    group: Mapped[str | None] = mapped_column(String(24), nullable=True)  # Access/Egress/Config/LLM-Agent
     severity: Mapped[str] = mapped_column(String(8))                     # low|med|high|crit
     confidence: Mapped[str] = mapped_column(String(16))                  # отдельная ось (design G2)
+    title: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    teaser: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tags: Mapped[list | None] = mapped_column(JSON, nullable=True)        # ["OWASP A01","CWE-639"]
     file: Mapped[str] = mapped_column(String(512))
     line: Mapped[int] = mapped_column(Integer, default=0)
     attack_chain: Mapped[str | None] = mapped_column(Text, nullable=True)

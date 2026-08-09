@@ -43,6 +43,26 @@ class ScanRequest(BaseModel):
         return v
 
 
+def _demo_finding(f: dict) -> dict:
+    """Находка демо-скана: показываем заголовок/severity/confidence/теги/тизер, фикс-детали — под пейволом."""
+    return {k: f[k] for k in ("cls", "group", "severity", "confidence", "title", "tags", "teaser", "file", "line")} | {"paywalled": True}
+
+
+@router.post("/demo")
+def demo_scan(body: ScanRequest):
+    """Анонимный бесплатный демо-скан (design-воронка S1→S2→S3): без auth, без списания,
+    находки с фикс-деталями под пейволом. Не персистится. Реальный каскад — мок в Фазе 0."""
+    loc = gpu_client.estimate_loc(body.repo_url)
+    result = gpu_client.run_scan(body.repo_url, body.tier, loc)
+    findings = [_demo_finding(f) for f in result["findings"]]
+    sev_count = {s: sum(1 for f in findings if f["severity"] == s) for s in ("critical", "high", "medium", "low")}
+    conf_count = {c: sum(1 for f in findings if f["confidence"] == c) for c in ("confirmed", "uncertain")}
+    return {
+        "repo_url": body.repo_url, "loc": loc, "grade": result["grade"],
+        "findings": findings, "summary": {"severity": sev_count, "confidence": conf_count, "total": len(findings)},
+    }
+
+
 @router.post("/estimate")
 def estimate(body: ScanRequest, user: User = Depends(current_user)):
     """Pre-scan квота (design S1): объём → стоимость → хватает ли баланса."""
@@ -58,7 +78,8 @@ def estimate(body: ScanRequest, user: User = Depends(current_user)):
 
 def _finding_public(f: Finding) -> dict:
     """Находка для списка: фикс-детали (attack_chain/sink) скрыты за пейволом (S4)."""
-    d = {"id": f.id, "cls": f.cls, "severity": f.severity, "confidence": f.confidence,
+    d = {"id": f.id, "cls": f.cls, "group": f.group, "severity": f.severity,
+         "confidence": f.confidence, "title": f.title, "tags": f.tags, "teaser": f.teaser,
          "file": f.file, "line": f.line, "paywalled": f.paywalled}
     if not f.paywalled:
         d |= {"attack_chain": f.attack_chain, "sink": f.sink, "taint_path": f.taint_path}

@@ -1,22 +1,25 @@
-// Оболочка публичной воронки. Пока реализован S5 (auth) + вход по magic-link (/enter?token=)
-// + заглушка кабинета. S1 (скан-воронка) — следующим циклом.
+// Публичная воронка red-team.tech: Landing(S1) → Progress(S2) → Results(S3) → Auth(S5) → кабинет.
+// + вход по magic-link (/enter?token=) и восстановление сессии.
 import React from "react";
 import { UI } from "./ui.jsx";
 import { api } from "./api.js";
+import Landing from "./screens/Landing.jsx";
+import ScanProgress from "./screens/ScanProgress.jsx";
+import Results from "./screens/Results.jsx";
 import Auth from "./screens/Auth.jsx";
 
-function AccountStub({ user, onLogout }) {
+function AccountStub({ user, onLogout, onHome }) {
   const { TopNav, Card, Button, Caps } = UI;
   return (
     <div>
-      <TopNav right={
+      <TopNav onHome={onHome} right={
         <span style={{ font: "510 13px var(--font-mono)", color: "var(--text-2)" }}>
           {user.email} · <span style={{ color: "var(--text-1)" }}>{(user.balance_kopecks / 100).toLocaleString("ru-RU")} ₽</span>
         </span>} />
       <div style={{ maxWidth: 640, margin: "0 auto", padding: "48px 24px", animation: "rt-up 0.4s ease-out" }}>
         <h2 style={{ font: "510 24px var(--font-ui)", margin: "0 0 8px" }}>Ты в системе 🎉</h2>
         <p style={{ color: "var(--text-2)", font: "14px/1.6 var(--font-ui)", margin: "0 0 24px" }}>
-          Вход по magic-link работает. Скоро тут появится скан-воронка (S1) и кабинет.</p>
+          Кабинет и разблокировка фиксов (S8 billing) — следующим шагом. Пока можно гонять демо-сканы.</p>
         <Card pad={24} style={{ marginBottom: 16 }}>
           <Caps style={{ marginBottom: 12 }}>Аккаунт</Caps>
           <div style={{ font: "13px/2 var(--font-mono)", color: "var(--text-2)" }}>
@@ -25,49 +28,70 @@ function AccountStub({ user, onLogout }) {
             <div>баланс: <span style={{ color: "var(--text-1)" }}>{(user.balance_kopecks / 100).toLocaleString("ru-RU")} ₽</span></div>
           </div>
         </Card>
-        <Button variant="secondary" onClick={onLogout}>Выйти</Button>
+        <div style={{ display: "flex", gap: 10 }}>
+          <Button onClick={onHome}>Новый скан</Button>
+          <Button variant="secondary" onClick={onLogout}>Выйти</Button>
+        </div>
       </div>
     </div>
   );
 }
 
 export default function App() {
+  const [screen, setScreen] = React.useState("landing");
+  const [ctx, setCtx] = React.useState({});
   const [user, setUser] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
   const [verifyErr, setVerifyErr] = React.useState("");
 
   React.useEffect(() => {
     (async () => {
-      // вход по magic-link: /enter?token=...
       const url = new URL(window.location.href);
       if (url.pathname === "/enter" && url.searchParams.get("token")) {
         try {
           await api.authVerify(url.searchParams.get("token"));
+          setScreen("account");
         } catch (e) {
           setVerifyErr(e.message || "Ссылка недействительна или устарела");
         }
-        window.history.replaceState({}, "", "/");   // чистим токен из URL
+        window.history.replaceState({}, "", "/");
       }
-      // восстановить сессию
       try { setUser(await api.me()); } catch { setUser(null); }
       setLoading(false);
     })();
   }, []);
 
-  const logout = async () => { try { await api.logout(); } catch {} setUser(null); };
+  const logout = async () => { try { await api.logout(); } catch {} setUser(null); setScreen("landing"); };
+  const gotoAuth = () => setScreen(user ? "account" : "auth");
 
   if (loading) {
     return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-3)", fontFamily: "var(--font-mono)" }}>загрузка…</div>;
   }
-  if (user) return <AccountStub user={user} onLogout={logout} />;
+
+  if (screen === "progress") {
+    return <ScanProgress repo={ctx.repo} onCancel={() => setScreen("landing")}
+      onDone={res => { setCtx(c => ({ ...c, result: res })); setScreen("results"); }} />;
+  }
+  if (screen === "results" && ctx.result) {
+    return <Results result={ctx.result} onNewScan={() => setScreen("landing")} onAuth={gotoAuth} />;
+  }
+  if (screen === "auth") {
+    return (
+      <>
+        {verifyErr ? <div style={{ textAlign: "center", padding: 12, background: "var(--accent-bg)", color: "var(--accent)", font: "13px var(--font-mono)" }}>{verifyErr}</div> : null}
+        <Auth onBack={() => setScreen("landing")} />
+      </>
+    );
+  }
+  if (screen === "account" && user) {
+    return <AccountStub user={user} onLogout={logout} onHome={() => setScreen("landing")} />;
+  }
+
+  // landing (default)
   return (
     <>
-      {verifyErr ? (
-        <div style={{ textAlign: "center", padding: "12px", background: "var(--accent-bg)", color: "var(--accent)", font: "13px var(--font-mono)" }}>
-          {verifyErr}
-        </div>
-      ) : null}
-      <Auth />
+      {verifyErr ? <div style={{ textAlign: "center", padding: 12, background: "var(--accent-bg)", color: "var(--accent)", font: "13px var(--font-mono)" }}>{verifyErr}</div> : null}
+      <Landing onScan={r => { setCtx({ repo: r }); setScreen("progress"); }} onLogin={gotoAuth} />
     </>
   );
 }

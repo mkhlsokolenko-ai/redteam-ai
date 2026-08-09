@@ -42,6 +42,61 @@ UI.Wordmark = ({ onClick, size = 15 }) =>
     <img src="/assets/logo-a-blindspot.svg" style={{ width: size * 1.35, height: size * 1.35 }} alt="" />
     red-team</span>;
 
+UI.SevDot = ({ level, style }) =>
+  <span style={{ width: 8, height: 8, borderRadius: 99, background: "var(--sev-" + level + ")", display: "inline-block", flex: "none", ...style }} />;
+
+UI.SevPill = ({ level, count, label }) =>
+  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 999,
+    background: "var(--sev-" + level + "-bg)", color: "var(--sev-" + level + ")",
+    fontFamily: "var(--font-mono)", fontSize: 12, fontWeight: 510 }}>
+    <span style={{ width: 6, height: 6, borderRadius: 99, background: "var(--sev-" + level + ")" }} />
+    {count != null ? count + " " : ""}{label || level}</span>;
+
+UI.Conf = ({ verdict, short }) => {
+  const ok = verdict === "confirmed";
+  return <span title={ok ? "Стратег подтвердил эксплуатируемость (REAL)" : "Кандидат, требует ручной проверки (UNCERTAIN)"}
+    style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px " + (short ? 8 : 10) + "px",
+    borderRadius: 999, background: ok ? "var(--confirm-bg)" : "var(--uncertain-bg)",
+    color: ok ? "var(--confirm)" : "var(--uncertain)", fontFamily: "var(--font-mono)", fontSize: 12,
+    fontWeight: 510, whiteSpace: "nowrap", cursor: "default" }}>
+    {ok ? "✓" : "⚠"}{short ? "" : ok ? " подтверждено" : " требует проверки"}</span>;
+};
+
+UI.Tag = ({ children }) =>
+  <span style={{ padding: "2px 8px", borderRadius: "var(--radius-s)", border: "1px solid var(--border-1)",
+    background: "var(--bg-2)", color: "var(--text-2)", fontFamily: "var(--font-mono)", fontSize: 11,
+    fontWeight: 500, whiteSpace: "nowrap" }}>{children}</span>;
+
+UI.Chip = ({ active, onClick, children }) => {
+  const [h, setH] = React.useState(false);
+  return <button onClick={onClick} onMouseEnter={() => setH(true)} onMouseLeave={() => setH(false)}
+    style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 999,
+    cursor: "pointer", border: "1px solid " + (active ? "var(--border-2)" : h ? "var(--border-2)" : "var(--border-1)"),
+    background: active ? "rgba(255,255,255,0.06)" : h ? "var(--bg-2)" : "transparent",
+    color: active ? "var(--text-1)" : "var(--text-2)", fontFamily: "var(--font-ui)", fontSize: 13,
+    fontWeight: 500, transition: "all var(--transition-fast)" }}>{children}</button>;
+};
+
+UI.Stage = ({ status, label, meta }) => {
+  const icon = status === "done" ? "✓" : status === "active" ? "⟳" : "○";
+  const color = status === "done" ? "var(--confirm)" : status === "active" ? "var(--accent)" : "var(--text-3)";
+  return <div style={{ display: "flex", alignItems: "baseline", gap: 12, fontFamily: "var(--font-mono)", fontSize: 13.5, lineHeight: 2 }}>
+    <span style={{ color, fontWeight: 590, width: 16, textAlign: "center", flex: "none", display: "inline-block",
+      animation: status === "active" ? "rt-spin 1.6s linear infinite" : "none" }}>{icon}</span>
+    <span style={{ color: status === "pending" ? "var(--text-3)" : "var(--text-1)", flex: 1 }}>{label}</span>
+    {meta ? <span style={{ color: "var(--text-2)" }}>{meta}</span> : null}
+  </div>;
+};
+
+UI.Progress = ({ value, eta }) =>
+  <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+    <div style={{ flex: 1, height: 6, borderRadius: 99, background: "var(--bg-2)", overflow: "hidden" }}>
+      <div style={{ width: value + "%", height: "100%", borderRadius: 99, background: "var(--accent)", transition: "width 0.4s cubic-bezier(0.4,0,0.2,1)" }} />
+    </div>
+    <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, fontWeight: 510, minWidth: 40, textAlign: "right" }}>{Math.round(value)}%</span>
+    {eta ? <span style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, color: "var(--text-3)" }}>{eta}</span> : null}
+  </div>;
+
 UI.TopNav = ({ onHome, right }) =>
   <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "0 32px", height: 56,
     borderBottom: "1px solid var(--border-1)", background: "rgba(11,15,20,0.85)", backdropFilter: "blur(12px)",
