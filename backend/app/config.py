@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     # ЮKassa
     yookassa_shop_id: str = ""
     yookassa_secret_key: str = ""
+    yookassa_fiscalization: bool = False   # True только когда «Мой налог» привязан к ЮKassa (иначе чеки вручную)
 
     # GitHub OAuth (вход + список репо)
     github_client_id: str = ""

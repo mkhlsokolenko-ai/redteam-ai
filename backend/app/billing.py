@@ -77,18 +77,18 @@ def topup(body: TopupRequest, db: DbSession = Depends(get_db), user: User = Depe
         "confirmation": {"type": "redirect", "return_url": f"{settings.base_url}/?topup=done"},
         "description": f"Пополнение баланса red-team.tech на {rub} ₽",
         "metadata": {"user_id": str(user.id)},
-        "receipt": {                                          # чек НПД (самозанятый)
+    }
+    # receipt — только если ЮKassa настроена на фискализацию (привязан «Мой налог»); иначе чеки вручную
+    if settings.yookassa_fiscalization:
+        payload["receipt"] = {
             "customer": {"email": user.email},
             "items": [{
                 "description": "Пополнение баланса red-team.tech",
                 "quantity": "1.00",
                 "amount": {"value": rub, "currency": "RUB"},
-                "vat_code": 1,                                # без НДС
-                "payment_subject": "service",
-                "payment_mode": "full_prepayment",
+                "vat_code": 1, "payment_subject": "service", "payment_mode": "full_prepayment",
             }],
-        },
-    }
+        }
     try:
         r = httpx.post(f"{YK_API}/payments", json=payload, auth=_yk_auth(),
                        headers={"Idempotence-Key": uuid.uuid4().hex}, timeout=20)
