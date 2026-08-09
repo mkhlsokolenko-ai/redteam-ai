@@ -88,9 +88,10 @@ def test_demo_scan_anonymous(client):
     assert d["grade"] and len(d["findings"]) >= 3
     f0 = d["findings"][0]                                       # первый фикс бесплатно
     assert f0["title"] and f0["paywalled"] is False and f0.get("fixCode") and f0.get("why")
-    assert "sink" not in f0                                     # сырой sink не отдаём
     f1 = d["findings"][1]                                       # остальные — под пейволом
-    assert f1["paywalled"] is True and "fixCode" not in f1
+    # цепочка-улика (sink/taint/why) видна всем, но фикс (poc/diff) под пейволом
+    assert f1["paywalled"] is True and "fixCode" not in f1 and "poc" not in f1
+    assert f1.get("sink") and f1.get("taint_path") and f1.get("why")
     assert d["summary"]["total"] == len(d["findings"])
 
 

@@ -54,10 +54,12 @@ class ScanRequest(BaseModel):
 
 
 def _demo_finding(f: dict, free: bool = False) -> dict:
-    """Находка демо-скана. free=True (первая) → показываем и фикс (why/poc/diff/промпт); иначе фикс под пейволом."""
+    """Находка демо-скана. Цепочка-улика (taint_path/sink/why) — всегда (наживка пейвола);
+    фикс (poc/diff/промпт) — только у первой бесплатной, остальным под пейволом."""
     d = {k: f[k] for k in ("cls", "group", "severity", "confidence", "title", "tags", "teaser", "file", "line")}
+    d |= {k: f.get(k) for k in ("sink", "taint_path", "attack_chain", "why")}   # evidence всем
     if free:
-        d |= {k: f[k] for k in ("why", "poc", "fixCode", "fixPrompt")}
+        d |= {k: f[k] for k in ("poc", "fixCode", "fixPrompt")}
         d["paywalled"] = False
     else:
         d["paywalled"] = True
@@ -102,13 +104,14 @@ def estimate(body: ScanRequest, user: User = Depends(current_user)):
 
 
 def _finding_public(f: Finding) -> dict:
-    """Находка для списка: фикс-детали (attack_chain/sink) скрыты за пейволом (S4)."""
+    """Находка для списка. Цепочка-улика (attack_chain/sink/taint_path/why) — всегда (наживка);
+    фикс (poc/diff/промпт) — только когда находка открыта (не за пейволом)."""
     d = {"id": f.id, "cls": f.cls, "group": f.group, "severity": f.severity,
          "confidence": f.confidence, "title": f.title, "tags": f.tags, "teaser": f.teaser,
-         "file": f.file, "line": f.line, "paywalled": f.paywalled}
+         "file": f.file, "line": f.line, "paywalled": f.paywalled,
+         "attack_chain": f.attack_chain, "sink": f.sink, "taint_path": f.taint_path, "why": f.why}
     if not f.paywalled:
-        d |= {"attack_chain": f.attack_chain, "sink": f.sink, "taint_path": f.taint_path,
-              "why": f.why, "poc": f.poc, "fixCode": f.fixCode, "fixPrompt": f.fixPrompt}
+        d |= {"poc": f.poc, "fixCode": f.fixCode, "fixPrompt": f.fixPrompt}
     return d
 
 

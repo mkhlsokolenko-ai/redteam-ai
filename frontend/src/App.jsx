@@ -59,28 +59,27 @@ export default function App() {
   React.useEffect(() => {
     (async () => {
       const url = new URL(window.location.href);
-      if (url.pathname === "/enter" && url.searchParams.get("token")) {
-        try {
-          await api.authVerify(url.searchParams.get("token"));
-          track("signup");
-          setScreen("repos");                    // после входа — сразу к репозиториям
-        } catch (e) {
-          setVerifyErr(e.message || "Ссылка недействительна или устарела");
-        }
+      const p = url.searchParams;
+      let postAuth = null;                       // куда вести ПОСЛЕ загрузки user
+
+      if (url.pathname === "/enter" && p.get("token")) {
+        try { await api.authVerify(p.get("token")); track("signup"); postAuth = "repos"; }
+        catch (e) { setVerifyErr(e.message || "Ссылка недействительна или устарела"); }
         window.history.replaceState({}, "", "/");
-      } else if (url.searchParams.get("github") === "connected") {
-        track("signup");
-        setScreen("repos");                      // после GitHub-входа — тоже к репозиториям
-        window.history.replaceState({}, "", "/");
-      } else if (url.searchParams.get("yandex") === "connected") {
-        track("signup");
-        setScreen("repos");                      // после Яндекс ID — тоже к репозиториям
-        window.history.replaceState({}, "", "/");
-      } else if (url.searchParams.get("topup") === "done") {
-        setScreen("account");                    // после оплаты — в кабинет (баланс обновится)
-        window.history.replaceState({}, "", "/");
+      } else if (p.get("github") === "connected") {
+        track("signup"); postAuth = "repos"; window.history.replaceState({}, "", "/");
+      } else if (p.get("yandex") === "connected") {
+        track("signup"); postAuth = "repos"; window.history.replaceState({}, "", "/");
+      } else if (p.get("topup") === "done") {
+        postAuth = "account"; window.history.replaceState({}, "", "/");
       }
-      try { setUser(await api.me()); } catch { setUser(null); }
+
+      // СНАЧАЛА грузим user, ПОТОМ ставим экран — иначе гард "repos && user" проваливался
+      let u = null;
+      try { u = await api.me(); } catch {}
+      setUser(u);
+      if (u && postAuth) setScreen(postAuth);    // вход/регистрация → сразу Мои репозитории
+      else if (postAuth === "repos" && !u) setScreen("auth");   // verify не удался → на вход
       setLoading(false);
     })();
   }, []);
