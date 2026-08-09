@@ -24,8 +24,17 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_pass: str = ""
-    mail_from: str = "noreply@redteam-ai.tech"
+    mail_from: str = "noreply@red-team.tech"
     magic_link_ttl_min: int = 15
+
+    # UniOne (Unisender) — транзакционная почта по HTTP-API (порт 443; SMTP на боксе заблокирован Timeweb)
+    unione_api_key: str = ""
+    unione_api_url: str = "https://eu1.unione.io"   # RU-аккаунт: https://go1.unisender.ru
+    unione_from_name: str = "red-team.tech"
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.unione_api_key or self.smtp_host)
 
     # ЮKassa (legacy — отключаем после запуска Robokassa)
     yookassa_shop_id: str = ""

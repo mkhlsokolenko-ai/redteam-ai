@@ -32,8 +32,8 @@ def _send_magic_link(email: str, link: str) -> None:
     """Брендовое письмо со ссылкой входа. Без SMTP — emails.send залогирует."""
     from . import emails
     emails.send_magic_link(email, link)
-    if not settings.smtp_host:
-        print(f"[magic-link] {email} -> {link}")   # dev/пока нет почтовика: ссылка в лог
+    if not settings.email_enabled:
+        print(f"[magic-link] {email} -> {link}")   # dev/пока не настроена почта: ссылка в лог
 
 
 class AuthRequest(BaseModel):

@@ -1,11 +1,14 @@
-"""Письма red-team.tech: брендовые HTML-шаблоны + отправка через SMTP.
+"""Письма red-team.tech: брендовые HTML-шаблоны + отправка.
 
-Без SMTP (dev / пока нет почтового сервера) — письмо логируется в консоль.
+Транспорт (по приоритету): UniOne HTTP-API (порт 443 — обходит блок SMTP у Timeweb) →
+SMTP (если задан) → лог в консоль (dev/пока не настроено).
 Шаблоны: magic-link (вход/регистрация), пополнение баланса, предупреждение о низком балансе.
 """
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+
+import httpx
 
 from .config import settings
 
@@ -31,15 +34,42 @@ def _wrap(title: str, body: str, cta_text: str = "", cta_url: str = "") -> str:
 
 
 def send(to: str, subject: str, html: str) -> None:
-    """Отправить письмо. Без SMTP_HOST — залогировать (dev/пока нет почтовика)."""
-    if not settings.smtp_host:
+    """Отправить письмо: UniOne HTTP-API → SMTP → лог."""
+    if settings.unione_api_key:
+        _send_unione(to, subject, html)
+    elif settings.smtp_host:
+        _send_smtp(to, subject, html)
+    else:
         print(f"[email → {to}] {subject}\n{html[:300]}...")
-        return
+
+
+def _send_unione(to: str, subject: str, html: str) -> None:
+    """Транзакционное письмо через UniOne (Unisender). HTTP по 443."""
+    payload = {"message": {
+        "recipients": [{"email": to}],
+        "subject": subject,
+        "from_email": settings.mail_from,
+        "from_name": settings.unione_from_name,
+        "body": {"html": html},
+        "track_links": 0, "track_read": 0,
+    }}
+    url = settings.unione_api_url.rstrip("/") + "/en/transactional/api/v1/email/send.json"
+    r = httpx.post(url, json=payload, timeout=20,
+                   headers={"X-API-KEY": settings.unione_api_key, "Content-Type": "application/json"})
+    r.raise_for_status()
+    data = r.json()
+    if data.get("status") != "success":
+        raise RuntimeError(f"UniOne error: {data}")
+
+
+def _send_smtp(to: str, subject: str, html: str) -> None:
     msg = MIMEMultipart("alternative")
     msg["Subject"], msg["From"], msg["To"] = subject, settings.mail_from, to
     msg.attach(MIMEText(html, "html", "utf-8"))
     with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=20) as s:
-        s.starttls()
+        s.ehlo()
+        if s.has_extn("starttls"):                 # STARTTLS только если сервер его предлагает
+            s.starttls(); s.ehlo()
         if settings.smtp_user:
             s.login(settings.smtp_user, settings.smtp_pass)
         s.sendmail(settings.mail_from, [to], msg.as_string())
