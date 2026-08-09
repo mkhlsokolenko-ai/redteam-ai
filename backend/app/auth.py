@@ -29,11 +29,11 @@ def _hash(token: str) -> str:
 
 
 def _send_magic_link(email: str, link: str) -> None:
-    """Отправка письма. Без SMTP — логируем (dev). SMTP-доставку добьём в Фазе 3."""
-    if settings.smtp_host:
-        # TODO Фаза 3: реальная отправка через SMTP
-        pass
-    print(f"[magic-link] {email} -> {link}")
+    """Брендовое письмо со ссылкой входа. Без SMTP — emails.send залогирует."""
+    from . import emails
+    emails.send_magic_link(email, link)
+    if not settings.smtp_host:
+        print(f"[magic-link] {email} -> {link}")   # dev/пока нет почтовика: ссылка в лог
 
 
 class AuthRequest(BaseModel):

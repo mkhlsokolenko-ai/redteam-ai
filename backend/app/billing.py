@@ -112,6 +112,9 @@ async def webhook(request: Request, db: DbSession = Depends(get_db)):
         ledger.apply(db, user, pay.amount_kopecks, reason="topup", ref=pid)
         pay.status = "succeeded"; pay.captured_at = utcnow()
         db.commit()
+        from . import emails
+        try: emails.send_topup_success(user.email, pay.amount_kopecks, user.balance_kopecks)
+        except Exception: pass
     elif status == "canceled":
         pay.status = "canceled"; db.commit()
     return {"ok": True}

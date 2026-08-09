@@ -19,9 +19,11 @@ from .models import Finding, Scan, User, utcnow
 router = APIRouter(prefix="/scans", tags=["scans"])
 
 
-def scan_cost_kopecks(loc: int) -> int:
-    """Тариф тщательного скана: 1₽ за 100 строк, минимум 150₽ (модель из дизайна b2c/Pricing)."""
-    by_volume = math.ceil(loc / 100) * settings.price_kopecks_per_100loc
+def scan_cost_kopecks(loc: int, tier: str = "thorough") -> int:
+    """Тариф по объёму и тиру: быстрый 1₽/100 строк, тщательный 3₽/100 строк, минимум 150₽."""
+    rate = (settings.price_kopecks_per_100loc_fast if tier == "fast"
+            else settings.price_kopecks_per_100loc_thorough)
+    by_volume = math.ceil(loc / 100) * rate
     return max(settings.min_scan_kopecks, by_volume)
 
 
@@ -74,7 +76,7 @@ def demo_scan(body: ScanRequest):
 def estimate(body: ScanRequest, user: User = Depends(current_user)):
     """Pre-scan квота (design S1): объём → стоимость → хватает ли баланса."""
     loc = gpu_client.estimate_loc(body.repo_url)
-    cost = scan_cost_kopecks(loc)
+    cost = scan_cost_kopecks(loc, body.tier)
     return {
         "repo_url": body.repo_url, "loc": loc, "tier": body.tier,
         "cost_kopecks": cost, "balance_kopecks": user.balance_kopecks,
@@ -99,7 +101,7 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
                 user: User = Depends(current_user)):
     """Запустить скан: оценка → гейт баланса → списание → каскад → находки."""
     loc = gpu_client.estimate_loc(body.repo_url)
-    cost = scan_cost_kopecks(loc)
+    cost = scan_cost_kopecks(loc, body.tier)
 
     scan = Scan(user_id=user.id, repo_url=body.repo_url, loc=loc, tier=body.tier,
                 cost_kopecks=cost, status="running", started_at=utcnow())
@@ -123,6 +125,12 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
     scan.finished_at = utcnow()
     db.commit()
     db.refresh(scan)
+
+    # предупреждение о низком балансе (< минимума на скан)
+    if user.balance_kopecks < settings.min_scan_kopecks:
+        from . import emails
+        try: emails.send_low_balance(user.email, user.balance_kopecks)
+        except Exception: pass
 
     return {"id": scan.id, "status": scan.status, "grade": scan.grade,
             "loc": scan.loc, "cost_kopecks": scan.cost_kopecks,

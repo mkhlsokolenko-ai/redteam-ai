@@ -56,7 +56,7 @@ def test_scan_requires_balance(client):
 def test_full_scan_flow(client):
     _login(client)
     repo = "https://github.com/acme/app"
-    client.post("/billing/dev/credit", json={"amount_kopecks": 50000})
+    client.post("/billing/dev/credit", json={"amount_kopecks": 300000})
     r = client.post("/scans", json={"repo_url": repo, "tier": "thorough"})
     assert r.status_code == 200
     sc = r.json()
@@ -64,7 +64,7 @@ def test_full_scan_flow(client):
     # владелец оплатил → фиксы открыты
     assert sc["findings"][0]["paywalled"] is False and sc["findings"][0].get("fixCode")
     # списание
-    assert sc["balance_kopecks"] == 50000 - sc["cost_kopecks"]
+    assert sc["balance_kopecks"] == 300000 - sc["cost_kopecks"]
     assert client.get("/billing/balance").json()["balance_kopecks"] == sc["balance_kopecks"]
     # отчёт скачивается
     rep = client.get(f"/scans/{sc['id']}/report")
@@ -108,7 +108,7 @@ def test_domain_verify_flow(client):
 
 def test_topup_requires_yookassa_keys(client):
     _login(client)
-    r = client.post("/billing/topup", json={"amount_kopecks": 50000})
+    r = client.post("/billing/topup", json={"amount_kopecks": 300000})
     assert r.status_code == 503                              # ключи ЮKassa не заданы в тесте
     assert client.post("/billing/topup", json={"amount_kopecks": 5000}).status_code == 422  # < мин 100₽
 
@@ -125,7 +125,7 @@ def test_domains_require_auth(client):
 
 def test_scan_isolation_between_users(client):
     _login(client, "a@e.com")
-    client.post("/billing/dev/credit", json={"amount_kopecks": 50000})
+    client.post("/billing/dev/credit", json={"amount_kopecks": 300000})
     sid = client.post("/scans", json={"repo_url": "https://github.com/a/b"}).json()["id"]
     client.post("/auth/logout")
     _login(client, "b@e.com")

@@ -11,9 +11,10 @@ class Settings(BaseSettings):
     redis_url: str = ""                    # redis://redis:6379/0 (кэш + очередь сканов)
     base_url: str = "http://localhost:8080"
 
-    # Тариф тщательного скана (модель из дизайна b2c/Pricing): 1₽ за 100 строк, мин 150₽
-    price_kopecks_per_100loc: int = 100    # 1₽ = 100 копеек за 100 строк
-    min_scan_kopecks: int = 15000          # мин 150₽
+    # Тариф по тиру (все сканы платные): быстрый 1₽/100 строк, тщательный 3₽/100 строк
+    price_kopecks_per_100loc_fast: int = 100       # 1₽ за 100 строк
+    price_kopecks_per_100loc_thorough: int = 300   # 3₽ за 100 строк
+    min_scan_kopecks: int = 15000                  # мин 150₽ за прогон
 
     # Auth / почта
     smtp_host: str = ""
