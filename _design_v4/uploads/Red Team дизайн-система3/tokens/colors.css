@@ -1,0 +1,75 @@
+:root {
+  /* ── Surfaces (Linear-референс: тьма как подложка) ── */
+  --bg-0: #08090A;            /* void — канва страницы */
+  --bg-1: #0F1011;            /* carbon — карточки, панели, навбар */
+  --bg-2: #161718;            /* obsidian — приподнятые поверхности, hover-строки */
+  --bg-inset: #0B0C0D;        /* код, well-блоки */
+  --surface-page: var(--bg-0);
+  --surface-panel: var(--bg-1);
+  --surface-raised: var(--bg-2);
+  --surface-code: var(--bg-inset);
+
+  /* ── Text ── */
+  --text-1: #FFFFFF;          /* заголовки, максимальный контраст */
+  --text-body: #D0D6E0;       /* body-копия (mist) */
+  --text-2: #8A8F98;          /* вторичный текст, метаданные (fog) */
+  --text-3: #62666D;          /* третичный, disabled (ash) */
+  --text-muted: var(--text-2);
+  --text-faint: var(--text-3);
+  --text-on-accent: #FFFFFF;
+
+  /* ── Borders: структуру несут hairline, не тени ── */
+  --border-1: #23252A;        /* graphite — базовая линия */
+  --border-2: #383B3F;        /* smoke — hover, разделители секций */
+  --border-focus: var(--accent);
+
+  /* ── Brand accent: единственный хроматический элемент действия ── */
+  --accent: #EF1735;
+  --accent-hover: #FF3B54;
+  --accent-press: #C9102A;
+  --accent-bg: rgba(239, 23, 53, 0.12);
+  --accent-border: rgba(239, 23, 53, 0.38);
+  --accent-glow: rgba(239, 23, 53, 0.22);
+
+  /* ── Severity ── */
+  --sev-critical: #EB5757;
+  --sev-critical-bg: rgba(235, 87, 87, 0.12);
+  --sev-high: #F2994A;
+  --sev-high-bg: rgba(242, 153, 74, 0.12);
+  --sev-medium: #E4F222;
+  --sev-medium-bg: rgba(228, 242, 34, 0.10);
+  --sev-low: #27A644;
+  --sev-low-bg: rgba(39, 166, 68, 0.12);
+  --safe: var(--sev-low);
+  --safe-bg: var(--sev-low-bg);
+
+  /* ── Confidence (verdict) ── */
+  --confirm: #27A644;                       /* ✓ EXPLOITABLE подтверждено */
+  --confirm-bg: rgba(39, 166, 68, 0.12);
+  --uncertain: #E4F222;                     /* ⚠ требует проверки */
+  --uncertain-bg: rgba(228, 242, 34, 0.10);
+
+  /* ── Diff / code ── */
+  --diff-add: #27A644;
+  --diff-add-bg: rgba(39, 166, 68, 0.10);
+  --diff-del: #EB5757;
+  --diff-del-bg: rgba(235, 87, 87, 0.10);
+
+  /* ── Figure on dark ground (Factory-приём): светлая карточка под главный артефакт ── */
+  --figure-bg: #EEEEEE;
+  --figure-bg-2: #E2E2E2;      /* вложенные блоки внутри светлой карточки */
+  --figure-text: #101010;
+  --figure-text-2: #4D4947;
+  --figure-border: rgba(16, 16, 16, 0.14);
+
+  /* ── Live-состояния (и только они) ── */
+  --signal: #EE6018;           /* пульс активного скана, live-индикатор */
+
+  /* ── Вспомогательные хроматические заливки (только теги/бейджи) ── */
+  --tag-violet: #6366F1;
+  --tag-teal: #02B8CC;
+
+  --overlay: rgba(8, 9, 10, 0.72);
+  --link: var(--text-body);
+  --link-hover: var(--text-1);
+}

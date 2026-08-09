@@ -114,3 +114,6 @@ data/ab_test/*_verdicts*.json
 # Транзитные per-class рабочие папки консенсус-роутера (wide/conf сырьё) — регенерируются;
 # консенсус-РЕЗУЛЬТАТ сохранён в consensus_bank.jsonl + _diag_recovery.jsonl
 data/distill/_route_*/
+
+# Обучающий сет v31 — скрапнутый код чужих репо, вне git (как data/training/)
+data/training_v31/

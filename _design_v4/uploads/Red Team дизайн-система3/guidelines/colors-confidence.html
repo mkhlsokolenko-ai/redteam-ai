@@ -1,0 +1,14 @@
+<!-- @dsCard group="Colors" viewport="700x130" subtitle="Confidence-слой: FP скрыты вовсе" name="Confidence" -->
+<link rel="stylesheet" href="../styles.css">
+<style>body{margin:0;background:var(--bg-0);color:var(--text-1);font-family:var(--font-ui);padding:20px;display:flex;align-items:center;min-height:110px;box-sizing:border-box}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;width:100%}
+.sw{display:flex;flex-direction:column;gap:6px}
+.chip{width:88px;height:56px;border-radius:var(--radius-s);border:1px solid var(--border-1)}
+.lab{font-family:var(--font-mono);font-size:10.5px;color:var(--text-2)}
+.val{font-family:var(--font-mono);font-size:10px;color:var(--text-3)}
+</style>
+<div class="row" style="gap:16px">
+<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--radius-pill);background:var(--confirm-bg);color:var(--confirm);font-family:var(--font-mono);font-size:12px;font-weight: 510">✓ подтверждено</span>
+<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--radius-pill);background:var(--uncertain-bg);color:var(--uncertain);font-family:var(--font-mono);font-size:12px;font-weight: 510">⚠ требует проверки</span>
+<span class="val" style="font-size:11px">verdict REAL → ✓ · UNCERTAIN → ⚠ · FP не показываем</span>
+</div>

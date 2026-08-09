@@ -1,0 +1,29 @@
+<!-- @dsCard group="Components" viewport="700x250" name="Badges — Severity, Confidence, Grade, Tags, Chips" subtitle="Семантические бейджи" -->
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0;background:var(--bg-0);color:var(--text-1);font-family:var(--font-ui);padding:20px;display:flex;flex-direction:column;gap:14px}
+.r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--radius-pill);font: 510 12px var(--font-mono)}
+.dot{width:6px;height:6px;border-radius:99px}
+.tag{padding:2px 8px;border-radius:var(--radius-s);border:1px solid var(--border-1);background:var(--bg-2);color:var(--text-2);font:500 11px var(--font-mono)}
+.chip{padding:6px 14px;border-radius:var(--radius-pill);border:1px solid var(--border-1);color:var(--text-2);font:500 13px var(--font-ui);background:transparent}
+.gr{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:var(--radius-s);font: 590 17px var(--font-mono)}
+</style>
+<div class="r">
+<span class="pill" style="background:var(--sev-critical-bg);color:var(--sev-critical)"><span class="dot" style="background:var(--sev-critical)"></span>2 critical</span>
+<span class="pill" style="background:var(--sev-high-bg);color:var(--sev-high)"><span class="dot" style="background:var(--sev-high)"></span>7 high</span>
+<span class="pill" style="background:var(--sev-medium-bg);color:var(--sev-medium)"><span class="dot" style="background:var(--sev-medium)"></span>5 medium</span>
+<span class="pill" style="background:var(--sev-low-bg);color:var(--sev-low)"><span class="dot" style="background:var(--sev-low)"></span>low</span>
+</div>
+<div class="r">
+<span class="pill" style="background:var(--confirm-bg);color:var(--confirm)">✓ подтверждено</span>
+<span class="pill" style="background:var(--uncertain-bg);color:var(--uncertain)">⚠ требует проверки</span>
+<span class="gr" style="border:1px solid var(--sev-low);color:var(--sev-low)">A</span>
+<span class="gr" style="border:1px solid var(--sev-medium);color:var(--sev-medium)">C</span>
+<span class="gr" style="border:1px solid var(--sev-critical);color:var(--sev-critical)">F</span>
+</div>
+<div class="r"><span class="tag">OWASP A01</span><span class="tag">CWE-284</span><span class="tag">OWASP LLM08</span><span class="tag">ATLAS AML.T0024</span><span class="tag">CAPEC-1</span></div>
+<div class="r">
+<span class="chip" style="border-color:var(--accent-border);background:var(--accent-bg);color:var(--accent)">Все</span>
+<span class="chip">Access</span><span class="chip">Config</span><span class="chip">Egress</span><span class="chip">LLM/Agent</span>
+<span class="chip">Supabase</span><span class="chip">Next.js</span><span class="chip">RAG/LLM</span>
+</div>

@@ -1,0 +1,28 @@
+<!-- @dsCard group="Components" viewport="700x290" name="Forms — Button & Input" subtitle="Кнопки и поля" -->
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0;background:var(--bg-0);color:var(--text-1);font-family:var(--font-ui);padding:20px;display:flex;flex-direction:column;gap:16px}
+.r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;font: 510 14px var(--font-ui);border-radius:var(--radius-m);border:1px solid transparent;cursor:pointer}
+</style>
+<div class="r">
+<button class="btn" style="background:var(--accent);color:#fff;height:44px;padding:0 20px;font-size:15px">Скан ▶</button>
+<button class="btn" style="background:var(--accent);color:#fff">Пополнить и открыть</button>
+<button class="btn" style="background:var(--bg-2);color:var(--text-1);border-color:var(--border-2)">Скачать отчёт</button>
+<button class="btn" style="background:transparent;color:var(--text-2)">Отмена</button>
+<button class="btn" style="background:var(--sev-critical);color:#fff">Удалить</button>
+<button class="btn" style="background:var(--accent);color:#fff;opacity:.45;cursor:not-allowed">Disabled</button>
+</div>
+<div class="r" style="align-items:flex-start">
+<div style="flex:1;min-width:280px">
+<div style="display:flex;align-items:center;gap:8px;background:var(--bg-inset);border:1px solid var(--border-2);border-radius:var(--radius-m);padding:0 14px;height:44px">
+<input style="flex:1;background:transparent;border:none;outline:none;color:var(--text-1);font:400 13px var(--font-mono)" placeholder="github.com/user/repo">
+</div>
+<div style="font-size:12.5px;color:var(--text-3);margin-top:6px">только публичный репозиторий · без регистрации</div>
+</div>
+<div style="flex:1;min-width:240px">
+<div style="display:flex;align-items:center;gap:8px;background:var(--bg-inset);border:1px solid var(--sev-critical);border-radius:var(--radius-m);padding:0 14px;height:44px">
+<input style="flex:1;background:transparent;border:none;outline:none;color:var(--text-1);font:400 13px var(--font-mono)" value="github.com/acme/private-api">
+</div>
+<div style="font-size:12.5px;color:var(--sev-critical);margin-top:6px">Приватный репо — подключи GitHub или on-prem</div>
+</div>
+</div>

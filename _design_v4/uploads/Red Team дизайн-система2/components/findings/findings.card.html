@@ -1,0 +1,23 @@
+<!-- @dsCard group="Components" viewport="700x270" name="FindingRow" subtitle="Строка находки — ядро S3" -->
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0;background:var(--bg-0);color:var(--text-1);font-family:var(--font-ui);padding:20px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:14px;align-items:flex-start;padding:14px 18px;background:var(--bg-1);border:1px solid var(--border-1);border-radius:var(--radius-l)}
+.dot{width:8px;height:8px;border-radius:99px;margin-top:7px;flex:none}
+.t{font: 510 15px var(--font-ui)}
+.f{font:12.5px var(--font-mono);color:var(--text-2)}
+.tag{padding:2px 8px;border-radius:var(--radius-s);border:1px solid var(--border-1);background:var(--bg-2);color:var(--text-2);font:500 11px var(--font-mono)}
+.cb{display:inline-flex;padding:3px 8px;border-radius:999px;font: 510 12px var(--font-mono)}
+</style>
+<div class="row"><span class="dot" style="background:var(--sev-critical)"></span>
+<div style="flex:1;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;gap:10px;align-items:center"><span class="t" style="flex:1">Broken access control — admin-эндпоинт без auth</span><span class="cb" style="background:var(--confirm-bg);color:var(--confirm)">✓</span></div>
+<span class="f">app/api/admin/analytics/route.ts:8</span>
+<span style="font:13.5px var(--font-ui);color:var(--text-2)">Любой получает все данные мимо RLS.</span>
+<div style="display:flex;gap:6px;align-items:center"><span class="tag">OWASP A01</span><span class="tag">CWE-284</span><span style="margin-left:auto;color:var(--accent);font: 510 13px var(--font-ui)">Показать фикс</span></div>
+</div></div>
+<div class="row"><span class="dot" style="background:var(--sev-medium)"></span>
+<div style="flex:1;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;gap:10px;align-items:center"><span class="t" style="flex:1">service_role в клиентском бандле</span><span class="cb" style="background:var(--uncertain-bg);color:var(--uncertain)">⚠</span></div>
+<span class="f">lib/supabase/client.ts:3</span>
+<div style="display:flex;gap:6px;align-items:center"><span class="tag">OWASP A05</span><span class="tag">CWE-522</span><span style="margin-left:auto;color:var(--accent);font: 510 13px var(--font-ui)">Показать фикс</span></div>
+</div></div>

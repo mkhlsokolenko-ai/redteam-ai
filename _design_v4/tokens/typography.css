@@ -1,0 +1,35 @@
+:root {
+  /* ── Families ── */
+  --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* ── Scale (Linear-референс) ── */
+  --fs-micro: 10px;    /* микролейблы */
+  --fs-label: 12px;    /* лейблы, теги */
+  --fs-small: 13px;    /* caption, мета, пути */
+  --fs-body: 14px;     /* UI-текст по умолчанию */
+  --fs-lead: 16px;     /* body-копия */
+  --fs-h3: 20px;       /* заголовки карточек */
+  --fs-h2: 24px;       /* заголовки секций */
+  --fs-h1: 32px;       /* заголовки страниц */
+  --fs-hero: 64px;     /* hero */
+  --fs-counter: 40px;  /* счётчики, KPI */
+
+  /* ── Weights: потолок 590, без bold ── */
+  --fw-light: 300;
+  --fw-regular: 400;
+  --fw-medium: 510;    /* кнопки, акцентные лейблы */
+  --fw-semibold: 590;  /* максимум в системе */
+
+  /* ── Leading ── */
+  --lh-tight: 1.0;     /* hero, счётчики */
+  --lh-heading: 1.2;
+  --lh-body: 1.5;
+  --lh-code: 1.6;
+
+  /* ── Tracking: тесно на крупном ── */
+  --ls-hero: -0.022em;
+  --ls-heading: -0.012em;
+  --ls-body: -0.011em;
+  --ls-caps: 0.06em;
+}

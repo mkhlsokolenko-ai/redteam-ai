@@ -1,0 +1,43 @@
+<!-- @dsCard group="App UI Kit" viewport="1440x900" subtitle="Единый B2C-прототип: воронка + личный кабинет" name="red-team.tech · B2C" -->
+<!-- @startingPoint section="Red Team AI" subtitle="Self-serve: скан → находки → фикс → мониторинг" viewport="1440x900" -->
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>red-team.tech</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg-0); color: var(--text-body); font-family: var(--font-ui); }
+  a { color: var(--text-body); text-decoration: none; }
+  a:hover { color: var(--text-1); }
+  ::placeholder { color: var(--text-3); }
+  @keyframes rt-spin { to { transform: rotate(360deg); } }
+  @keyframes rt-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes rt-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.35 } }
+</style>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(async () => {
+  const files = ["../app/ui.jsx", "data.jsx", "parts.jsx", "Public.jsx", "Finding.jsx", "BlackBox.jsx",
+    "Account.jsx", "Report.jsx", "Pricing.jsx", "RepoDetail.jsx", "Legal.jsx", "Method.jsx", "App.jsx"];
+  try {
+    for (const f of files) {
+      const src = await (await fetch(f, { cache: "no-store" })).text();
+      const js = Babel.transform(src, { presets: [["react", { runtime: "classic" }]], filename: f }).code;
+      (0, eval)(js);
+    }
+  } catch (e) {
+    document.getElementById("root").innerHTML = '<pre style="color:#EB5757;padding:24px;font-family:monospace">' + String(e) + "</pre>";
+    console.error(e);
+  }
+})();
+</script>
+</body>
+</html>
