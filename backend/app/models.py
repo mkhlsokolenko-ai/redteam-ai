@@ -77,6 +77,29 @@ class Payment(Base):
     captured_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class Domain(Base):
+    """Подтверждённый домен для black-box (docs/DOMAIN-AUTH-FLOW.md).
+    verified (контроль над доменом) + roe_consent (явное согласие) = авторизован для живого скана."""
+    __tablename__ = "domains"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    domain: Mapped[str] = mapped_column(String(253), index=True)
+    method: Mapped[str] = mapped_column(String(8), default="dns-txt")     # dns-txt | file
+    token: Mapped[str] = mapped_column(String(48))                       # red-team-verify=<token>
+    status: Mapped[str] = mapped_column(String(12), default="pending")   # pending|verified|failed|expired
+    rdap_registrant: Mapped[str | None] = mapped_column(String(256), nullable=True)  # бонус-сигнал
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_reverify_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    roe_consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    roe_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    roe_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    @property
+    def authorized(self) -> bool:
+        return self.status == "verified" and self.roe_consent_at is not None
+
+
 class Scan(Base):
     __tablename__ = "scans"
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -3,7 +3,7 @@ red-team.tech {
 	encode gzip
 
 	# API → backend
-	@api path /auth/* /scans/* /billing/* /health
+	@api path /auth/* /scans/* /billing/* /domains /domains/* /health
 	handle @api {
 		reverse_proxy backend:8080
 	}

@@ -8,5 +8,6 @@ alembic==1.14.0               # миграции
 python-multipart==0.0.20
 httpx==0.28.1                 # ЮKassa API + GPU-воркер
 itsdangerous==2.2.0           # подписанные magic-link токены
+dnspython==2.7.0              # DNS-TXT проверка владения доменом
 redis==5.2.1                  # очередь сканов (Фаза 1)
 arq==0.26.3                   # async worker

@@ -83,6 +83,31 @@ def test_demo_scan_anonymous(client):
     assert d["summary"]["total"] == len(d["findings"])
 
 
+def test_domain_verify_flow(client):
+    _login(client)
+    # добавить домен → токен + инструкции
+    r = client.post("/domains", json={"domain": "https://Example.COM/path", "method": "dns-txt"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["domain"] == "example.com" and d["status"] == "pending"
+    assert d["dns_txt"]["value"].startswith("red-team-verify=") and d["authorized"] is False
+    did = d["id"]
+    # согласие до верификации → 400
+    assert client.post(f"/domains/{did}/consent", json={"agree": True}).status_code == 400
+    # верификация несуществующей записи → failed (реальный DNS не найдёт токен)
+    v = client.post(f"/domains/{did}/verify")
+    assert v.status_code == 200 and v.json()["status"] == "failed" and v.json()["authorized"] is False
+    # невалидный домен → 422
+    assert client.post("/domains", json={"domain": "not a domain"}).status_code == 422
+    # список
+    assert len(client.get("/domains").json()) == 1
+
+
+def test_domains_require_auth(client):
+    assert client.get("/domains").status_code == 401
+    assert client.post("/domains", json={"domain": "example.com"}).status_code == 401
+
+
 def test_scan_isolation_between_users(client):
     _login(client, "a@e.com")
     client.post("/billing/dev/credit", json={"amount_kopecks": 50000})
