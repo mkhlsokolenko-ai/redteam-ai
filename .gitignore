@@ -117,3 +117,8 @@ data/distill/_route_*/
 
 # Обучающий сет v31 — скрапнутый код чужих репо, вне git (как data/training/)
 data/training_v31/
+# Крупные distill-пулы (>50МБ) — регенерируемые промежуточные артефакты, вне git (лимит GitHub 100МБ)
+data/distill/candidates_ring1.jsonl
+data/distill/gpt_target.jsonl
+data/distill/broaden_target.jsonl
+data/distill/round2_target.jsonl
