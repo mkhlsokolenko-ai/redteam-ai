@@ -9,7 +9,7 @@ from fastapi import FastAPI
 
 from .config import settings
 from .db import init_db
-from . import auth, billing, scans, domains, github, repos
+from . import auth, billing, robokassa, scans, domains, github, repos
 
 
 @asynccontextmanager
@@ -23,6 +23,7 @@ app = FastAPI(title="RedTeam API", version="0.0.1", lifespan=lifespan)
 
 app.include_router(auth.router)
 app.include_router(billing.router)
+app.include_router(robokassa.router)
 app.include_router(scans.router)
 app.include_router(domains.router)
 app.include_router(github.router)

@@ -69,7 +69,12 @@ class TopupRequest(BaseModel):
 
 @router.post("/topup")
 def topup(body: TopupRequest, db: DbSession = Depends(get_db), user: User = Depends(current_user)):
-    """Создать платёж ЮKassa на пополнение баланса. Возвращает confirmation_url."""
+    """Создать платёж на пополнение баланса. Диспетчер: Robokassa (если настроена) иначе ЮKassa.
+    Возвращает confirmation_url — фронт редиректит на оплату."""
+    if settings.payment_provider == "robokassa":
+        from . import robokassa
+        return robokassa.create_topup(db, user, body.amount_kopecks)
+    # ── ЮKassa (переходный период, до отключения) ──
     rub = f"{body.amount_kopecks / 100:.2f}"
     payload = {
         "amount": {"value": rub, "currency": "RUB"},

@@ -113,6 +113,41 @@ def test_topup_requires_yookassa_keys(client):
     assert client.post("/billing/topup", json={"amount_kopecks": 5000}).status_code == 422  # < мин 100₽
 
 
+def test_robokassa_topup_and_result(client, monkeypatch):
+    import hashlib
+    from app.config import settings as st
+    md5 = lambda s: hashlib.md5(s.encode()).hexdigest()
+    monkeypatch.setattr(st, "robokassa_merchant_login", "rt_shop")
+    monkeypatch.setattr(st, "robokassa_password1", "p1")
+    monkeypatch.setattr(st, "robokassa_password2", "p2")
+    monkeypatch.setattr(st, "robokassa_fiscalization", False)   # без Receipt — подпись проще
+    assert st.payment_provider == "robokassa"
+    _login(client)
+    # /billing/topup диспетчеризует на Robokassa
+    r = client.post("/billing/topup", json={"amount_kopecks": 300000})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    inv = j["payment_id"]
+    url = j["confirmation_url"]
+    assert "auth.robokassa.ru" in url and f"InvId={inv}" in url and "OutSum=3000.00" in url
+    assert md5(f"rt_shop:3000.00:{inv}:p1") in url            # подпись запроса верна
+    # ResultURL с верной подписью Password2 → зачисление, ответ OK{InvId}
+    rsig = md5(f"3000.00:{inv}:p2")
+    res = client.post("/billing/robokassa/result",
+                      data={"OutSum": "3000.00", "InvId": str(inv), "SignatureValue": rsig})
+    assert res.status_code == 200 and res.text == f"OK{inv}"
+    assert client.get("/billing/balance").json()["balance_kopecks"] == 300000
+    # идемпотентность: повторный ResultURL не задваивает баланс
+    res2 = client.post("/billing/robokassa/result",
+                       data={"OutSum": "3000.00", "InvId": str(inv), "SignatureValue": rsig})
+    assert res2.text == f"OK{inv}"
+    assert client.get("/billing/balance").json()["balance_kopecks"] == 300000
+    # неверная подпись → 400, баланс не трогаем
+    bad = client.post("/billing/robokassa/result",
+                      data={"OutSum": "3000.00", "InvId": str(inv), "SignatureValue": "deadbeef"})
+    assert bad.status_code == 400
+
+
 def test_webhook_idempotent_unknown(client):
     r = client.post("/billing/webhook", json={"object": {"id": "pay_nonexistent"}})
     assert r.status_code == 200 and r.json()["ok"] is True   # неизвестный платёж — ok, без зачисления

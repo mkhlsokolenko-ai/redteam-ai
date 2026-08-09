@@ -27,10 +27,24 @@ class Settings(BaseSettings):
     mail_from: str = "noreply@redteam-ai.tech"
     magic_link_ttl_min: int = 15
 
-    # ЮKassa
+    # ЮKassa (legacy — отключаем после запуска Robokassa)
     yookassa_shop_id: str = ""
     yookassa_secret_key: str = ""
     yookassa_fiscalization: bool = False   # True только когда «Мой налог» привязан к ЮKassa (иначе чеки вручную)
+
+    # Robokassa (основная платёжка: СБП/карты + авточек НПД «Робочеки СМЗ» → Мой налог)
+    robokassa_merchant_login: str = ""
+    robokassa_password1: str = ""          # для подписи запроса на оплату
+    robokassa_password2: str = ""          # для проверки подписи ResultURL
+    robokassa_is_test: bool = False        # тестовый контур Robokassa
+    robokassa_fiscalization: bool = True   # слать Receipt (Робочеки СМЗ) — авточек в «Мой налог»
+
+    @property
+    def payment_provider(self) -> str:
+        """Активная платёжка: robokassa, если настроена; иначе yookassa (переходный период)."""
+        if self.robokassa_merchant_login and self.robokassa_password1:
+            return "robokassa"
+        return "yookassa"
 
     # GitHub OAuth (вход + список репо)
     github_client_id: str = ""
