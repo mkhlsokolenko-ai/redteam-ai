@@ -70,7 +70,11 @@ export default function Results({ result, onNewScan, onAuth, onOpenFinding }) {
         </div>
 
         <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
-          <Button onClick={onAuth}>🔓 Открыть фиксы</Button>
+          {result.id ? (
+            <Button onClick={() => window.open(`/scans/${result.id}/report`, "_blank")}>⬇ Скачать отчёт</Button>
+          ) : (
+            <Button onClick={onAuth}>🔓 Открыть фиксы</Button>
+          )}
           <Button variant="secondary" onClick={onNewScan}>Новый скан</Button>
         </div>
       </div>

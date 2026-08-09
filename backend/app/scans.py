@@ -2,9 +2,10 @@
 
 Фаза 0: каскад = мок (gpu_client). Очередь Redis/worker — Фаза 1; сейчас синхронно.
 """
+import html as _html
 import math
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
@@ -113,10 +114,10 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
             "error": "insufficient_funds", "cost_kopecks": cost,
             "balance_kopecks": e.have, "topup_needed_kopecks": e.need - e.have})
 
-    # Фаза 0: синхронный мок. Фаза 1: задача в Redis → воркер → статусы для S2.
     result = gpu_client.run_scan(body.repo_url, body.tier, loc)
     for f in result["findings"]:
-        db.add(Finding(scan_id=scan.id, **f))
+        # владелец оплатил тщательный скан → фиксы открыты
+        db.add(Finding(scan_id=scan.id, **{**f, "paywalled": False}))
     scan.status = "done"
     scan.grade = result["grade"]
     scan.finished_at = utcnow()
@@ -145,3 +146,50 @@ def get_scan(scan_id: int, db: DbSession = Depends(get_db), user: User = Depends
     return {"id": scan.id, "repo_url": scan.repo_url, "status": scan.status,
             "grade": scan.grade, "loc": scan.loc, "cost_kopecks": scan.cost_kopecks,
             "findings": [_finding_public(f) for f in scan.findings]}
+
+
+def _e(s) -> str:
+    return _html.escape(str(s or ""))
+
+
+def _render_report(scan: Scan) -> str:
+    """Самодостаточный HTML-отчёт (для скачивания)."""
+    rows = ""
+    for i, f in enumerate(scan.findings, 1):
+        fix = ""
+        if not f.paywalled:
+            fix = (f"<div class=cap>Как эксплуатируется</div><pre>{_e(f.poc)}</pre>"
+                   f"<div class=cap>Фикс (diff)</div><pre class=add>{_e(f.fixCode)}</pre>"
+                   f"<div class=cap>Промпт для Cursor</div><pre>«{_e(f.fixPrompt)}»</pre>")
+        rows += (f"<div class=finding><div class=fh><span class='dot {(_e(f.severity))}'></span>"
+                 f"<b>{i}. {_e(f.title)}</b><span class=conf>{'✓ подтверждено' if f.confidence=='confirmed' else '⚠ требует проверки'}</span></div>"
+                 f"<div class=meta>{_e(f.file)}:{f.line} · severity {_e(f.severity)} · {' · '.join(_e(t) for t in (f.tags or []))}</div>"
+                 f"<div class=why>{_e(f.why or f.teaser)}</div>{fix}</div>")
+    dt = scan.finished_at.strftime("%d.%m.%Y %H:%M") if scan.finished_at else ""
+    return f"""<!DOCTYPE html><html lang=ru><head><meta charset=UTF-8>
+<title>Отчёт red-team.tech · {_e(scan.repo_url)}</title><style>
+body{{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#08090A;color:#D0D6E0;max-width:860px;margin:0 auto;padding:40px 24px;line-height:1.6}}
+h1{{color:#fff;font-size:26px;margin:0 0 4px}} .sub{{color:#8A8F98;font-family:monospace;margin-bottom:24px}}
+.grade{{display:inline-block;border:1px solid #F2994A;color:#F2994A;border-radius:6px;padding:2px 12px;font-weight:700;font-size:20px}}
+.finding{{border:1px solid #23252A;border-radius:12px;padding:18px;margin:14px 0;background:#0F1011}}
+.fh{{display:flex;align-items:center;gap:10px;color:#fff;font-size:16px}} .conf{{margin-left:auto;color:#27A644;font-size:12px;font-family:monospace}}
+.dot{{width:9px;height:9px;border-radius:9px;display:inline-block}} .critical{{background:#EB5757}} .high{{background:#F2994A}} .medium{{background:#E4F222}} .low{{background:#27A644}}
+.meta{{color:#8A8F98;font-family:monospace;font-size:12px;margin:8px 0}} .why{{margin:8px 0}}
+.cap{{color:#8A8F98;font-size:11px;text-transform:uppercase;margin:12px 0 4px;font-family:monospace}}
+pre{{background:#0B0C0D;border:1px solid #23252A;border-radius:8px;padding:12px;font-size:12.5px;white-space:pre-wrap;overflow-x:auto}} pre.add{{color:#27A644}}
+.ft{{color:#62666D;font-size:12px;border-top:1px solid #23252A;margin-top:28px;padding-top:16px}}
+</style></head><body>
+<h1>Отчёт о сканировании</h1><div class=sub>{_e(scan.repo_url)}</div>
+<div><span class=grade>{_e(scan.grade)}</span> &nbsp; {len(scan.findings)} находок · ~{round((scan.loc or 0)/1000)}K строк · {dt}</div>
+<h2 style="color:#fff;font-size:18px;margin-top:28px">Находки</h2>{rows or '<p>Находок не обнаружено.</p>'}
+<div class=ft>Сгенерировано red-team.tech · AI-native AppSec-сканер · Самозанятый Соколенко М.В., ИНН 772374232935</div>
+</body></html>"""
+
+
+@router.get("/{scan_id}/report")
+def scan_report(scan_id: int, db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+    scan = db.get(Scan, scan_id)
+    if scan is None or scan.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Скан не найден")
+    return Response(_render_report(scan), media_type="text/html; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="red-team-report-{scan_id}.html"'})

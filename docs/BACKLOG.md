@@ -94,3 +94,6 @@ cloud-metadata SSRF (AWS/GCP/Azure 169.254.169.254), env-read, sandbox-escape. �
 ## Требует бокс/тренинг (НЕ сейчас — юзер не хочет дорогой бокс)
 - Precision real-repo 0.52→0.6+ (доп. few-shot exemplars + thorough-дефолт).
 - Любое переобучение Гончей/verifier/strateg.
+
+## ⚙️ Alembic-миграции (тех-долг) 🔜
+Прод-БД создаётся через SQLAlchemy create_all — НЕ добавляет колонки в существующие таблицы. При добавлении полей (было: findings.group/why/fixCode…) нужен ALTER вручную. Завести Alembic для версионируемых миграций до роста прод-данных.

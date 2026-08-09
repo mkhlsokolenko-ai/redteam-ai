@@ -8,6 +8,7 @@ import Landing from "./screens/Landing.jsx";
 import ScanProgress from "./screens/ScanProgress.jsx";
 import Results from "./screens/Results.jsx";
 import FindingDetail from "./screens/FindingDetail.jsx";
+import Cabinet from "./screens/Cabinet.jsx";
 import Auth from "./screens/Auth.jsx";
 
 function AccountStub({ user, onLogout, onHome }) {
@@ -79,7 +80,8 @@ export default function App() {
       onDone={res => { setCtx(c => ({ ...c, result: res })); setScreen("results"); }} />;
   }
   if (screen === "results" && ctx.result) {
-    return <Results result={ctx.result} onNewScan={() => setScreen("landing")} onAuth={gotoAuth}
+    return <Results result={ctx.result} onAuth={gotoAuth}
+      onNewScan={() => setScreen(ctx.result.id ? "account" : "landing")}
       onOpenFinding={f => { setCtx(c => ({ ...c, finding: f })); setScreen("finding"); }} />;
   }
   if (screen === "finding" && ctx.finding) {
@@ -94,7 +96,9 @@ export default function App() {
     );
   }
   if (screen === "account" && user) {
-    return <AccountStub user={user} onLogout={logout} onHome={() => setScreen("landing")} />;
+    return <Cabinet user={user} onLogout={logout} onHome={() => setScreen("landing")}
+      onNewScanResult={r => { setCtx({ result: r }); setScreen("results"); }}
+      onOpenScan={async id => { try { const r = await api.getScan(id); setCtx({ result: r }); setScreen("results"); } catch {} }} />;
   }
 
   // landing (default)

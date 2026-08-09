@@ -61,12 +61,15 @@ def test_full_scan_flow(client):
     assert r.status_code == 200
     sc = r.json()
     assert sc["status"] == "done" and len(sc["findings"]) >= 1
-    # пейвол: фикс-детали скрыты
-    assert sc["findings"][0]["paywalled"] is True
-    assert "attack_chain" not in sc["findings"][0]
+    # владелец оплатил → фиксы открыты
+    assert sc["findings"][0]["paywalled"] is False and sc["findings"][0].get("fixCode")
     # списание
     assert sc["balance_kopecks"] == 50000 - sc["cost_kopecks"]
     assert client.get("/billing/balance").json()["balance_kopecks"] == sc["balance_kopecks"]
+    # отчёт скачивается
+    rep = client.get(f"/scans/{sc['id']}/report")
+    assert rep.status_code == 200 and "attachment" in rep.headers.get("content-disposition", "")
+    assert "Отчёт о сканировании" in rep.text
 
 
 def test_demo_scan_anonymous(client):
