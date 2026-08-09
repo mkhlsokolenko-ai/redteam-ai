@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     github_client_id: str = ""
     github_client_secret: str = ""
 
+    # Яндекс ID OAuth (только вход)
+    yandex_client_id: str = ""
+    yandex_client_secret: str = ""
+
     # GPU-воркер (пусто = мок)
     gpu_worker_url: str = ""
 

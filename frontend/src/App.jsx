@@ -71,6 +71,10 @@ export default function App() {
         track("signup");
         setScreen("repos");                      // после GitHub-входа — тоже к репозиториям
         window.history.replaceState({}, "", "/");
+      } else if (url.searchParams.get("yandex") === "connected") {
+        track("signup");
+        setScreen("repos");                      // после Яндекс ID — тоже к репозиториям
+        window.history.replaceState({}, "", "/");
       } else if (url.searchParams.get("topup") === "done") {
         setScreen("account");                    // после оплаты — в кабинет (баланс обновится)
         window.history.replaceState({}, "", "/");

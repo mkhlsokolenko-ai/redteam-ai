@@ -9,7 +9,7 @@ from fastapi import FastAPI
 
 from .config import settings
 from .db import init_db
-from . import auth, billing, robokassa, scans, domains, github, repos
+from . import auth, billing, robokassa, scans, domains, github, yandex, repos
 
 
 @asynccontextmanager
@@ -27,6 +27,7 @@ app.include_router(robokassa.router)
 app.include_router(scans.router)
 app.include_router(domains.router)
 app.include_router(github.router)
+app.include_router(yandex.router)
 app.include_router(repos.router)
 
 
