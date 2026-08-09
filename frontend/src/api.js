@@ -31,6 +31,7 @@ export const api = {
   // scans
   demoScan: (repo_url, tier = "fast") => req("/scans/demo", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
   estimate: (repo_url, tier = "fast") => req("/scans/estimate", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
+  estimatePublic: (repo_url) => req("/scans/estimate-public", { method: "POST", body: JSON.stringify({ repo_url }) }),
   createScan: (repo_url, tier = "fast") => req("/scans", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
   listScans: () => req("/scans"),
   getScan: (id) => req(`/scans/${id}`),

@@ -72,6 +72,14 @@ def test_full_scan_flow(client):
     assert "Отчёт о сканировании" in rep.text
 
 
+def test_estimate_public_no_auth(client):
+    # публичная оценка объёма/цены — без входа
+    r = client.post("/scans/estimate-public", json={"repo_url": "https://github.com/acme/app"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["loc"] > 0 and d["cost_fast_kopecks"] >= 5000 and d["cost_thorough_kopecks"] >= 15000
+
+
 def test_demo_scan_anonymous(client):
     # демо-скан без auth: находки есть, фикс-детали скрыты
     r = client.post("/scans/demo", json={"repo_url": "https://github.com/acme/app"})

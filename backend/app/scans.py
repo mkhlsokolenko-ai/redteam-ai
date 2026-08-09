@@ -74,9 +74,18 @@ def demo_scan(body: ScanRequest):
     sev_count = {s: sum(1 for f in findings if f["severity"] == s) for s in ("critical", "high", "medium", "low")}
     conf_count = {c: sum(1 for f in findings if f["confidence"] == c) for c in ("confirmed", "uncertain")}
     return {
-        "repo_url": body.repo_url, "loc": loc, "grade": result["grade"],
+        "repo_url": body.repo_url, "loc": loc, "tier": body.tier, "grade": result["grade"],
         "findings": findings, "summary": {"severity": sev_count, "confidence": conf_count, "total": len(findings)},
     }
+
+
+@router.post("/estimate-public")
+def estimate_public(body: ScanRequest):
+    """Публичная оценка объёма и цены (без auth) — для экрана выбора глубины на лендинге."""
+    loc = gpu_client.estimate_loc(body.repo_url)
+    return {"repo_url": body.repo_url, "loc": loc,
+            "cost_fast_kopecks": scan_cost_kopecks(loc, "fast"),
+            "cost_thorough_kopecks": scan_cost_kopecks(loc, "thorough")}
 
 
 @router.post("/estimate")
@@ -140,7 +149,7 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
         except Exception: pass
 
     return {"id": scan.id, "status": scan.status, "grade": scan.grade,
-            "loc": scan.loc, "cost_kopecks": scan.cost_kopecks,
+            "loc": scan.loc, "tier": scan.tier, "cost_kopecks": scan.cost_kopecks,
             "balance_kopecks": user.balance_kopecks,
             "findings": [_finding_public(f) for f in scan.findings]}
 
@@ -159,7 +168,7 @@ def get_scan(scan_id: int, db: DbSession = Depends(get_db), user: User = Depends
     if scan is None or scan.user_id != user.id:
         raise HTTPException(status_code=404, detail="Скан не найден")
     return {"id": scan.id, "repo_url": scan.repo_url, "status": scan.status,
-            "grade": scan.grade, "loc": scan.loc, "cost_kopecks": scan.cost_kopecks,
+            "grade": scan.grade, "loc": scan.loc, "tier": scan.tier, "cost_kopecks": scan.cost_kopecks,
             "findings": [_finding_public(f) for f in scan.findings]}
 
 

@@ -2,3 +2,8 @@
 @import "tokens/colors.css";
 @import "tokens/typography.css";
 @import "tokens/spacing.css";
+
+/* Анимации дизайн-системы */
+@keyframes rt-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes rt-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes rt-spin { to { transform: rotate(360deg); } }

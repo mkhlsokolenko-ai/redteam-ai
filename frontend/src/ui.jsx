@@ -111,6 +111,46 @@ UI.Toggle = ({ on, onClick, disabled }) =>
     <span style={{ display: "block", width: 16, height: 16, borderRadius: 99, background: "#fff",
       transform: on ? "translateX(16px)" : "translateX(0)", transition: "transform var(--transition-fast)" }} /></button>;
 
+// Счётчик строк кода → тут же собирает цену. run=true запускает анимацию счёта.
+UI.LocMeter = ({ lines, files, label = "строк кода в репозитории", price, priceNote, run }) => {
+  const [n, setN] = React.useState(run ? 0 : lines);
+  React.useEffect(() => {
+    if (!run) { setN(lines); return; }
+    const t0 = performance.now(), dur = 900; let raf;
+    const tick = t => { const p = Math.min(1, (t - t0) / dur); setN(Math.round(lines * (1 - Math.pow(1 - p, 3)))); if (p < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [lines, run]);
+  return (
+    <div style={{ display: "flex", alignItems: "stretch", background: "var(--bg-2)",
+      border: "1px solid var(--border-1)", borderRadius: "var(--radius-m)", overflow: "hidden" }}>
+      <div style={{ flex: 1, padding: "14px 18px" }}>
+        <UI.Caps>{label}</UI.Caps>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 8 }}>
+          <span style={{ font: "400 26px var(--font-mono)", letterSpacing: "-0.03em", color: "var(--text-1)", fontVariantNumeric: "tabular-nums" }}>{n.toLocaleString("ru-RU")}</span>
+          {files ? <span style={{ font: "12px var(--font-mono)", color: "var(--text-3)" }}>в {files} файлах</span> : null}
+        </div>
+      </div>
+      {price != null ? (
+        <div style={{ padding: "14px 18px", borderLeft: "1px solid var(--border-1)", minWidth: 148 }}>
+          <UI.Caps>к оплате</UI.Caps>
+          <div style={{ font: "400 26px var(--font-mono)", letterSpacing: "-0.03em", marginTop: 8,
+            color: price ? "var(--text-1)" : "var(--confirm)", fontVariantNumeric: "tabular-nums" }}>
+            {price ? (price / 100).toLocaleString("ru-RU") + " ₽" : "бесплатно"}</div>
+          {priceNote ? <div style={{ font: "11px var(--font-mono)", color: "var(--text-3)", marginTop: 5 }}>{priceNote}</div> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+UI.Live = ({ label = "live" }) =>
+  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 9px", borderRadius: 999,
+    background: "var(--sev-critical-bg, rgba(235,87,87,0.12))", color: "var(--accent)",
+    font: "510 11px var(--font-mono)", letterSpacing: "-0.01em", textTransform: "uppercase" }}>
+    <span style={{ width: 6, height: 6, borderRadius: 99, background: "var(--accent)",
+      animation: "rt-pulse 1.6s ease-in-out infinite" }} />{label}</span>;
+
 // Account-чип для правой части TopNav: клик на email → кабинет, на баланс → пополнение.
 UI.AccountChip = ({ user, onAccount, onBilling }) =>
   <span style={{ font: "510 13px var(--font-mono)", color: "var(--text-2)" }}>

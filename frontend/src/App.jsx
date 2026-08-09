@@ -6,6 +6,7 @@ import { api } from "./api.js";
 import { pageview, track } from "./analytics.js";
 import Landing from "./screens/Landing.jsx";
 import ScanProgress from "./screens/ScanProgress.jsx";
+import TierChoice from "./screens/TierChoice.jsx";
 import Results from "./screens/Results.jsx";
 import FindingDetail from "./screens/FindingDetail.jsx";
 import Cabinet from "./screens/Cabinet.jsx";
@@ -94,8 +95,17 @@ export default function App() {
     return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-3)", fontFamily: "var(--font-mono)" }}>загрузка…</div>;
   }
 
+  if (screen === "tier" && ctx.repo) {
+    return <TierChoice repo={ctx.repo} user={user} onBack={() => setScreen(user ? "account" : "landing")}
+      onLogin={gotoAuth}
+      onPick={tier => {
+        track("scan_started", { repo: ctx.repo });
+        const run = () => (user ? api.createScan(ctx.repo, tier) : api.demoScan(ctx.repo, tier));
+        setCtx(c => ({ ...c, tier, run })); setScreen("progress");
+      }} />;
+  }
   if (screen === "progress") {
-    return <ScanProgress repo={ctx.repo} run={ctx.run}
+    return <ScanProgress repo={ctx.repo} run={ctx.run} tier={ctx.tier || "fast"}
       onCancel={() => setScreen(user ? "account" : "landing")}
       onDone={res => { setCtx(c => ({ ...c, result: res })); setScreen("results"); }} />;
   }
@@ -125,7 +135,7 @@ export default function App() {
       onRepos={() => setScreen("repos")} onBilling={() => setScreen("billing")}
       onProfile={() => setScreen("profile")} onLedger={() => setScreen("ledger")}
       onBlackBox={() => setScreen("blackbox")}
-      onNewScan={(repo, tier) => { track("scan_started", { repo }); setCtx({ repo, run: () => api.createScan(repo, tier) }); setScreen("progress"); }}
+      onNewScan={(repo, tier) => { track("scan_started", { repo }); setCtx({ repo, tier, run: () => api.createScan(repo, tier) }); setScreen("progress"); }}
       onOpenScan={async id => { try { const r = await api.getScan(id); setCtx({ result: r }); setScreen("results"); } catch {} }} />;
   }
   if (screen === "billing" && user) {
@@ -143,7 +153,7 @@ export default function App() {
   }
   if (screen === "repos" && user) {
     return <Repos onHome={() => setScreen("account")}
-      onScanRepo={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx({ repo: url, run: () => api.createScan(url, tier) }); setScreen("progress"); }}
+      onScanRepo={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx({ repo: url, tier, run: () => api.createScan(url, tier) }); setScreen("progress"); }}
       onOpenRepo={r => { setCtx(c => ({ ...c, repoDetail: r })); setScreen("repodetail"); }}
       onBlackBox={() => setScreen("blackbox")} />;
   }
@@ -151,7 +161,7 @@ export default function App() {
     return <RepoDetail repo={ctx.repoDetail} user={user} onBack={() => setScreen("repos")}
       onBilling={() => setScreen("billing")} onAccount={() => setScreen("account")}
       onMonitor={() => setScreen("monitor")}
-      onRescan={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx(c => ({ ...c, repo: url, run: () => api.createScan(url, tier) })); setScreen("progress"); }}
+      onRescan={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx(c => ({ ...c, repo: url, tier, run: () => api.createScan(url, tier) })); setScreen("progress"); }}
       onOpenFinding={f => { setCtx(c => ({ ...c, finding: f, findingBack: "repodetail" })); setScreen("finding"); }}
       onOpenReport={r => { setCtx(c => ({ ...c, report: r })); setScreen("report"); }} />;
   }
@@ -163,7 +173,7 @@ export default function App() {
   return (
     <>
       {verifyErr ? <div style={{ textAlign: "center", padding: 12, background: "var(--accent-bg)", color: "var(--accent)", font: "13px var(--font-mono)" }}>{verifyErr}</div> : null}
-      <Landing onScan={r => { track("scan_started", { repo: r }); setCtx({ repo: r, run: () => api.demoScan(r) }); setScreen("progress"); }} onLogin={gotoAuth} />
+      <Landing onScan={r => { track("scan_started", { repo: r }); setCtx({ repo: r, tier: "fast", run: () => api.demoScan(r) }); setScreen("progress"); }} onLogin={gotoAuth} />
     </>
   );
 }
