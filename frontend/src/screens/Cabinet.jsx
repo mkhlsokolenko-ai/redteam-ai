@@ -3,7 +3,7 @@ import React from "react";
 import { UI } from "../ui.jsx";
 import { api } from "../api.js";
 
-export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScanResult, onRepos }) {
+export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScan, onRepos }) {
   const { TopNav, Card, Button, Caps } = UI;
   const [url, setUrl] = React.useState("");
   const [tier, setTier] = React.useState("thorough");
@@ -30,20 +30,10 @@ export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScanR
   };
   React.useEffect(() => { load(); }, []);
 
-  const runScan = async () => {
+  const runScan = () => {
     const v = url.trim();
     if (!/^(https?:\/\/)?(www\.)?github\.com\/[^/]+\/[^/]+/.test(v)) { setErr("Публичный github.com/*"); return; }
-    setBusy(true); setErr("");
-    try {
-      const r = await api.createScan(v.startsWith("http") ? v : "https://" + v, tier);
-      setBalance(r.balance_kopecks); load();
-      onNewScanResult(r);
-    } catch (e) {
-      if (e.status === 402) {
-        const d = e.data?.detail || {};
-        setErr(`Нужно пополнить на ${((d.topup_needed_kopecks || 0) / 100).toLocaleString("ru-RU")} ₽ (скан стоит ${((d.cost_kopecks || 0) / 100).toLocaleString("ru-RU")} ₽)`);
-      } else setErr(e.message || "Ошибка скана");
-    } finally { setBusy(false); }
+    onNewScan(v.startsWith("http") ? v : "https://" + v, tier);   // прогресс-экран покажет процесс и результат
   };
 
   const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";

@@ -1,18 +1,22 @@
 // S2 — Прогресс скана: стадии Гончая/Стратег + реальный демо-скан. Прогресс ждёт готовности данных.
 import React from "react";
 import { UI } from "../ui.jsx";
-import { api } from "../api.js";
 
-export default function ScanProgress({ repo, onDone, onCancel }) {
+export default function ScanProgress({ repo, run, onDone, onCancel }) {
   const { Stage, Progress, TopNav, Button, Card } = UI;
   const [t, setT] = React.useState(0);
   const [result, setResult] = React.useState(null);
   const [err, setErr] = React.useState("");
 
-  // реальный демо-скан
+  // реальный скан (демо или авторизованный — через переданную функцию run)
   React.useEffect(() => {
-    api.demoScan(repo).then(setResult).catch(e => setErr(e.message || "Скан не удался"));
-  }, [repo]);
+    run().then(setResult).catch(e => {
+      if (e.status === 402) {
+        const d = e.data?.detail || {};
+        setErr(`Не хватает средств: скан стоит ${((d.cost_kopecks || 0) / 100).toLocaleString("ru-RU")} ₽, пополни на ${((d.topup_needed_kopecks || 0) / 100).toLocaleString("ru-RU")} ₽.`);
+      } else setErr(e.message || "Скан не удался");
+    });
+  }, []);
 
   // анимация: до 92% крутимся, дальше — только когда пришёл результат
   React.useEffect(() => {

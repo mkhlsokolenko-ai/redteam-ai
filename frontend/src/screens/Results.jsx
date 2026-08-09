@@ -15,7 +15,7 @@ export default function Results({ result, onNewScan, onAuth, onOpenFinding }) {
     <div>
       <TopNav onHome={onNewScan} right={<>
         <Button variant="ghost" size="sm" onClick={onNewScan}>Новый скан</Button>
-        <Button variant="secondary" size="sm" onClick={onAuth}>Войти</Button>
+        <Button variant="secondary" size="sm" onClick={onAuth}>{result.id ? "Кабинет" : "Войти"}</Button>
       </>} />
       <div style={{ maxWidth: 840, margin: "0 auto", padding: "40px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>

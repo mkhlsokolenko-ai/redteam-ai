@@ -64,6 +64,9 @@ export default function App() {
         track("signup");
         setScreen("repos");                      // после GitHub-входа — тоже к репозиториям
         window.history.replaceState({}, "", "/");
+      } else if (url.searchParams.get("topup") === "done") {
+        setScreen("account");                    // после оплаты — в кабинет (баланс обновится)
+        window.history.replaceState({}, "", "/");
       }
       try { setUser(await api.me()); } catch { setUser(null); }
       setLoading(false);
@@ -81,7 +84,8 @@ export default function App() {
   }
 
   if (screen === "progress") {
-    return <ScanProgress repo={ctx.repo} onCancel={() => setScreen("landing")}
+    return <ScanProgress repo={ctx.repo} run={ctx.run}
+      onCancel={() => setScreen(user ? "account" : "landing")}
       onDone={res => { setCtx(c => ({ ...c, result: res })); setScreen("results"); }} />;
   }
   if (screen === "results" && ctx.result) {
@@ -103,19 +107,19 @@ export default function App() {
   if (screen === "account" && user) {
     return <Cabinet user={user} onLogout={logout} onHome={() => setScreen("landing")}
       onRepos={() => setScreen("repos")}
-      onNewScanResult={r => { setCtx({ result: r }); setScreen("results"); }}
+      onNewScan={(repo, tier) => { track("scan_started", { repo }); setCtx({ repo, run: () => api.createScan(repo, tier) }); setScreen("progress"); }}
       onOpenScan={async id => { try { const r = await api.getScan(id); setCtx({ result: r }); setScreen("results"); } catch {} }} />;
   }
   if (screen === "repos" && user) {
     return <Repos onHome={() => setScreen("account")}
-      onScanRepo={async url => { try { const r = await api.createScan(url, "thorough"); setCtx({ result: r }); setScreen("results"); } catch { setScreen("account"); } }} />;
+      onScanRepo={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx({ repo: url, run: () => api.createScan(url, tier) }); setScreen("progress"); }} />;
   }
 
   // landing (default)
   return (
     <>
       {verifyErr ? <div style={{ textAlign: "center", padding: 12, background: "var(--accent-bg)", color: "var(--accent)", font: "13px var(--font-mono)" }}>{verifyErr}</div> : null}
-      <Landing onScan={r => { track("scan_started", { repo: r }); setCtx({ repo: r }); setScreen("progress"); }} onLogin={gotoAuth} />
+      <Landing onScan={r => { track("scan_started", { repo: r }); setCtx({ repo: r, run: () => api.demoScan(r) }); setScreen("progress"); }} onLogin={gotoAuth} />
     </>
   );
 }
