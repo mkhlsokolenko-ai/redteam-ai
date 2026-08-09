@@ -7,6 +7,7 @@ import { pageview, track } from "./analytics.js";
 import Landing from "./screens/Landing.jsx";
 import ScanProgress from "./screens/ScanProgress.jsx";
 import Results from "./screens/Results.jsx";
+import FindingDetail from "./screens/FindingDetail.jsx";
 import Auth from "./screens/Auth.jsx";
 
 function AccountStub({ user, onLogout, onHome }) {
@@ -78,7 +79,11 @@ export default function App() {
       onDone={res => { setCtx(c => ({ ...c, result: res })); setScreen("results"); }} />;
   }
   if (screen === "results" && ctx.result) {
-    return <Results result={ctx.result} onNewScan={() => setScreen("landing")} onAuth={gotoAuth} />;
+    return <Results result={ctx.result} onNewScan={() => setScreen("landing")} onAuth={gotoAuth}
+      onOpenFinding={f => { setCtx(c => ({ ...c, finding: f })); setScreen("finding"); }} />;
+  }
+  if (screen === "finding" && ctx.finding) {
+    return <FindingDetail finding={ctx.finding} onBack={() => setScreen("results")} onUnlock={gotoAuth} />;
   }
   if (screen === "auth") {
     return (

@@ -75,9 +75,11 @@ def test_demo_scan_anonymous(client):
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["grade"] and len(d["findings"]) >= 3
-    f = d["findings"][0]
-    assert f["title"] and f["paywalled"] is True
-    assert "attack_chain" not in f and "sink" not in f          # пейвол
+    f0 = d["findings"][0]                                       # первый фикс бесплатно
+    assert f0["title"] and f0["paywalled"] is False and f0.get("fixCode") and f0.get("why")
+    assert "sink" not in f0                                     # сырой sink не отдаём
+    f1 = d["findings"][1]                                       # остальные — под пейволом
+    assert f1["paywalled"] is True and "fixCode" not in f1
     assert d["summary"]["total"] == len(d["findings"])
 
 

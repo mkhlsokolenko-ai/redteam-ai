@@ -2,7 +2,7 @@
 import React from "react";
 import { UI } from "../ui.jsx";
 
-export default function Results({ result, onNewScan, onAuth }) {
+export default function Results({ result, onNewScan, onAuth, onOpenFinding }) {
   const { TopNav, Button, Card, Chip, SevDot, SevPill, Conf, Tag, Grade, Caps } = UI;
   const [filter, setFilter] = React.useState("Все");
   const findings = result.findings || [];
@@ -46,7 +46,7 @@ export default function Results({ result, onNewScan, onAuth }) {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {list.map((x, i) => (
-            <div key={i} onClick={onAuth}
+            <div key={i} onClick={() => onOpenFinding(x)}
               style={{ display: "flex", gap: 14, alignItems: "flex-start", padding: "14px 18px",
                 background: "var(--bg-1)", border: "1px solid var(--border-1)", borderRadius: "var(--radius-l)", cursor: "pointer" }}
               onMouseEnter={e => e.currentTarget.style.background = "var(--bg-2)"}

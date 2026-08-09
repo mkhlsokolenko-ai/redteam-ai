@@ -43,18 +43,24 @@ class ScanRequest(BaseModel):
         return v
 
 
-def _demo_finding(f: dict) -> dict:
-    """Находка демо-скана: показываем заголовок/severity/confidence/теги/тизер, фикс-детали — под пейволом."""
-    return {k: f[k] for k in ("cls", "group", "severity", "confidence", "title", "tags", "teaser", "file", "line")} | {"paywalled": True}
+def _demo_finding(f: dict, free: bool = False) -> dict:
+    """Находка демо-скана. free=True (первая) → показываем и фикс (why/poc/diff/промпт); иначе фикс под пейволом."""
+    d = {k: f[k] for k in ("cls", "group", "severity", "confidence", "title", "tags", "teaser", "file", "line")}
+    if free:
+        d |= {k: f[k] for k in ("why", "poc", "fixCode", "fixPrompt")}
+        d["paywalled"] = False
+    else:
+        d["paywalled"] = True
+    return d
 
 
 @router.post("/demo")
 def demo_scan(body: ScanRequest):
-    """Анонимный бесплатный демо-скан (design-воронка S1→S2→S3): без auth, без списания,
-    находки с фикс-деталями под пейволом. Не персистится. Реальный каскад — мок в Фазе 0."""
+    """Анонимный бесплатный демо-скан (design-воронка S1→S2→S3→S4): без auth, без списания.
+    Первый фикс бесплатно, остальные под пейволом. Не персистится. Реальный каскад — мок в Фазе 0."""
     loc = gpu_client.estimate_loc(body.repo_url)
     result = gpu_client.run_scan(body.repo_url, body.tier, loc)
-    findings = [_demo_finding(f) for f in result["findings"]]
+    findings = [_demo_finding(f, free=(i == 0)) for i, f in enumerate(result["findings"])]
     sev_count = {s: sum(1 for f in findings if f["severity"] == s) for s in ("critical", "high", "medium", "low")}
     conf_count = {c: sum(1 for f in findings if f["confidence"] == c) for c in ("confirmed", "uncertain")}
     return {
@@ -82,7 +88,8 @@ def _finding_public(f: Finding) -> dict:
          "confidence": f.confidence, "title": f.title, "tags": f.tags, "teaser": f.teaser,
          "file": f.file, "line": f.line, "paywalled": f.paywalled}
     if not f.paywalled:
-        d |= {"attack_chain": f.attack_chain, "sink": f.sink, "taint_path": f.taint_path}
+        d |= {"attack_chain": f.attack_chain, "sink": f.sink, "taint_path": f.taint_path,
+              "why": f.why, "poc": f.poc, "fixCode": f.fixCode, "fixPrompt": f.fixPrompt}
     return d
 
 

@@ -111,6 +111,10 @@ class Finding(Base):
     attack_chain: Mapped[str | None] = mapped_column(Text, nullable=True)
     sink: Mapped[str | None] = mapped_column(Text, nullable=True)
     taint_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    why: Mapped[str | None] = mapped_column(Text, nullable=True)          # S4: почему это дыра
+    poc: Mapped[str | None] = mapped_column(Text, nullable=True)          # S4: как эксплуатируется
+    fixCode: Mapped[str | None] = mapped_column(Text, nullable=True)      # S4: код-diff фикса
+    fixPrompt: Mapped[str | None] = mapped_column(Text, nullable=True)    # S4: промпт для Cursor
     paywalled: Mapped[bool] = mapped_column(Boolean, default=True)        # фикс за пейволом (S4)
 
     scan: Mapped["Scan"] = relationship(back_populates="findings")
