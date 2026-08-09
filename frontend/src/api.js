@@ -33,4 +33,11 @@ export const api = {
   createScan: (repo_url, tier = "fast") => req("/scans", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
   listScans: () => req("/scans"),
   getScan: (id) => req(`/scans/${id}`),
+  // github + репозитории
+  githubRepos: () => req("/repos"),                       // все репо из GitHub
+  connectedRepos: () => req("/repos/connected"),          // подключённые
+  addonCatalog: () => req("/repos/addons"),
+  connectRepo: (full_name) => req("/repos/connect", { method: "POST", body: JSON.stringify({ full_name }) }),
+  disconnectRepo: (id) => req(`/repos/${id}/disconnect`, { method: "POST" }),
+  toggleAddon: (repoId, addonId, enable) => req(`/repos/${repoId}/addons/${addonId}`, { method: "POST", body: JSON.stringify({ enable }) }),
 };

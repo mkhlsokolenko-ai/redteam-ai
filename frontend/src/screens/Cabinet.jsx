@@ -3,7 +3,7 @@ import React from "react";
 import { UI } from "../ui.jsx";
 import { api } from "../api.js";
 
-export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScanResult }) {
+export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScanResult, onRepos }) {
   const { TopNav, Card, Button, Caps } = UI;
   const [url, setUrl] = React.useState("");
   const [tier, setTier] = React.useState("thorough");
@@ -74,6 +74,10 @@ export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScanR
             ))}
           </div>
           {err ? <div style={{ color: "var(--accent)", font: "13px var(--font-ui)", marginTop: 10 }}>{err}</div> : null}
+          <div style={{ marginTop: 12 }}>
+            <a href="#" onClick={e => { e.preventDefault(); onRepos && onRepos(); }} style={{ font: "13px var(--font-ui)", color: "var(--accent)" }}>
+              Мои репозитории → подключить функции (карта ПДн, гейт, секрет-вахта…)</a>
+          </div>
         </Card>
 
         <Card pad={24} style={{ marginBottom: 20 }}>

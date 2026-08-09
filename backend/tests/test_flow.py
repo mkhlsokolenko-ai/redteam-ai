@@ -118,6 +118,25 @@ def test_webhook_idempotent_unknown(client):
     assert r.status_code == 200 and r.json()["ok"] is True   # неизвестный платёж — ok, без зачисления
 
 
+def test_repo_connect_and_addons(client):
+    _login(client)
+    r = client.post("/repos/connect", json={"full_name": "acme/app"})
+    assert r.status_code == 200 and r.json()["full_name"] == "acme/app"
+    rid = r.json()["id"]
+    assert len(client.get("/repos/connected").json()) == 1
+    assert any(a["id"] == "pdn" for a in client.get("/repos/addons").json())
+    # помесячная функция без денег → 402
+    assert client.post(f"/repos/{rid}/addons/pdn", json={"enable": True}).status_code == 402
+    # с балансом → списание 300₽
+    client.post("/billing/dev/credit", json={"amount_kopecks": 100000})
+    e = client.post(f"/repos/{rid}/addons/pdn", json={"enable": True})
+    assert e.status_code == 200 and e.json()["charged_kopecks"] == 30000
+    assert "pdn" in client.get("/repos/connected").json()[0]["addons"]
+    # выключить
+    assert client.post(f"/repos/{rid}/addons/pdn", json={"enable": False}).status_code == 200
+    assert "pdn" not in client.get("/repos/connected").json()[0]["addons"]
+
+
 def test_domains_require_auth(client):
     assert client.get("/domains").status_code == 401
     assert client.post("/domains", json={"domain": "example.com"}).status_code == 401

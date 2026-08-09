@@ -102,6 +102,31 @@ class Domain(Base):
         return self.status == "verified" and self.roe_consent_at is not None
 
 
+class Repo(Base):
+    """Подключённый репозиторий пользователя (из GitHub)."""
+    __tablename__ = "repos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(16), default="github")
+    full_name: Mapped[str] = mapped_column(String(255))                   # owner/repo
+    monitoring: Mapped[bool] = mapped_column(Boolean, default=False)
+    connected_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    addons: Mapped[list["RepoAddon"]] = relationship(back_populates="repo")
+
+
+class RepoAddon(Base):
+    """Функция, подключённая на конкретный репозиторий (см. каталог в repos.py)."""
+    __tablename__ = "repo_addons"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    repo_id: Mapped[int] = mapped_column(ForeignKey("repos.id"), index=True)
+    addon_id: Mapped[str] = mapped_column(String(16))                     # pdn|gate|regress|secrets|...
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    enabled_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    next_charge_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # для помесячных
+
+    repo: Mapped["Repo"] = relationship(back_populates="addons")
+
+
 class Scan(Base):
     __tablename__ = "scans"
     id: Mapped[int] = mapped_column(primary_key=True)

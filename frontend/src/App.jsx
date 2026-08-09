@@ -9,6 +9,7 @@ import ScanProgress from "./screens/ScanProgress.jsx";
 import Results from "./screens/Results.jsx";
 import FindingDetail from "./screens/FindingDetail.jsx";
 import Cabinet from "./screens/Cabinet.jsx";
+import Repos from "./screens/Repos.jsx";
 import Auth from "./screens/Auth.jsx";
 
 function AccountStub({ user, onLogout, onHome }) {
@@ -97,8 +98,13 @@ export default function App() {
   }
   if (screen === "account" && user) {
     return <Cabinet user={user} onLogout={logout} onHome={() => setScreen("landing")}
+      onRepos={() => setScreen("repos")}
       onNewScanResult={r => { setCtx({ result: r }); setScreen("results"); }}
       onOpenScan={async id => { try { const r = await api.getScan(id); setCtx({ result: r }); setScreen("results"); } catch {} }} />;
+  }
+  if (screen === "repos" && user) {
+    return <Repos onHome={() => setScreen("account")}
+      onScanRepo={async url => { try { const r = await api.createScan(url, "thorough"); setCtx({ result: r }); setScreen("results"); } catch { setScreen("account"); } }} />;
   }
 
   // landing (default)
