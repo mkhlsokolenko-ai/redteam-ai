@@ -38,9 +38,14 @@
   <style>
     body { margin: 0; background: var(--bg-0); color: var(--text-body); font-family: var(--font-ui); line-height: 1.6; }
     a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
-    header { display: flex; align-items: center; gap: 20px; padding: 0 32px; height: 56px; border-bottom: 1px solid var(--border-1); }
-    .wm { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-weight: 510; color: #EF1735; }
-    nav a { color: var(--text-2); font-size: 14px; margin-left: 18px; }
+    header { display: flex; align-items: center; gap: 24px; padding: 0 32px; height: 60px; border-bottom: 1px solid var(--border-1); position: sticky; top: 0; background: rgba(8,9,10,0.86); backdrop-filter: blur(12px); z-index: 20; }
+    .wm { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-weight: 510; font-size: 15px; color: #EF1735; }
+    .wm .tld { color: #EDE5E7; }
+    nav { display: flex; gap: 4px; }
+    nav a { color: var(--text-2); font: 400 13.5px var(--font-ui); padding: 7px 12px; border-radius: 8px; }
+    nav a:hover { color: var(--text-1); text-decoration: none; background: rgba(255,255,255,0.05); }
+    .cta { margin-left: auto; color: var(--text-1); font: 510 13px var(--font-ui); border: 1px solid var(--border-2); padding: 7px 14px; border-radius: 8px; }
+    .cta:hover { text-decoration: none; background: var(--bg-2); }
     main { max-width: 860px; margin: 0 auto; padding: 48px 24px 72px; }
     h1 { font: 590 40px/1.2 var(--font-ui); letter-spacing: -0.02em; color: var(--text-1); margin: 0 0 8px; }
     h2 { font: 510 24px var(--font-ui); color: var(--text-1); margin: 40px 0 12px; }
@@ -59,8 +64,9 @@
 </head>
 <body>
   <header>
-    <a class="wm" href="/"><img src="/assets/logo-a-blindspot.svg" width="20" height="20" alt="" />red-team</a>
-    <nav><a href="/about">О нас</a><a href="/methodology">Методика</a><a href="/approach">Подход</a></nav>
+    <a class="wm" href="/"><img src="/assets/logo-a-blindspot.svg" width="20" height="20" alt="" />red-team<span class="tld">.tech</span></a>
+    <nav><a href="/pricing">Цены</a><a href="/methodology">Методология</a><a href="/about">О нас</a><a href="/terms">Правила</a></nav>
+    <a class="cta" href="/">Открыть приложение →</a>
   </header>
   <main>
     <h1>Методика и бенчмарк</h1>
