@@ -19,8 +19,8 @@ router = APIRouter(prefix="/scans", tags=["scans"])
 
 
 def scan_cost_kopecks(loc: int) -> int:
-    """Тариф по объёму (docs/ECONOMICS-AND-BILLING.md): 1₽/KLOC, мин 25₽."""
-    by_volume = math.ceil(loc / 1000) * settings.price_kopecks_per_kloc
+    """Тариф тщательного скана: 1₽ за 100 строк, минимум 150₽ (модель из дизайна b2c/Pricing)."""
+    by_volume = math.ceil(loc / 100) * settings.price_kopecks_per_100loc
     return max(settings.min_scan_kopecks, by_volume)
 
 

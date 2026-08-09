@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Цены red-team.tech — оплата по объёму кода, первый скан бесплатно</title>
-  <meta name="description" content="Тарифы red-team.tech: white-box скан — 1₽ за 1000 строк кода (мин. 25₽), первый скан бесплатно. Подписка для CI, black-box для доменов, on-prem для приватного кода. Депозитный баланс, стоимость показываем до запуска." />
+  <title>Цены red-team.tech — платишь за объём кода, быстрый скан бесплатно</title>
+  <meta name="description" content="Тарифы red-team.tech: быстрый скан бесплатно; тщательный — 1₽ за 100 строк (мин 150₽), не списываем без подтверждённых находок; black-box — 3₽ за эндпоинт; мониторинг коммитов — 1₽ за 100 изменённых строк. Плюс функции на репозиторий: карта ПДн, авто-PR, блок-гейт, секрет-вахта." />
   <link rel="canonical" href="https://red-team.tech/pricing" />
   <link rel="icon" href="/assets/logo-a-blindspot.svg" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Цены red-team.tech" />
-  <meta property="og:description" content="1₽ за 1000 строк, первый скан бесплатно. Депозит, стоимость до запуска." />
+  <meta property="og:description" content="Быстрый скан бесплатно; тщательный 1₽/100 строк; плата за объём, а не за доступ." />
   <meta property="og:url" content="https://red-team.tech/pricing" />
   <link rel="stylesheet" href="/styles.css" />
   <script type="application/ld+json">
   { "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
     { "@type": "Question", "name": "Сколько стоит скан кода в red-team.tech?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Оплата по объёму: 1 рубль за 1000 строк кода, минимум 25 рублей за скан. Первый скан публичного репозитория — бесплатно. Стоимость показывается до запуска. PR-диф стоит копейки, крупный монорепо — дороже по объёму." } },
-    { "@type": "Question", "name": "Как работает оплата?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Депозитный баланс: пополняете счёт, списание идёт по фактическому объёму скана. Перед запуском алгоритм измеряет размер репозитория и показывает цену; если средств не хватает — предупреждает." } } ] }
+      "acceptedAnswer": { "@type": "Answer", "text": "Быстрый скан — бесплатно, без ограничений. Тщательный скан (с цепочкой атаки, вторым судьёй и готовым фиксом) — 1 рубль за 100 строк кода, минимум 150 рублей; не списываем, если нет ни одной подтверждённой находки. Black-box проверка живого сайта — 3 рубля за эндпоинт (мин 300₽). Мониторинг коммитов — 1 рубль за 100 изменённых строк." } },
+    { "@type": "Question", "name": "Есть ли подписка или плата за место?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Нет. Платишь только за объём кода, который сканер реально прочитал. Нет лимита на число репозиториев. Дополнительные функции (карта ПДн, авто-PR, блокирующий гейт и др.) включаются на конкретный репозиторий и тарифицируются отдельно." } } ] }
   </script>
   <style>
     body { margin: 0; background: var(--bg-0); color: var(--text-body); font-family: var(--font-ui); line-height: 1.6; }
@@ -25,18 +25,29 @@
     header { display: flex; align-items: center; gap: 20px; padding: 0 32px; height: 56px; border-bottom: 1px solid var(--border-1); }
     .wm { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-weight: 510; color: #EF1735; }
     nav a { color: var(--text-2); font-size: 14px; margin-left: 18px; }
-    main { max-width: 820px; margin: 0 auto; padding: 48px 24px 72px; }
-    h1 { font: 590 40px/1.2 var(--font-ui); letter-spacing: -0.02em; color: var(--text-1); margin: 0 0 8px; }
-    h2 { font: 510 22px var(--font-ui); color: var(--text-1); margin: 36px 0 10px; }
-    p, li { font-size: 15.5px; }
-    .lead { font-size: 18px; color: var(--text-1); }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin: 20px 0; }
-    .card { background: var(--bg-1); border: 1px solid var(--border-1); border-radius: 14px; padding: 22px; }
-    .card.h { border-color: var(--accent-border); background: var(--accent-bg); }
-    .price { font: 590 30px var(--font-mono); color: var(--text-1); margin: 6px 0; }
-    .u { color: var(--text-2); font-size: 14px; }
-    .card ul { padding-left: 18px; margin: 12px 0 0; } .card li { font-size: 13.5px; color: var(--text-2); line-height: 1.9; }
+    main { max-width: 900px; margin: 0 auto; padding: 48px 24px 72px; }
+    h1 { font: 590 38px/1.15 var(--font-ui); letter-spacing: -0.02em; color: var(--text-1); margin: 0 0 8px; }
+    .lead { font-size: 17px; color: var(--text-2); max-width: 640px; }
+    .caps { font: 12px var(--font-mono); text-transform: uppercase; letter-spacing: -0.02em; color: var(--text-2); margin: 40px 0 14px; }
+    .rows { border: 1px solid var(--border-1); border-radius: 14px; overflow: hidden; }
+    .row { display: flex; gap: 18px; padding: 20px 22px; align-items: flex-start; border-top: 1px solid var(--border-1); }
+    .row:first-child { border-top: none; }
+    .ic { font-size: 17px; width: 24px; text-align: center; flex: none; }
+    .rr { flex: 1; min-width: 0; }
+    .rn { font: 510 16px var(--font-ui); color: var(--text-1); }
+    .rw { font: 13.5px/1.55 var(--font-ui); color: var(--text-2); margin-top: 6px; }
+    .re { font: 12px/1.5 var(--font-ui); color: var(--text-3); margin-top: 6px; }
+    .rp { text-align: right; flex: none; width: 160px; }
+    .rpv { font: 22px var(--font-mono); color: var(--text-1); } .rpv.free { color: var(--confirm); }
+    .rpu { font: 11.5px var(--font-mono); color: var(--text-3); margin-top: 4px; }
+    .addons { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .card { background: var(--bg-1); border: 1px solid var(--border-1); border-radius: 14px; padding: 18px; }
+    .an { font: 510 15px var(--font-ui); color: var(--text-1); }
+    .ap { font: 12.5px var(--font-mono); color: var(--text-2); margin-top: 4px; }
+    .aw { font: 13px/1.5 var(--font-ui); color: var(--text-2); margin-top: 10px; }
+    .fine { background: var(--bg-2); border: 1px solid var(--border-1); border-radius: 14px; padding: 20px; font: 13.5px/1.7 var(--font-ui); color: var(--text-2); margin-top: 28px; }
     footer { border-top: 1px solid var(--border-1); padding: 24px 32px; text-align: center; color: var(--text-3); font-size: 12px; }
+    @media (max-width:640px){ .addons{grid-template-columns:1fr} }
   </style>
 </head>
 <body>
@@ -45,57 +56,66 @@
     <nav><a href="/about">О нас</a><a href="/methodology">Методика</a><a href="/approach">Подход</a><a href="/pricing">Цены</a></nav>
   </header>
   <main>
-    <h1>Цены</h1>
-    <p class="lead">Платишь за объём проверенного кода, а не за «места» или подписку-заглушку. Первый скан публичного репозитория — бесплатно. Стоимость показываем до запуска, списываем с депозита по факту.</p>
+    <h1>Платишь за объём, а не за доступ</h1>
+    <p class="lead">Цена считается от числа строк, которые сканер реально прочитал. Никакой подписки за «место в платформе» и лимитов на количество репозиториев.</p>
 
-    <div class="cards">
-      <div class="card h">
-        <div class="u">White-box (скан репозитория)</div>
-        <div class="price">1 ₽<span class="u"> / 1000 строк</span></div>
-        <div class="u">минимум 25 ₽ за скан</div>
-        <ul>
-          <li>Первый скан — бесплатно</li>
-          <li>PR-диф — считается только по изменённым строкам</li>
-          <li>Находки с доказательством + confidence</li>
-        </ul>
+    <div class="caps">Основные цены</div>
+    <div class="rows">
+      <div class="row">
+        <span class="ic">⚡</span>
+        <div class="rr"><div class="rn">Быстрый скан</div>
+          <div class="rw">Первичный проход по всей базе: широкий охват, один судья. Часть находок — без цепочки атаки.</div></div>
+        <div class="rp"><div class="rpv free">бесплатно</div><div class="rpu">без ограничений</div></div>
       </div>
-      <div class="card">
-        <div class="u">Подписка (CI / команда)</div>
-        <div class="price">250 ₽<span class="u"> / день</span></div>
-        <div class="u">бюджет ~200 000 строк/день</div>
-        <ul>
-          <li>Скан на каждый коммит</li>
-          <li>Перерасход — 1.5 ₽ / 1000 строк</li>
-          <li>Дневной кап-объём</li>
-        </ul>
+      <div class="row">
+        <span class="ic">🔬</span>
+        <div class="rr"><div class="rn">Тщательный скан</div>
+          <div class="rw">Цепочка атаки на каждую находку, второй независимый судья, готовый фикс и промпт.</div>
+          <div class="re">минимум 150 ₽ за прогон · не списываем, если нет ни одной подтверждённой находки</div></div>
+        <div class="rp"><div class="rpv">1 ₽</div><div class="rpu">за 100 строк кода</div></div>
       </div>
-      <div class="card">
-        <div class="u">Black-box (проверка домена)</div>
-        <div class="price">250 ₽<span class="u"> / проверка</span></div>
-        <div class="u">до 4 проверок в день</div>
-        <ul>
-          <li>Требует подтверждения владения доменом</li>
-          <li>Только по вашим ресурсам (RoE)</li>
-        </ul>
+      <div class="row">
+        <span class="ic">🌐</span>
+        <div class="rr"><div class="rn">Black-box скан</div>
+          <div class="rw">Живой сайт снаружи, без доступа к коду. Требует подтверждения владения доменом.</div>
+          <div class="re">минимум 300 ₽ за прогон</div></div>
+        <div class="rp"><div class="rpv">3 ₽</div><div class="rpu">за эндпоинт</div></div>
       </div>
-      <div class="card">
-        <div class="u">On-prem / Enterprise</div>
-        <div class="price">по запросу</div>
-        <div class="u">air-gapped, ноль внешних вызовов</div>
-        <ul>
-          <li>Для приватного и КИИ-кода</li>
-          <li>Разворачивается в вашем периметре</li>
-        </ul>
+      <div class="row">
+        <span class="ic">👁</span>
+        <div class="rr"><div class="rn">Мониторинг</div>
+          <div class="rw">Скан на каждый коммит или PR. Считаем только диф — обычно 2–6 ₽ за коммит.</div>
+          <div class="re">без абонентской платы: нет коммитов — нет списаний</div></div>
+        <div class="rp"><div class="rpv">1 ₽</div><div class="rpu">за 100 изменённых строк</div></div>
       </div>
     </div>
+    <p class="re" style="margin-top:12px">Примеры: репозиторий 28 400 строк — тщательный скан <b>284 ₽</b> · коммит 412 строк — мониторинг <b>4 ₽</b> · сайт 148 эндпоинтов — black-box <b>444 ₽</b>.</p>
 
-    <h2>Как считается стоимость</h2>
-    <p>Перед запуском мы измеряем объём кода (число строк) и показываем точную цену. Списание — с депозитного баланса по факту. Крупный монорепо стоит дороже маленького PR — честно и предсказуемо.</p>
+    <div class="caps">Дополнительные функции — включаются на конкретный репозиторий</div>
+    <div class="addons">
+      <div class="card"><div class="an">🛡 Карта ПДн и обезличка · 152-ФЗ</div><div class="ap">300 ₽ <span style="color:var(--text-3)">в месяц за репо</span></div>
+        <div class="aw">Находит, где персональные данные ходят без обезличивания (телефоны, ФИО, ИНН, СНИЛС, паспорт) — в логах, аналитике, embeddings, error-ответах, бэкапах. Строит карту потоков ПДн.</div></div>
+      <div class="card"><div class="an">🔧 Авто-PR с фиксом</div><div class="ap">40 ₽ <span style="color:var(--text-3)">за принятый PR</span></div>
+        <div class="aw">Сканер сам открывает pull request с патчем и тестом — ты только ревьюишь и мёржишь. Списываем только за смёрженный PR.</div></div>
+      <div class="card"><div class="an">🚦 Блокирующий гейт в PR</div><div class="ap">150 ₽ <span style="color:var(--text-3)">в месяц за репо</span></div>
+        <div class="aw">PR не сливается, пока в диффе есть новая подтверждённая находка. Известные находки не мешают — работает только на новом.</div></div>
+      <div class="card"><div class="an">↩ Регресс-сторож</div><div class="ap">90 ₽ <span style="color:var(--text-3)">в месяц за репо</span></div>
+        <div class="aw">Помнит закрытые находки по fingerprint и поднимает тревогу, если та же дыра вернулась после рефакторинга.</div></div>
+      <div class="card"><div class="an">🔑 Секрет-вахта</div><div class="ap">120 ₽ <span style="color:var(--text-3)">в месяц за репо</span></div>
+        <div class="aw">Следит за ключами в коммитах и во всей истории git, подсказывает порядок ротации скомпрометированного.</div></div>
+      <div class="card"><div class="an">📄 Отчёт под клиента</div><div class="ap">200 ₽ <span style="color:var(--text-3)">за отчёт</span></div>
+        <div class="aw">PDF с твоим логотипом, подписью и датой — отдать заказчику как результат. Секреты замаскированы, внутренние пути скрыты.</div></div>
+      <div class="card"><div class="an">👤 Ручная проверка спорного</div><div class="ap">1 500 ₽ <span style="color:var(--text-3)">за находку</span></div>
+        <div class="aw">Живой аудитор разбирает находку со статусом «нужна проверка» и даёт письменный вердикт за 24 часа.</div></div>
+      <div class="card"><div class="an">🏢 On-prem / Enterprise</div><div class="ap">по запросу</div>
+        <div class="aw">Air-gapped развёртывание в вашем периметре для приватного и КИИ-кода. Ноль внешних вызовов.</div></div>
+    </div>
 
-    <h2>Депозитный баланс</h2>
-    <p>Пополняешь счёт наперёд, тратишь по мере сканов. Если средств не хватает на конкретный скан — предупредим и покажем, сколько докинуть. Никаких скрытых списаний.</p>
+    <div class="fine">
+      <b>Мелкий шрифт, который стоит прочитать.</b> Строки считаются без бинарников, зависимостей и сгенерированного кода — за node_modules мы не берём. Баланс не сгорает; неизрасходованное возвращаем по запросу в течение 14 дней. Ежемесячные функции списываются в день подключения и отключаются в один клик — остаток месяца возвращается на баланс пропорционально.
+    </div>
 
-    <p style="margin-top:32px"><a href="/">← Попробовать бесплатный скан</a></p>
+    <p style="margin-top:28px"><a href="/">← Начать с бесплатного скана</a></p>
   </main>
   <footer>© 2026 red-team.tech · Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935 · <a href="/terms" style="color:var(--text-3)">Оферта</a> · <a href="/privacy" style="color:var(--text-3)">Политика данных</a></footer>
 </body>
