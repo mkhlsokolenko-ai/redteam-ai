@@ -4,6 +4,9 @@
 Фаза 2: реальный вызов /executor воркера через приватный SSH-туннель (localhost-only).
 """
 import hashlib
+import re
+
+import httpx
 
 from .config import settings
 
@@ -65,9 +68,21 @@ def _seed(repo_url: str) -> int:
 
 
 def estimate_loc(repo_url: str) -> int:
-    """Пред-скан оценка объёма (design S1). Мок: детерминированный по URL.
-    Фаза 2: реальный shallow-clone + cloc/tokei в воркере."""
-    return _seed(repo_url) % 48000 + 2000       # 2k..50k LOC
+    """Пред-скан оценка объёма (design S1) ДО старта — реально, через GitHub API (без клонирования).
+    Считаем по байтам исходников (GET /repos/{o}/{r}/languages) ≈ 40 байт/строка. Фолбэк — детерминир. мок."""
+    m = re.match(r"https?://(?:www\.)?github\.com/([^/]+)/([^/#?]+)", repo_url.strip())
+    if m:
+        owner, repo = m.group(1), m.group(2).replace(".git", "")
+        try:
+            r = httpx.get(f"https://api.github.com/repos/{owner}/{repo}/languages",
+                          headers={"Accept": "application/vnd.github+json"}, timeout=10)
+            if r.status_code == 200:
+                total_bytes = sum(int(v) for v in r.json().values())
+                if total_bytes:
+                    return max(200, total_bytes // 40)   # ~40 байт на строку кода
+        except Exception:
+            pass
+    return _seed(repo_url) % 48000 + 2000       # фолбэк, если API недоступен
 
 
 def run_scan(repo_url: str, tier: str, loc: int) -> dict:
