@@ -13,6 +13,9 @@ import Repos from "./screens/Repos.jsx";
 import RepoDetail from "./screens/RepoDetail.jsx";
 import Report from "./screens/Report.jsx";
 import BlackBox from "./screens/BlackBox.jsx";
+import Monitor from "./screens/Monitor.jsx";
+import Profile from "./screens/Profile.jsx";
+import Ledger from "./screens/Ledger.jsx";
 import Billing from "./screens/Billing.jsx";
 import Auth from "./screens/Auth.jsx";
 
@@ -116,11 +119,23 @@ export default function App() {
   if (screen === "account" && user) {
     return <Cabinet user={user} onLogout={logout} onHome={() => setScreen("landing")}
       onRepos={() => setScreen("repos")} onBilling={() => setScreen("billing")}
+      onProfile={() => setScreen("profile")} onLedger={() => setScreen("ledger")}
+      onBlackBox={() => setScreen("blackbox")}
       onNewScan={(repo, tier) => { track("scan_started", { repo }); setCtx({ repo, run: () => api.createScan(repo, tier) }); setScreen("progress"); }}
       onOpenScan={async id => { try { const r = await api.getScan(id); setCtx({ result: r }); setScreen("results"); } catch {} }} />;
   }
   if (screen === "billing" && user) {
     return <Billing onHome={() => setScreen("account")} />;
+  }
+  if (screen === "profile" && user) {
+    return <Profile user={user} onHome={() => setScreen("account")} onLogout={logout} onBilling={() => setScreen("billing")} />;
+  }
+  if (screen === "ledger" && user) {
+    return <Ledger user={user} onHome={() => setScreen("account")} onBilling={() => setScreen("billing")} />;
+  }
+  if (screen === "monitor" && user && ctx.repoDetail) {
+    return <Monitor repo={ctx.repoDetail} user={user} onBilling={() => setScreen("billing")}
+      onAccount={() => setScreen("account")} onBack={() => setScreen("repodetail")} />;
   }
   if (screen === "repos" && user) {
     return <Repos onHome={() => setScreen("account")}
@@ -130,7 +145,8 @@ export default function App() {
   }
   if (screen === "repodetail" && user && ctx.repoDetail) {
     return <RepoDetail repo={ctx.repoDetail} user={user} onBack={() => setScreen("repos")}
-      onBilling={() => setScreen("billing")}
+      onBilling={() => setScreen("billing")} onAccount={() => setScreen("account")}
+      onMonitor={() => setScreen("monitor")}
       onRescan={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx(c => ({ ...c, repo: url, run: () => api.createScan(url, tier) })); setScreen("progress"); }}
       onOpenFinding={f => { setCtx(c => ({ ...c, finding: f, findingBack: "repodetail" })); setScreen("finding"); }}
       onOpenReport={r => { setCtx(c => ({ ...c, report: r })); setScreen("report"); }} />;

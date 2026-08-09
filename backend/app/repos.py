@@ -106,6 +106,32 @@ def toggle_addon(repo_id: int, addon_id: str, body: AddonToggle,
         return {"ok": True}
 
 
+class MonitorConfig(BaseModel):
+    enabled: bool
+    channel: str = "email"       # email | telegram | webhook
+    contact: str | None = None
+    trigger: str = "pr"          # pr | push | schedule
+
+
+@router.post("/{repo_id}/monitoring")
+def set_monitoring(repo_id: int, body: MonitorConfig,
+                   db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+    """Настроить мониторинг репо: когда сканировать (триггер) и куда уведомлять (канал+контакт)."""
+    if body.channel not in ("email", "telegram", "webhook"):
+        raise HTTPException(status_code=422, detail="channel: email | telegram | webhook")
+    if body.trigger not in ("pr", "push", "schedule"):
+        raise HTTPException(status_code=422, detail="trigger: pr | push | schedule")
+    if body.enabled and not (body.contact and body.contact.strip()):
+        raise HTTPException(status_code=422, detail="Укажите контакт для уведомлений")
+    r = _owned(db, repo_id, user)
+    r.monitoring = body.enabled
+    r.notify_channel = body.channel
+    r.notify_contact = (body.contact or "").strip() or None
+    r.scan_trigger = body.trigger
+    db.commit()
+    return _repo_dict(r)
+
+
 def _owned(db: DbSession, repo_id: int, user: User) -> Repo:
     r = db.get(Repo, repo_id)
     if r is None or r.user_id != user.id:
@@ -115,4 +141,6 @@ def _owned(db: DbSession, repo_id: int, user: User) -> Repo:
 
 def _repo_dict(r: Repo) -> dict:
     return {"id": r.id, "full_name": r.full_name, "monitoring": r.monitoring,
+            "notify_channel": r.notify_channel, "notify_contact": r.notify_contact,
+            "scan_trigger": r.scan_trigger,
             "addons": [a.addon_id for a in r.addons if a.active]}

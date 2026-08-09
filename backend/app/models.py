@@ -110,6 +110,9 @@ class Repo(Base):
     provider: Mapped[str] = mapped_column(String(16), default="github")
     full_name: Mapped[str] = mapped_column(String(255))                   # owner/repo
     monitoring: Mapped[bool] = mapped_column(Boolean, default=False)
+    notify_channel: Mapped[str] = mapped_column(String(16), default="email")   # email|telegram|webhook
+    notify_contact: Mapped[str | None] = mapped_column(String(255), nullable=True)  # адрес/чат/URL
+    scan_trigger: Mapped[str] = mapped_column(String(12), default="pr")    # pr|push|schedule
     connected_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     addons: Mapped[list["RepoAddon"]] = relationship(back_populates="repo")
 

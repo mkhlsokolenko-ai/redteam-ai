@@ -53,13 +53,18 @@ UI.SevPill = ({ level, count, label }) =>
     {count != null ? count + " " : ""}{label || level}</span>;
 
 UI.Conf = ({ verdict, short }) => {
-  const ok = verdict === "confirmed";
-  return <span title={ok ? "Стратег подтвердил эксплуатируемость (REAL)" : "Кандидат, требует ручной проверки (UNCERTAIN)"}
+  // три состояния оси уверенности (отдельной от severity): подтверждено / требует проверки / скорее ложное
+  const V = {
+    confirmed:  { icon: "✓", label: "подтверждено",     bg: "var(--confirm-bg)",   fg: "var(--confirm)",   tip: "Стратег подтвердил эксплуатируемость (REAL)", op: 1 },
+    uncertain:  { icon: "⚠", label: "требует проверки", bg: "var(--uncertain-bg)", fg: "var(--uncertain)", tip: "Кандидат, нужна ручная проверка (UNCERTAIN)", op: 1 },
+    likely_fp:  { icon: "⊘", label: "скорее ложное",    bg: "var(--bg-2)",         fg: "var(--text-3)",    tip: "Вероятно ложное срабатывание (LIKELY FP)", op: 0.85 },
+  };
+  const v = V[verdict] || V.uncertain;
+  return <span title={v.tip}
     style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px " + (short ? 8 : 10) + "px",
-    borderRadius: 999, background: ok ? "var(--confirm-bg)" : "var(--uncertain-bg)",
-    color: ok ? "var(--confirm)" : "var(--uncertain)", fontFamily: "var(--font-mono)", fontSize: 12,
+    borderRadius: 999, background: v.bg, color: v.fg, opacity: v.op, fontFamily: "var(--font-mono)", fontSize: 12,
     fontWeight: 510, whiteSpace: "nowrap", cursor: "default" }}>
-    {ok ? "✓" : "⚠"}{short ? "" : ok ? " подтверждено" : " требует проверки"}</span>;
+    {v.icon}{short ? "" : " " + v.label}</span>;
 };
 
 UI.Tag = ({ children }) =>
@@ -105,6 +110,16 @@ UI.Toggle = ({ on, onClick, disabled }) =>
       transition: "all var(--transition-fast)", position: "relative" }}>
     <span style={{ display: "block", width: 16, height: 16, borderRadius: 99, background: "#fff",
       transform: on ? "translateX(16px)" : "translateX(0)", transition: "transform var(--transition-fast)" }} /></button>;
+
+// Account-чип для правой части TopNav: клик на email → кабинет, на баланс → пополнение.
+UI.AccountChip = ({ user, onAccount, onBilling }) =>
+  <span style={{ font: "510 13px var(--font-mono)", color: "var(--text-2)" }}>
+    <a href="#" onClick={e => { e.preventDefault(); onAccount && onAccount(); }}
+      style={{ color: "var(--text-2)" }} title="В кабинет">{user?.email}</a>
+    {" · "}
+    <a href="#" onClick={e => { e.preventDefault(); onBilling && onBilling(); }}
+      style={{ color: "var(--text-1)" }} title="Пополнить баланс">{((user?.balance_kopecks || 0) / 100).toLocaleString("ru-RU")} ₽</a>
+  </span>;
 
 UI.TopNav = ({ onHome, right }) =>
   <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "0 32px", height: 56,

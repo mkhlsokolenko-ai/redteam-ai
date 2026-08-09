@@ -3,7 +3,7 @@ import React from "react";
 import { UI } from "../ui.jsx";
 import { api } from "../api.js";
 
-export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScan, onRepos, onBilling }) {
+export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScan, onRepos, onBilling, onProfile, onLedger, onBlackBox }) {
   const { TopNav, Card, Button, Caps } = UI;
   const [url, setUrl] = React.useState("");
   const [tier, setTier] = React.useState("thorough");
@@ -44,7 +44,19 @@ export default function Cabinet({ user, onLogout, onHome, onOpenScan, onNewScan,
           {user.email} · <span style={{ color: "var(--text-1)" }}>{rub(balance)}</span>
         </span>} />
       <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
-        <h2 style={{ font: "510 24px var(--font-ui)", margin: "0 0 20px" }}>Кабинет</h2>
+        <h2 style={{ font: "510 24px var(--font-ui)", margin: "0 0 16px" }}>Кабинет</h2>
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 20 }}>
+          {[["Мои репозитории", onRepos], ["🌐 Black-box", onBlackBox], ["Расходы", onLedger], ["Профиль", onProfile]]
+            .map(([l, fn]) => (
+            <button key={l} onClick={fn} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px",
+              borderRadius: 999, cursor: "pointer", border: "1px solid var(--border-1)", background: "var(--bg-1)",
+              color: "var(--text-2)", font: "13px var(--font-ui)" }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = "var(--border-2)"; e.currentTarget.style.color = "var(--text-1)"; }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--border-1)"; e.currentTarget.style.color = "var(--text-2)"; }}>
+              {l} →</button>
+          ))}
+        </div>
 
         <Card pad={24} style={{ marginBottom: 20 }}>
           <Caps style={{ marginBottom: 12 }}>Новый скан</Caps>

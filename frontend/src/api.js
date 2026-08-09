@@ -41,6 +41,7 @@ export const api = {
   connectRepo: (full_name) => req("/repos/connect", { method: "POST", body: JSON.stringify({ full_name }) }),
   disconnectRepo: (id) => req(`/repos/${id}/disconnect`, { method: "POST" }),
   toggleAddon: (repoId, addonId, enable) => req(`/repos/${repoId}/addons/${addonId}`, { method: "POST", body: JSON.stringify({ enable }) }),
+  setMonitoring: (repoId, cfg) => req(`/repos/${repoId}/monitoring`, { method: "POST", body: JSON.stringify(cfg) }),
   // домены (black-box: подтверждение владения → RoE-согласие)
   addDomain: (domain, method = "dns-txt") => req("/domains", { method: "POST", body: JSON.stringify({ domain, method }) }),
   listDomains: () => req("/domains"),

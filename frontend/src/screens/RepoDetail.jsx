@@ -5,8 +5,8 @@ import { api } from "../api.js";
 
 const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
 
-export default function RepoDetail({ repo, user, onBack, onRescan, onOpenFinding, onOpenReport, onBilling }) {
-  const { TopNav, Card, Button, Caps, Chip, Toggle, Grade, SevDot } = UI;
+export default function RepoDetail({ repo, user, onBack, onRescan, onOpenFinding, onOpenReport, onBilling, onAccount, onMonitor }) {
+  const { TopNav, AccountChip, Card, Button, Caps, Chip, Toggle, Grade, SevDot } = UI;
   const [addons, setAddons] = React.useState([]);           // каталог функций
   const [active, setActive] = React.useState(new Set(repo.addons || []));
   const [scans, setScans] = React.useState([]);             // сканы этого репо
@@ -58,10 +58,7 @@ export default function RepoDetail({ repo, user, onBack, onRescan, onOpenFinding
 
   return (
     <div>
-      <TopNav onHome={onBack} right={
-        <span style={{ font: "510 13px var(--font-mono)", color: "var(--text-2)" }}>
-          {user?.email} · <a href="#" onClick={e => { e.preventDefault(); onBilling && onBilling(); }}
-            style={{ color: "var(--text-1)" }}>{rub(user?.balance_kopecks || 0)}</a></span>} />
+      <TopNav onHome={onBack} right={<AccountChip user={user} onAccount={onAccount} onBilling={onBilling} />} />
 
       <div style={{ maxWidth: 1180, margin: "0 auto", padding: "24px 24px 56px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
@@ -191,6 +188,20 @@ export default function RepoDetail({ repo, user, onBack, onRescan, onOpenFinding
                 <div style={{ marginTop: 14, padding: "9px 12px", borderRadius: "var(--radius-s)",
                   background: "var(--confirm-bg)", color: "var(--confirm)", font: "11.5px var(--font-mono)" }}>✓ {note}</div>
               ) : null}
+            </Card>
+
+            <Card pad={18}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                <Caps style={{ flex: 1 }}>Мониторинг</Caps>
+                <span style={{ font: "11.5px var(--font-mono)", color: repo.monitoring ? "var(--confirm)" : "var(--text-3)" }}>
+                  {repo.monitoring ? "включён" : "выключен"}</span>
+              </div>
+              <div style={{ font: "12.5px/1.6 var(--font-ui)", color: "var(--text-2)" }}>
+                {repo.monitoring
+                  ? `Скан на ${repo.scan_trigger === "push" ? "каждый push" : repo.scan_trigger === "schedule" ? "расписании" : "каждый PR"} · уведомления: ${repo.notify_channel}`
+                  : "Автосканы изменений выключены — сканы только вручную."}</div>
+              <Button block variant="secondary" size="sm" style={{ marginTop: 12 }} onClick={onMonitor}>
+                {repo.monitoring ? "Настроить мониторинг" : "Включить мониторинг"}</Button>
             </Card>
 
             <Card pad={18}>

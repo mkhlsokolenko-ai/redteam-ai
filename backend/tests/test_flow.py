@@ -172,6 +172,32 @@ def test_repo_connect_and_addons(client):
     assert "pdn" not in client.get("/repos/connected").json()[0]["addons"]
 
 
+def test_repo_monitoring(client):
+    _login(client)
+    rid = client.post("/repos/connect", json={"full_name": "acme/app"}).json()["id"]
+    # включение без контакта → 422
+    assert client.post(f"/repos/{rid}/monitoring", json={"enabled": True, "channel": "telegram"}).status_code == 422
+    # валидная настройка
+    r = client.post(f"/repos/{rid}/monitoring",
+                    json={"enabled": True, "channel": "telegram", "contact": "@team", "trigger": "pr"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["monitoring"] is True and d["notify_channel"] == "telegram" and d["notify_contact"] == "@team"
+    # неизвестный канал → 422
+    assert client.post(f"/repos/{rid}/monitoring",
+                       json={"enabled": True, "channel": "carrier-pigeon", "contact": "x"}).status_code == 422
+    # выключение — контакт не обязателен
+    assert client.post(f"/repos/{rid}/monitoring", json={"enabled": False}).status_code == 200
+    # отражается в /connected
+    assert client.get("/repos/connected").json()[0]["scan_trigger"] == "pr"
+
+
+def test_me_profile_fields(client):
+    _login(client)
+    d = client.get("/auth/me").json()
+    assert d["email"] == "u@e.com" and "created_at" in d and "pdn_consent_at" in d and "github_login" in d
+
+
 def test_domains_require_auth(client):
     assert client.get("/domains").status_code == 401
     assert client.post("/domains", json={"domain": "example.com"}).status_code == 401

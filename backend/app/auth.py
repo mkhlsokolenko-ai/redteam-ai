@@ -121,4 +121,7 @@ def logout(response: Response,
 @router.get("/me")
 def me(user: User = Depends(current_user)):
     return {"id": user.id, "email": user.email, "phone": user.phone,
-            "balance_kopecks": user.balance_kopecks}
+            "balance_kopecks": user.balance_kopecks, "email_verified": user.email_verified,
+            "github_login": user.github_login, "role": user.role,
+            "pdn_consent_at": user.pdn_consent_at.isoformat() if user.pdn_consent_at else None,
+            "created_at": user.created_at.isoformat() if user.created_at else None}
