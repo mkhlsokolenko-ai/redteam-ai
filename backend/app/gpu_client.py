@@ -99,6 +99,38 @@ def _run_mock(repo_url: str, tier: str, loc: int) -> dict:
     return {"grade": grade, "findings": findings}
 
 
+_BY_CLS = {it["cls"]: it for it in _MOCK_CATALOG}
+
+
+def _enrich(cls: str) -> dict:
+    """Метаданные класса (title/group/severity/tags/teaser/why/fix) для презентации находки."""
+    it = _BY_CLS.get(cls)
+    if it:
+        return {k: it[k] for k in ("group", "severity", "title", "tags", "teaser", "why", "poc", "fixCode", "fixPrompt")}
+    return {"group": "Security", "severity": "medium", "title": cls.replace("_", " "),
+            "tags": [], "teaser": "Потенциальная уязвимость — детали в отчёте.",
+            "why": "", "poc": "", "fixCode": "", "fixPrompt": ""}
+
+
 def _run_real(repo_url: str, tier: str, loc: int) -> dict:
-    """Фаза 2: вызвать GPU-воркер (Semgrep∪CodeQL∪Гончая → Экзекьютер → co-gate)."""
-    raise NotImplementedError("GPU-воркер подключается в Фазе 2")
+    """Фаза 2: GPU-воркер (клон → Semgrep-гейт → Экзекьютер) → находки; backend обогащает по каталогу."""
+    import httpx
+    r = httpx.post(f"{settings.gpu_worker_url}/scan",
+                   json={"repo_url": repo_url, "tier": tier}, timeout=600)
+    r.raise_for_status()
+    data = r.json()
+    findings = []
+    for f in data.get("findings", []):
+        cls = f["cls"]
+        meta = _enrich(cls)
+        findings.append({
+            "cls": cls, "group": meta["group"], "severity": meta["severity"],
+            "confidence": f.get("confidence", "uncertain"), "title": meta["title"],
+            "tags": meta["tags"], "teaser": meta["teaser"], "file": f["file"], "line": f["line"],
+            "attack_chain": f.get("attack_chain", ""), "sink": "", "taint_path": "",
+            "why": meta["why"], "poc": meta["poc"], "fixCode": meta["fixCode"],
+            "fixPrompt": meta["fixPrompt"], "paywalled": True,
+        })
+    crit = sum(1 for f in findings if f["severity"] == "critical")
+    grade = "F" if crit >= 2 else "D" if crit == 1 else "C" if len(findings) >= 4 else "B" if findings else "A"
+    return {"grade": grade, "findings": findings}

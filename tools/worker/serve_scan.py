@@ -1,0 +1,108 @@
+"""Worker scan-service (на GPU-боксе): repo → каскад → находки. HTTP для backend.
+
+POST /scan {repo_url, tier} →
+  git clone --depth 1 → Semgrep-гейт (наши правила) → кандидаты (file,line,class,code)
+  → локальный Экзекьютер :8904 /executor (verdict+chain) → находки.
+Backend обогащает cls→title/fix по каталогу. Порт 8910.
+Env: SEMGREP_BIN, EXECUTOR_URL (deff http://127.0.0.1:8904), RULES_DIR.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+
+import httpx
+from flask import Flask, jsonify, request
+
+app = Flask(__name__)
+SEMGREP = os.environ.get("SEMGREP_BIN", "semgrep")
+EXECUTOR_URL = os.environ.get("EXECUTOR_URL", "http://127.0.0.1:8904")
+RULES_DIR = os.environ.get("RULES_DIR", os.path.join(os.path.dirname(__file__), "..", "semgrep-rules"))
+
+CLASSES = ["a3_sqli", "a5_cmdi", "b1_missing_rls", "b2_idor", "b2c_route_no_auth",
+           "b3_service_role_client", "c3_cloud_misconfig", "c5_public_share", "d2_ssrf",
+           "b5_prompt_injection", "b7_agent_tools", "b8_sandbox_escape", "c1_embed_egress",
+           "c2_vector_egress", "d3_rag_ingest", "d4_insecure_output", "d5_sysprompt_leak"]
+
+
+def _cls_of(check_id: str) -> str | None:
+    cid = check_id.lower()
+    for c in CLASSES:
+        if c in cid or c.split("_")[0] in cid.split("."):
+            return c
+    return None
+
+
+@app.get("/health")
+def health():
+    return "ok"
+
+
+@app.post("/scan")
+def scan():
+    d = request.get_json(force=True) or {}
+    repo = (d.get("repo_url") or "").strip()
+    tier = d.get("tier", "fast")
+    if not re.match(r"^https?://", repo):
+        return jsonify({"error": "repo_url http(s) required"}), 422
+
+    tmp = tempfile.mkdtemp(prefix="rtscan_")
+    try:
+        cl = subprocess.run(["git", "clone", "--depth", "1", "--quiet", repo, tmp],
+                            capture_output=True, timeout=120)
+        if cl.returncode != 0:
+            return jsonify({"error": "clone failed", "detail": cl.stderr.decode()[:300]}), 400
+        loc = _cloc(tmp)
+        # Semgrep-гейт
+        sg = subprocess.run([SEMGREP, "--config", RULES_DIR, "--json", "--quiet",
+                            "--timeout", "60", "--max-target-bytes", "1000000", tmp],
+                            capture_output=True, timeout=600)
+        results = json.loads(sg.stdout or "{}").get("results", [])
+        findings, seen = [], set()
+        for r in results[:60]:
+            cls = _cls_of(r.get("check_id", ""))
+            if not cls:
+                continue
+            path = os.path.relpath(r["path"], tmp)
+            line = r.get("start", {}).get("line", 0)
+            key = (cls, path, line)
+            if key in seen:
+                continue
+            seen.add(key)
+            code = r.get("extra", {}).get("lines", "")[:4000]
+            verdict = _judge(cls, code)                      # Экзекьютер
+            findings.append({"cls": cls, "file": path, "line": line,
+                            "confidence": "confirmed" if verdict["exploitable"] else "uncertain",
+                            "attack_chain": verdict.get("chain", "")})
+        return jsonify({"loc": loc, "findings": findings, "n_candidates": len(results)})
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _judge(cls: str, code: str) -> dict:
+    try:
+        r = httpx.post(f"{EXECUTOR_URL}/executor", json={"class": cls, "code": code}, timeout=120)
+        return r.json()
+    except Exception:
+        return {"exploitable": False, "chain": ""}
+
+
+def _cloc(path: str) -> int:
+    total = 0
+    for root, _, files in os.walk(path):
+        if "/.git" in root:
+            continue
+        for f in files:
+            if f.rsplit(".", 1)[-1] in ("py", "js", "ts", "tsx", "jsx", "go", "rb", "java", "php"):
+                try:
+                    with open(os.path.join(root, f), "r", errors="ignore") as fh:
+                        total += sum(1 for _ in fh)
+                except Exception:
+                    pass
+    return total
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=int(os.environ.get("SCAN_PORT", 8910)))

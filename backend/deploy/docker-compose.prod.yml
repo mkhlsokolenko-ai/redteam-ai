@@ -27,6 +27,15 @@ services:
     volumes:
       - redteam_redis:/data
 
+  # SSH-туннель до GPU-воркера (qudata): worker-tunnel:8910 → каскад на боксе.
+  # Ключ qkey монтируется (в git не коммитим); наружу порт не публикуем — только внутри сети compose.
+  worker-tunnel:
+    image: alpine:3.20
+    restart: unless-stopped
+    volumes:
+      - ./qkey:/qkey:ro
+    command: ["sh","-c","apk add --no-cache openssh-client >/dev/null 2>&1; cp /qkey /tmp/k && chmod 600 /tmp/k; while true; do ssh -N -L 0.0.0.0:8910:127.0.0.1:8910 -p 25202 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes -i /tmp/k root@ssh9.qudata.ai; echo reconnect; sleep 3; done"]
+
   backend:
     build:
       context: ..
