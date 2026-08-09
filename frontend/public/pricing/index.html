@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Цены red-team.tech — оплата по объёму кода, первый скан бесплатно</title>
+  <meta name="description" content="Тарифы red-team.tech: white-box скан — 1₽ за 1000 строк кода (мин. 25₽), первый скан бесплатно. Подписка для CI, black-box для доменов, on-prem для приватного кода. Депозитный баланс, стоимость показываем до запуска." />
+  <link rel="canonical" href="https://red-team.tech/pricing" />
+  <link rel="icon" href="/assets/logo-a-blindspot.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Цены red-team.tech" />
+  <meta property="og:description" content="1₽ за 1000 строк, первый скан бесплатно. Депозит, стоимость до запуска." />
+  <meta property="og:url" content="https://red-team.tech/pricing" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="application/ld+json">
+  { "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+    { "@type": "Question", "name": "Сколько стоит скан кода в red-team.tech?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Оплата по объёму: 1 рубль за 1000 строк кода, минимум 25 рублей за скан. Первый скан публичного репозитория — бесплатно. Стоимость показывается до запуска. PR-диф стоит копейки, крупный монорепо — дороже по объёму." } },
+    { "@type": "Question", "name": "Как работает оплата?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Депозитный баланс: пополняете счёт, списание идёт по фактическому объёму скана. Перед запуском алгоритм измеряет размер репозитория и показывает цену; если средств не хватает — предупреждает." } } ] }
+  </script>
+  <style>
+    body { margin: 0; background: var(--bg-0); color: var(--text-body); font-family: var(--font-ui); line-height: 1.6; }
+    a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    header { display: flex; align-items: center; gap: 20px; padding: 0 32px; height: 56px; border-bottom: 1px solid var(--border-1); }
+    .wm { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-weight: 510; color: #EF1735; }
+    nav a { color: var(--text-2); font-size: 14px; margin-left: 18px; }
+    main { max-width: 820px; margin: 0 auto; padding: 48px 24px 72px; }
+    h1 { font: 590 40px/1.2 var(--font-ui); letter-spacing: -0.02em; color: var(--text-1); margin: 0 0 8px; }
+    h2 { font: 510 22px var(--font-ui); color: var(--text-1); margin: 36px 0 10px; }
+    p, li { font-size: 15.5px; }
+    .lead { font-size: 18px; color: var(--text-1); }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin: 20px 0; }
+    .card { background: var(--bg-1); border: 1px solid var(--border-1); border-radius: 14px; padding: 22px; }
+    .card.h { border-color: var(--accent-border); background: var(--accent-bg); }
+    .price { font: 590 30px var(--font-mono); color: var(--text-1); margin: 6px 0; }
+    .u { color: var(--text-2); font-size: 14px; }
+    .card ul { padding-left: 18px; margin: 12px 0 0; } .card li { font-size: 13.5px; color: var(--text-2); line-height: 1.9; }
+    footer { border-top: 1px solid var(--border-1); padding: 24px 32px; text-align: center; color: var(--text-3); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="wm" href="/"><img src="/assets/logo-a-blindspot.svg" width="20" height="20" alt="" />red-team</a>
+    <nav><a href="/about">О нас</a><a href="/methodology">Методика</a><a href="/approach">Подход</a><a href="/pricing">Цены</a></nav>
+  </header>
+  <main>
+    <h1>Цены</h1>
+    <p class="lead">Платишь за объём проверенного кода, а не за «места» или подписку-заглушку. Первый скан публичного репозитория — бесплатно. Стоимость показываем до запуска, списываем с депозита по факту.</p>
+
+    <div class="cards">
+      <div class="card h">
+        <div class="u">White-box (скан репозитория)</div>
+        <div class="price">1 ₽<span class="u"> / 1000 строк</span></div>
+        <div class="u">минимум 25 ₽ за скан</div>
+        <ul>
+          <li>Первый скан — бесплатно</li>
+          <li>PR-диф — считается только по изменённым строкам</li>
+          <li>Находки с доказательством + confidence</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="u">Подписка (CI / команда)</div>
+        <div class="price">250 ₽<span class="u"> / день</span></div>
+        <div class="u">бюджет ~200 000 строк/день</div>
+        <ul>
+          <li>Скан на каждый коммит</li>
+          <li>Перерасход — 1.5 ₽ / 1000 строк</li>
+          <li>Дневной кап-объём</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="u">Black-box (проверка домена)</div>
+        <div class="price">250 ₽<span class="u"> / проверка</span></div>
+        <div class="u">до 4 проверок в день</div>
+        <ul>
+          <li>Требует подтверждения владения доменом</li>
+          <li>Только по вашим ресурсам (RoE)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="u">On-prem / Enterprise</div>
+        <div class="price">по запросу</div>
+        <div class="u">air-gapped, ноль внешних вызовов</div>
+        <ul>
+          <li>Для приватного и КИИ-кода</li>
+          <li>Разворачивается в вашем периметре</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>Как считается стоимость</h2>
+    <p>Перед запуском мы измеряем объём кода (число строк) и показываем точную цену. Списание — с депозитного баланса по факту. Крупный монорепо стоит дороже маленького PR — честно и предсказуемо.</p>
+
+    <h2>Депозитный баланс</h2>
+    <p>Пополняешь счёт наперёд, тратишь по мере сканов. Если средств не хватает на конкретный скан — предупредим и покажем, сколько докинуть. Никаких скрытых списаний.</p>
+
+    <p style="margin-top:32px"><a href="/">← Попробовать бесплатный скан</a></p>
+  </main>
+  <footer>© 2026 red-team.tech · Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935 · <a href="/terms" style="color:var(--text-3)">Оферта</a> · <a href="/privacy" style="color:var(--text-3)">Политика данных</a></footer>
+</body>
+</html>

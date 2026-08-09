@@ -56,7 +56,7 @@ export default function Auth({ onBack }) {
         )}
 
         <p style={{ font: "11.5px/1.5 var(--font-ui)", color: "var(--text-3)", textAlign: "center", margin: "20px 0 0" }}>
-          Регистрируясь, ты соглашаешься с офертой и политикой обработки данных.</p>
+          Регистрируясь, ты соглашаешься с <a href="/terms" style={{ color: "var(--text-2)" }}>офертой</a> и <a href="/privacy" style={{ color: "var(--text-2)" }}>политикой обработки данных</a>.</p>
         {onBack ? (
           <div style={{ textAlign: "center", marginTop: 14 }}>
             <a href="#" onClick={e => { e.preventDefault(); onBack(); }} style={{ font: "12.5px var(--font-ui)", color: "var(--text-3)" }}>← на главную</a>

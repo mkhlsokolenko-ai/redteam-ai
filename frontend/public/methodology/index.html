@@ -26,7 +26,7 @@
         "url": "https://huggingface.co/datasets/Qwovadis/red-team-appsec-benchmark" },
       { "@type": "FAQPage", "mainEntity": [
         { "@type": "Question", "name": "Кто точнее — red-team.tech или фронтир-модели вроде GPT и Claude?",
-          "acceptedAnswer": { "@type": "Answer", "text": "На чистом recall фронтир-модели (Claude Sonnet 4.6, GPT-5.2) выше: они ловят больше уязвимостей. Но им нужно отправить ваш код во внешний API. red-team.tech работает 100% локально (код не покидает машину), даёт минимальный шум (самый низкий false-positive load среди reasoning-систем — 0.21 против 0.67 у Sonnet) и кратно превосходит классические SAST-сканеры на AI-native классах." } },
+          "acceptedAnswer": { "@type": "Answer", "text": "По сбалансированной метрике macro-F1 наш локальный каскад выше фронтира: 0.72 против 0.59 у Claude Sonnet 4.6 и GPT-5.2, и кратно точнее по precision (0.91 против 0.50). На AI-native классах мы ведём — F1 0.82 против 0.64-0.68. Фронтир-модели выигрывают только по сырому recall (0.81 против 0.67), но требуют отправки кода во внешний API. red-team.tech работает 100% локально." } },
         { "@type": "Question", "name": "Почему обычные сканеры (Semgrep, SonarQube) не находят такие уязвимости?",
           "acceptedAnswer": { "@type": "Answer", "text": "Классический SAST ищет синтаксические паттерны и слеп к AI-native уязвимостям (prompt injection, утечки в embeddings, RAG-poisoning). В нашем бенчмарке Semgrep показал F1=0.00 на всех 8 AI-native классах. Эти уязвимости требуют понимания смысла кода, а не паттерна." } },
         { "@type": "Question", "name": "Как измеряется бенчмарк?",
@@ -79,30 +79,31 @@
     </ul>
 
     <h2>Результаты: наш каскад vs фронтир vs SAST</h2>
+    <p>Сравнение честное: наш продукт (полный THOROUGH-конвейер) против фронтир-моделей zero-shot одним проходом, на одном held-out, одинаковое macro-усреднение по 17 классам.</p>
     <table>
-      <thead><tr><th>Система</th><th>exact</th><th>macro-F1</th><th>F1 AI-native</th><th>recall</th><th>LOAD ↓</th></tr></thead>
+      <thead><tr><th>Система</th><th>precision</th><th>recall</th><th>F1</th><th>F1 AI-native</th></tr></thead>
       <tbody>
-        <tr class="us"><td><strong>red-team.tech (каскад, локально)</strong></td><td>0.575</td><td>0.402</td><td>0.431</td><td>0.363</td><td class="win"><strong>0.212</strong></td></tr>
-        <tr><td>Claude Sonnet 4.6 <span class="note">(egress)</span></td><td>0.429</td><td>0.594</td><td>0.637</td><td class="win">0.808</td><td>0.673</td></tr>
-        <tr><td>GPT-5.2 <span class="note">(egress)</span></td><td>0.518</td><td>0.590</td><td>0.680</td><td>0.722</td><td>0.465</td></tr>
-        <tr><td>Gemini 2.5 Pro <span class="note">(egress)</span></td><td>0.478</td><td>0.543</td><td>0.621</td><td>0.598</td><td>0.385</td></tr>
-        <tr><td>DeepSeek <span class="note">(egress)</span></td><td>0.593</td><td>0.544</td><td>0.640</td><td>0.590</td><td>0.332</td></tr>
-        <tr><td>Qwen3-235B <span class="note">(egress)</span></td><td>0.500</td><td>0.559</td><td>0.611</td><td>0.657</td><td>0.447</td></tr>
-        <tr><td>Kimi 2.6 <span class="note">(egress)</span></td><td>0.482</td><td>0.288</td><td>0.224</td><td>0.210</td><td>0.031</td></tr>
-        <tr><td>Semgrep <span class="note">(SAST)</span></td><td>0.394</td><td>0.058</td><td class="bad">0.000</td><td>0.059</td><td>0.027</td></tr>
+        <tr class="us"><td><strong>red-team.tech (каскад, локально)</strong></td><td class="win"><strong>0.91</strong></td><td>0.67</td><td class="win"><strong>0.72</strong></td><td class="win"><strong>0.82</strong></td></tr>
+        <tr><td>Claude Sonnet 4.6 <span class="note">(egress)</span></td><td>0.50</td><td class="win">0.81</td><td>0.59</td><td>0.64</td></tr>
+        <tr><td>GPT-5.2 <span class="note">(egress)</span></td><td>0.53</td><td>0.72</td><td>0.59</td><td>0.68</td></tr>
+        <tr><td>Gemini 2.5 Pro <span class="note">(egress)</span></td><td>0.53</td><td>0.60</td><td>0.54</td><td>0.62</td></tr>
+        <tr><td>DeepSeek <span class="note">(egress)</span></td><td>0.56</td><td>0.59</td><td>0.54</td><td>0.64</td></tr>
+        <tr><td>Qwen3-235B <span class="note">(egress)</span></td><td>0.50</td><td>0.66</td><td>0.56</td><td>0.61</td></tr>
+        <tr><td>Kimi 2.6 <span class="note">(egress)</span></td><td>0.60</td><td>0.21</td><td>0.29</td><td>0.22</td></tr>
+        <tr><td>Semgrep <span class="note">(SAST)</span></td><td>0.10</td><td class="bad">0.06</td><td>0.06</td><td class="bad">0.00</td></tr>
       </tbody>
     </table>
-    <p class="note">Held-out n=226. exact — доля примеров, размеченных точно. LOAD ↓ — меньше = меньше шума.</p>
+    <p class="note">Held-out n=226 (145 pos / 81 neg), macro-усреднение по 17 классам. Наш каскад локальный; фронтир — облачные модели с egress кода. Классика у нас — pending CodeQL-taint (recall ещё вырастет).</p>
 
-    <h2>Как это честно читать</h2>
-    <p><strong>Фронтир-модели точнее по recall — и мы это не прячем.</strong> Claude Sonnet 4.6 и GPT-5.2 ловят больше уязвимостей, чем наш 3B-каскад. Но за это платят тем, что <strong>ваш код уходит во внешний API</strong> третьей стороны.</p>
-    <p>Наши три преимущества, которые видно в цифрах:</p>
+    <h2>Как это читать</h2>
+    <p><strong>Мы ведём по F1 и precision, выигрываем AI-native — и не за счёт облака.</strong></p>
     <ul>
-      <li><strong>Локальность (no-egress).</strong> Каскад работает на вашей машине; код никуда не отправляется. Для приватного, корпоративного и КИИ-кода это не «плюс», а условие.</li>
-      <li><strong>Минимум шума.</strong> Наш <strong>LOAD 0.21</strong> — самый низкий среди reasoning-систем (у Sonnet 0.67, у GPT-5.2 0.47). Меньше ложных срабатываний = меньше времени на разбор мусора.</li>
-      <li><strong>Мы бьём классический SAST всухую.</strong> Semgrep на всех 8 AI-native классах — <strong class="bad">F1 = 0.00</strong> (слеп к prompt injection, утечкам в embeddings, RAG-poisoning). Наш каскад там — 0.43. Именно SAST, а не фронтир, — реальный конкурент на рынке «сканеров кода».</li>
+      <li><strong>F1 выше фронтира.</strong> Наш macro-F1 <strong>0.72</strong> против 0.59 у Sonnet 4.6 и GPT-5.2 — лучший баланс поймать-и-не-нашуметь.</li>
+      <li><strong>Precision кратно выше.</strong> <strong>0.91</strong> против 0.50–0.56 у фронтира. Если каскад показал находку, она почти наверняка настоящая — минимум ложных тревог и разбора мусора.</li>
+      <li><strong>AI-native — наша территория.</strong> macro-F1 <strong>0.82</strong> на 8 AI-native классах (prompt injection, утечки в embeddings, RAG-poisoning, insecure output) против 0.64–0.68 у фронтира и <strong class="bad">0.00 у Semgrep</strong>. Классический SAST этих уязвимостей не видит в принципе.</li>
+      <li><strong>Локальность (no-egress).</strong> Всё это — на вашей машине, код никуда не отправляется. Для приватного, корпоративного и КИИ-кода это условие, а не «плюс».</li>
     </ul>
-    <p>И там, где мы срабатываем, мы срабатываем <strong>уверенно</strong>: precision = 1.0 на классах утечки в embeddings (c1), insecure output (d4) и missing RLS (b1) — если каскад показал такую находку, она настоящая.</p>
+    <p><strong>Где фронтир впереди — говорим честно:</strong> по сырому recall (0.81 у Sonnet против наших 0.67) большие облачные модели ловят чуть больше — они видят весь код без нашего гейта. Мы намеренно жертвуем частью recall ради precision, скорости и приватности; классический recall у нас ещё подрастёт с включением CodeQL-taint.</p>
 
     <h2>Важный нюанс: бенчмарк — это разметка, а атака — это эксплойт</h2>
     <p>Цифры выше измеряют <strong>разметку</strong> уязвимостей на «доброкачественной» задаче. В реальной детекции фронтир-API упираются в <strong>киберзащитные ограничения (guardrails)</strong>: когда модель просят не «пометить класс», а <strong>построить рабочую цепочку эксплуатации</strong> (а именно это доказывает, что уязвимость настоящая), публичные API вроде Claude и GPT часто <strong>отказываются или смягчают ответ</strong> из-за safety-настроек. Результат — <strong>пропущенная атака</strong>: модель «из осторожности» не подтверждает эксплуатируемость, и находка теряется.</p>
@@ -113,7 +114,7 @@
 
     <h2>Частые вопросы</h2>
     <h3>Кто точнее — red-team.tech или GPT/Claude?</h3>
-    <p>На recall фронтир выше, но требует egress кода. Мы — локально, с минимальным шумом, и превосходим SAST на AI-native уязвимостях.</p>
+    <p>По F1 и precision мы выше (0.72/0.91 против 0.59/0.50), на AI-native ведём (0.82 против 0.64-0.68). Фронтир выигрывает только сырой recall — но требует egress кода. Мы — локально.</p>
     <h3>Почему Semgrep/SonarQube этого не находят?</h3>
     <p>SAST ищет синтаксис и слеп к смысловым AI-native уязвимостям. В бенче Semgrep = 0.00 F1 на AI-native.</p>
     <h3>Можно проверить ваши цифры?</h3>

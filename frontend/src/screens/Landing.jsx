@@ -55,6 +55,7 @@ export default function Landing({ onScan, onLogin }) {
           <a href="/about" style={{ color: "var(--text-2)", font: "14px var(--font-ui)" }}>О нас</a>
           <a href="/methodology" style={{ color: "var(--text-2)", font: "14px var(--font-ui)" }}>Методика</a>
           <a href="/approach" style={{ color: "var(--text-2)", font: "14px var(--font-ui)" }}>Подход</a>
+          <a href="/pricing" style={{ color: "var(--text-2)", font: "14px var(--font-ui)" }}>Цены</a>
           <Button variant="secondary" size="sm" onClick={onLogin}>Войти</Button>
         </div>
       </div>
@@ -89,6 +90,9 @@ export default function Landing({ onScan, onLogin }) {
         <div>© 2026 red-team.tech — сканер уязвимостей AI-кода</div>
         <div style={{ marginTop: 4 }}>
           Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935 · <a href="mailto:mkhlsokolenko@gmail.com" style={{ color: "var(--text-3)" }}>mkhlsokolenko@gmail.com</a>
+        </div>
+        <div style={{ marginTop: 6 }}>
+          <a href="/pricing" style={{ color: "var(--text-3)" }}>Цены</a> · <a href="/terms" style={{ color: "var(--text-3)" }}>Оферта</a> · <a href="/privacy" style={{ color: "var(--text-3)" }}>Политика данных</a>
         </div>
       </footer>
     </div>
