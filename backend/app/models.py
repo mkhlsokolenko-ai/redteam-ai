@@ -175,6 +175,26 @@ class News(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class Refund(Base):
+    """Возврат средств (админка). kind=balance_credit — зачисление на баланс (компенсация, авто);
+    kind=money_out — возврат денег на карту/СБП (через Robokassa API или вручную в кабинете).
+    Оферта §5: ст.32 ЗоЗПП / ст.782 ГК (неиспользованный остаток) и ст.29 (вина оператора)."""
+    __tablename__ = "refunds"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    payment_id: Mapped[int | None] = mapped_column(ForeignKey("payments.id"), nullable=True)  # исходный InvId
+    amount_kopecks: Mapped[int] = mapped_column(BigInteger)
+    reason: Mapped[str] = mapped_column(String(20), default="unused_balance")  # unused_balance|our_fault|other
+    kind: Mapped[str] = mapped_column(String(16), default="money_out")         # balance_credit|money_out
+    status: Mapped[str] = mapped_column(String(12), default="manual")          # done|manual|processing|rejected
+    op_key: Mapped[str | None] = mapped_column(String(64), nullable=True)      # OpKey Robokassa (для API-возврата)
+    rk_result: Mapped[str | None] = mapped_column(Text, nullable=True)         # ответ API / причина ручного
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    admin_email: Mapped[str | None] = mapped_column(String(320), nullable=True)  # кто провёл
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class FaqEntry(Base):
     """База знаний саппорт-бота (RAG). votes± — самообучение на лайк/дизлайк.
     v1: лексический матч; далее drop-in pgvector-эмбеддинги (поле embedding)."""

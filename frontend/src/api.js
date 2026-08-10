@@ -76,6 +76,12 @@ export const api = {
   adminUnanswered: () => req("/admin/unanswered"),
   resolveUnanswered: (id, answer, make_faq = true) => req(`/admin/unanswered/${id}/resolve`, { method: "POST", body: JSON.stringify({ answer, make_faq }) }),
   dismissUnanswered: (id) => req(`/admin/unanswered/${id}/dismiss`, { method: "POST" }),
+  // возвраты
+  adminRefunds: () => req("/admin/refunds"),
+  refundLookup: (email) => req(`/admin/refunds/lookup?email=${encodeURIComponent(email)}`),
+  createRefund: (r) => req("/admin/refunds", { method: "POST", body: JSON.stringify(r) }),
+  completeRefund: (id) => req(`/admin/refunds/${id}/complete`, { method: "POST" }),
+  rejectRefund: (id) => req(`/admin/refunds/${id}/reject`, { method: "POST" }),
   adminCosts: () => req("/admin/costs"),
   createCost: (c) => req("/admin/costs", { method: "POST", body: JSON.stringify(c) }),
   updateCost: (id, c) => req(`/admin/costs/${id}`, { method: "PATCH", body: JSON.stringify(c) }),

@@ -13,24 +13,50 @@ import httpx
 from .config import settings
 
 _BG, _CARD, _ACCENT, _TEXT, _MUTED, _BORDER = "#08090A", "#0F1011", "#EF1735", "#FFFFFF", "#8A8F98", "#23252A"
+_BODYTX = "#C9CFD8"
 
 
-def _wrap(title: str, body: str, cta_text: str = "", cta_url: str = "") -> str:
-    cta = (f'<a href="{cta_url}" style="display:inline-block;background:{_ACCENT};color:#fff;text-decoration:none;'
-           f'padding:12px 24px;border-radius:8px;font-weight:600;font-size:15px;margin:8px 0">{cta_text}</a>') if cta_text else ""
-    return f"""<!DOCTYPE html><html><body style="margin:0;background:{_BG};font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#D0D6E0">
-<div style="max-width:480px;margin:0 auto;padding:32px 20px">
-  <div style="font-family:'Courier New',monospace;font-weight:600;font-size:18px;color:{_ACCENT};margin-bottom:24px">red-team<span style="color:#EDE5E7">.tech</span></div>
-  <div style="background:{_CARD};border:1px solid {_BORDER};border-radius:14px;padding:28px">
-    <h1 style="color:{_TEXT};font-size:20px;margin:0 0 14px">{title}</h1>
-    <div style="font-size:15px;line-height:1.6;color:#D0D6E0">{body}</div>
-    {cta}
-  </div>
-  <div style="color:#62666D;font-size:12px;line-height:1.6;margin-top:20px">
-    red-team.tech — сканер уязвимостей AI-кода · Самозанятый Соколенко М.В., ИНН 772374232935<br>
-    Если это письмо пришло по ошибке — просто проигнорируй его.
-  </div>
-</div></body></html>"""
+def _button(text: str, url: str) -> str:
+    """Bulletproof-кнопка (таблица — чтобы рендерилась в Outlook/Gmail)."""
+    if not text:
+        return ""
+    return (
+        f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 4px">'
+        f'<tr><td align="center" bgcolor="{_ACCENT}" style="border-radius:10px">'
+        f'<a href="{url}" style="display:inline-block;padding:13px 30px;font-family:-apple-system,Segoe UI,Roboto,sans-serif;'
+        f'font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px">{text}</a>'
+        f'</td></tr></table>')
+
+
+def _wrap(title: str, body: str, cta_text: str = "", cta_url: str = "", preheader: str = "") -> str:
+    """Брендовый HTML-конверт письма (dark, table-based, email-safe)."""
+    pre = (f'<div style="display:none;max-height:0;overflow:hidden;opacity:0">{preheader}</div>' if preheader else "")
+    logo = (
+        f'<span style="display:inline-block;width:11px;height:11px;border:2px solid {_ACCENT};'
+        f'border-radius:50%;vertical-align:middle;margin-right:8px"></span>'
+        f'<span style="font-family:\'Courier New\',monospace;font-weight:700;font-size:18px;color:{_TEXT};vertical-align:middle">'
+        f'red-team<span style="color:{_ACCENT}">.tech</span></span>')
+    return f"""<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>{title}</title></head>
+<body style="margin:0;padding:0;background:{_BG};-webkit-text-size-adjust:100%">{pre}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{_BG}">
+<tr><td align="center" style="padding:32px 16px">
+  <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%">
+    <tr><td style="padding:0 4px 22px">{logo}</td></tr>
+    <tr><td style="background:{_CARD};border:1px solid {_BORDER};border-radius:16px;padding:30px 28px">
+      <h1 style="margin:0 0 14px;font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:21px;font-weight:600;color:{_TEXT}">{title}</h1>
+      <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.65;color:{_BODYTX}">{body}</div>
+      {_button(cta_text, cta_url)}
+    </td></tr>
+    <tr><td style="padding:20px 6px 0;font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:12px;line-height:1.7;color:#62666D">
+      <b style="color:#7A7F87">red-team.tech</b> — сканер уязвимостей AI-native приложений<br>
+      Поддержка: <a href="mailto:support@red-team.tech" style="color:{_ACCENT};text-decoration:none">support@red-team.tech</a><br>
+      Самозанятый Соколенко М.В., ИНН 772374232935<br>
+      <span style="color:#4A4E55">Если письмо пришло по ошибке — просто проигнорируйте его.</span>
+    </td></tr>
+  </table>
+</td></tr></table></body></html>"""
 
 
 def send(to: str, subject: str, html: str, reply_to: str | None = None) -> None:
@@ -84,8 +110,8 @@ def _send_smtp(to: str, subject: str, html: str) -> None:
 
 def send_magic_link(email: str, link: str) -> None:
     html = _wrap("Вход в red-team.tech",
-                 "Нажми кнопку ниже, чтобы войти. Ссылка действует 15 минут и работает один раз.",
-                 "Войти", link)
+                 "Нажмите кнопку ниже, чтобы войти. Ссылка действует 15 минут и работает один раз.",
+                 "Войти", link, preheader="Ваша ссылка для входа (15 минут)")
     send(email, "Ссылка для входа · red-team.tech", html)
 
 
@@ -93,9 +119,30 @@ def send_topup_success(email: str, amount_kopecks: int, balance_kopecks: int) ->
     html = _wrap("Баланс пополнен",
                  f"На счёт зачислено <b style='color:#fff'>{amount_kopecks/100:.0f} ₽</b>.<br>"
                  f"Текущий баланс: <b style='color:#fff'>{balance_kopecks/100:.0f} ₽</b>.<br>"
-                 f"Чек НПД придёт отдельным письмом от ЮKassa.",
-                 "В кабинет", f"{settings.base_url}/")
+                 f"Чек НПД («Мой налог») сформирован автоматически и придёт от Robokassa.",
+                 "В кабинет", f"{settings.base_url}/",
+                 preheader=f"Зачислено {amount_kopecks/100:.0f} ₽, баланс {balance_kopecks/100:.0f} ₽")
     send(email, "Баланс пополнен · red-team.tech", html)
+
+
+def send_refund(email: str, amount_kopecks: int, kind: str, status: str) -> None:
+    """Уведомление о возврате. kind=balance_credit — зачислено на баланс; money_out — возврат на карту/СБП."""
+    amt = f"{amount_kopecks/100:.0f} ₽"
+    if kind == "balance_credit":
+        body = (f"Мы зачислили <b style='color:#fff'>{amt}</b> на ваш баланс red-team.tech. "
+                f"Сумму можно сразу использовать для сканирований.")
+        cta = ("В кабинет", f"{settings.base_url}/")
+    elif status == "done":
+        body = (f"Возврат <b style='color:#fff'>{amt}</b> на исходный способ оплаты (карта/СБП) выполнен. "
+                f"Зачисление на счёт занимает обычно 1–3 рабочих дня в зависимости от банка. "
+                f"Чек возврата НПД сформирован в «Мой налог».")
+        cta = ("", "")
+    else:
+        body = (f"Ваш запрос на возврат <b style='color:#fff'>{amt}</b> принят и обрабатывается. "
+                f"Деньги вернутся на исходный способ оплаты в течение 10 рабочих дней (оферта §5).")
+        cta = ("", "")
+    html = _wrap("Возврат средств", body, cta[0], cta[1], preheader=f"Возврат {amt}")
+    send(email, "Возврат средств · red-team.tech", html)
 
 
 def send_admin_otp(email: str, code: str) -> None:

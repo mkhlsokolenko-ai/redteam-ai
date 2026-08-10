@@ -31,6 +31,9 @@ export default function Admin({ user, go }) {
   const [unans, setUnans] = React.useState([]);
   const [fform, setFform] = React.useState({ question: "", answer: "", keywords: "" });
   const [resolveDraft, setResolveDraft] = React.useState({});
+  const [refunds, setRefunds] = React.useState([]);
+  const [rlookup, setRlookup] = React.useState(null);
+  const [rform, setRform] = React.useState({ email: "", amount: "", reason: "unused_balance", kind: "money_out", payment_id: "", op_key: "", note: "" });
   const [gated, setGated] = React.useState(true);       // нужна 2FA
   const [otp, setOtp] = React.useState({ email: user?.email || "", code: "", sent: false });
   const [msg, setMsg] = React.useState("");
@@ -45,7 +48,28 @@ export default function Admin({ user, go }) {
     try { setAdmins(await api.adminList()); } catch {}
     try { setFaq(await api.adminFaq()); } catch {}
     try { setUnans(await api.adminUnanswered()); } catch {}
+    try { setRefunds(await api.adminRefunds()); } catch {}
   };
+
+  const doLookup = async () => {
+    setErr(""); setMsg("");
+    try { setRlookup(await api.refundLookup(rform.email)); }
+    catch (e) { setRlookup(null); setErr(e.message || "Пользователь не найден"); }
+  };
+  const doRefund = async () => {
+    setErr(""); setMsg("");
+    const amt = Math.round(parseFloat(String(rform.amount).replace(",", ".")) * 100);
+    if (!rform.email.includes("@") || !amt || amt <= 0) { setErr("Email и сумма обязательны"); return; }
+    try {
+      const r = await api.createRefund({ email: rform.email, amount_kopecks: amt, reason: rform.reason, kind: rform.kind,
+        payment_id: rform.payment_id ? Number(rform.payment_id) : null, op_key: rform.op_key || null, note: rform.note || null });
+      setMsg(r.status === "done" ? "✓ Возврат проведён" : "Списано с баланса — выполни возврат в кабинете Robokassa и отметь «выполнено»");
+      setRform({ email: "", amount: "", reason: "unused_balance", kind: "money_out", payment_id: "", op_key: "", note: "" }); setRlookup(null);
+      setRefunds(await api.adminRefunds());
+    } catch (e) { setErr(e.message || "Ошибка"); }
+  };
+  const completeR = async (id) => { try { await api.completeRefund(id); setRefunds(await api.adminRefunds()); } catch (e) { setErr(e.message || "Ошибка"); } };
+  const rejectR = async (id) => { try { await api.rejectRefund(id); setRefunds(await api.adminRefunds()); } catch (e) { setErr(e.message || "Ошибка"); } };
 
   const saveFaq = async () => {
     setErr("");
@@ -143,7 +167,7 @@ export default function Admin({ user, go }) {
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 18 }}>
           <h2 style={{ font: "510 24px var(--font-ui)", margin: 0, flex: 1 }}>Админ-дашборд</h2>
-          {[["metrics", "Метрики"], ["costs", "Затраты"], ["users", "Юзеры"], ["news", "Новости"], ["support", "Поддержка"], ["admins", "Админы"]].map(([k, l]) =>
+          {[["metrics", "Метрики"], ["costs", "Затраты"], ["refunds", "Возвраты"], ["users", "Юзеры"], ["news", "Новости"], ["support", "Поддержка"], ["admins", "Админы"]].map(([k, l]) =>
             <UI.Chip key={k} active={tab === k} onClick={() => setTab(k)}>{l}</UI.Chip>)}
         </div>
         {err ? <div style={{ color: "var(--sev-critical)", font: "13px var(--font-ui)", marginBottom: 14 }}>{err}</div> : null}
@@ -291,6 +315,73 @@ export default function Admin({ user, go }) {
                 </div>
               ))}
               {!news.length ? <div style={{ padding: "20px 18px", color: "var(--text-3)", font: "13px var(--font-ui)", borderTop: "1px solid var(--border-1)" }}>Новостей пока нет.</div> : null}
+            </Card>
+          </div>
+        ) : null}
+
+        {tab === "refunds" ? (
+          <div style={{ display: "grid", gridTemplateColumns: "380px 1fr", gap: 20, alignItems: "start" }}>
+            <Card pad={20}>
+              <Caps style={{ marginBottom: 12 }}>Провести возврат</Caps>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input value={rform.email} onChange={e => setRform(f => ({ ...f, email: e.target.value }))} placeholder="email пользователя" style={{ ...inp, flex: 1 }} />
+                  <Button variant="secondary" onClick={doLookup}>Найти</Button>
+                </div>
+                {rlookup ? (
+                  <div style={{ background: "var(--bg-inset)", border: "1px solid var(--border-1)", borderRadius: "var(--radius-m)", padding: "10px 12px" }}>
+                    <div style={{ font: "12px var(--font-mono)", color: "var(--text-2)" }}>баланс: <b style={{ color: "var(--confirm)" }}>{rub(rlookup.user.balance_kopecks)}</b></div>
+                    {rlookup.payments.length ? <div style={{ font: "11px var(--font-mono)", color: "var(--text-3)", marginTop: 6 }}>платежи (клик — подставить InvId):</div> : null}
+                    {rlookup.payments.slice(0, 6).map(p => (
+                      <a key={p.id} href="#" onClick={e => { e.preventDefault(); setRform(f => ({ ...f, payment_id: String(p.id), amount: (p.amount_kopecks / 100).toString() })); }}
+                        style={{ display: "block", font: "11.5px var(--font-mono)", color: p.status === "succeeded" ? "var(--text-1)" : "var(--text-3)", marginTop: 3 }}>
+                        #{p.id} · {rub(p.amount_kopecks)} · {p.status}</a>
+                    ))}
+                  </div>
+                ) : null}
+                <input value={rform.amount} onChange={e => setRform(f => ({ ...f, amount: e.target.value.replace(/[^\d.,]/g, "") }))} placeholder="Сумма возврата ₽" style={inp} />
+                <select value={rform.kind} onChange={e => setRform(f => ({ ...f, kind: e.target.value }))} style={inp}>
+                  <option value="money_out">Деньги на карту/СБП (списать с баланса)</option>
+                  <option value="balance_credit">Зачислить на баланс (компенсация)</option>
+                </select>
+                <select value={rform.reason} onChange={e => setRform(f => ({ ...f, reason: e.target.value }))} style={inp}>
+                  <option value="unused_balance">Неиспользованный остаток (§5.1)</option>
+                  <option value="our_fault">Вина оператора / сбой (§5.2)</option>
+                  <option value="other">Иное</option>
+                </select>
+                {rform.kind === "money_out" ? (
+                  <input value={rform.op_key} onChange={e => setRform(f => ({ ...f, op_key: e.target.value }))} placeholder="OpKey операции (для авто-возврата по API, необязательно)" style={inp} />
+                ) : null}
+                <textarea value={rform.note} onChange={e => setRform(f => ({ ...f, note: e.target.value }))} placeholder="Комментарий (необязательно)" rows={2} style={{ ...inp, resize: "vertical", font: "12.5px/1.4 var(--font-ui)" }} />
+                <Button onClick={doRefund}>Провести возврат</Button>
+                {msg ? <div style={{ color: "var(--confirm)", font: "12px/1.5 var(--font-mono)" }}>{msg}</div> : null}
+                <div style={{ font: "11px/1.6 var(--font-ui)", color: "var(--text-3)", marginTop: 2 }}>
+                  «На карту/СБП» списывает сумму с баланса и возвращает деньги через Robokassa (по API, если включён Partner-API, иначе — вручную в кабинете, статус «ручной» → отметь «выполнено»). «На баланс» — мгновенная компенсация. Юзеру уходит письмо.</div>
+              </div>
+            </Card>
+
+            <Card pad={0}>
+              <div style={{ padding: "14px 18px" }}><Caps>Возвраты · {refunds.length}</Caps></div>
+              {refunds.map((r) => (
+                <div key={r.id} style={{ padding: "12px 18px", borderTop: "1px solid var(--border-1)" }}>
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                    <span style={{ font: "13px var(--font-mono)", color: "var(--text-1)", flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>{r.email || `user#${r.user_id}`}</span>
+                    <span style={{ font: "13px var(--font-mono)", color: "var(--text-1)" }}>{rub(r.amount_kopecks)}</span>
+                    <span style={{ font: "10.5px var(--font-mono)", color: r.kind === "balance_credit" ? "var(--text-2)" : "var(--accent)" }}>{r.kind === "balance_credit" ? "на баланс" : "на карту"}</span>
+                    <span style={{ font: "10.5px var(--font-mono)", color: r.status === "done" ? "var(--confirm)" : r.status === "manual" ? "var(--sev-high)" : r.status === "rejected" ? "var(--text-3)" : "var(--text-2)" }}>
+                      {r.status === "done" ? "выполнен" : r.status === "manual" ? "ручной" : r.status === "rejected" ? "отклонён" : r.status}</span>
+                  </div>
+                  <div style={{ font: "10.5px var(--font-mono)", color: "var(--text-3)", marginTop: 3 }}>
+                    {fmtDate(r.created_at)} · {r.reason}{r.payment_id ? ` · InvId ${r.payment_id}` : ""}{r.admin_email ? ` · ${r.admin_email}` : ""}</div>
+                  {r.status === "manual" ? (
+                    <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
+                      <a href="#" onClick={e => { e.preventDefault(); completeR(r.id); }} style={{ font: "12px var(--font-ui)", color: "var(--confirm)" }}>отметить выполненным</a>
+                      <a href="#" onClick={e => { e.preventDefault(); rejectR(r.id); }} style={{ font: "12px var(--font-ui)", color: "var(--sev-critical)" }}>отклонить (вернуть на баланс)</a>
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+              {!refunds.length ? <div style={{ padding: "20px 18px", color: "var(--text-3)", font: "13px var(--font-ui)", borderTop: "1px solid var(--border-1)" }}>Возвратов пока нет.</div> : null}
             </Card>
           </div>
         ) : null}

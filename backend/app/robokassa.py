@@ -98,6 +98,43 @@ def create_topup(db: DbSession, user: User, amount_kopecks: int) -> dict:
     return {"confirmation_url": url, "payment_id": inv_id}
 
 
+REFUND_URL = "https://services.robokassa.ru/PartnerRegisterService/api/Operation/RefundOperation"
+
+
+def refund_receipt(rub: str) -> list | None:
+    """Позиции чека возврата (НПД, tax=none). None, если фискализация off."""
+    if not settings.robokassa_fiscalization:
+        return None
+    return [{
+        "name": "Возврат: пополнение баланса red-team.tech",
+        "quantity": 1, "sum": float(rub),
+        "payment_method": "full_payment", "payment_object": "service", "tax": "none",
+    }]
+
+
+def refund_operation(op_key: str, amount_kopecks: int) -> dict:
+    """Инициировать возврат через Partner-API Robokassa (RefundOperation).
+    Требует активированного Partner-API (robokassa_partner_id) и включённого флага.
+    Возвращает {ok, detail}. НЕ бросает — вызывающий помечает статус."""
+    if not (settings.robokassa_refund_api and settings.robokassa_partner_id and op_key):
+        return {"ok": False, "detail": "api_disabled"}
+    import httpx
+    rub = f"{amount_kopecks / 100:.2f}"
+    payload = {"RoboxPartnerId": settings.robokassa_partner_id, "OpKey": op_key, "RefundSum": rub}
+    rc = refund_receipt(rub)
+    if rc:
+        payload["Receipt"] = json.dumps({"items": rc}, ensure_ascii=False)
+    try:
+        r = httpx.post(REFUND_URL, json=payload, timeout=30)
+        r.raise_for_status()
+        data = r.json()
+        if data.get("success") or data.get("resultCode") == 0:
+            return {"ok": True, "detail": "refunded"}
+        return {"ok": False, "detail": str(data.get("error") or data)}
+    except Exception as e:
+        return {"ok": False, "detail": f"api_error: {e}"}
+
+
 @router.post("/topup")
 def topup(body: TopupRequest, db: DbSession = Depends(get_db), user: User = Depends(current_user)):
     """Создать счёт Robokassa на пополнение. Возвращает confirmation_url (редирект на оплату)."""

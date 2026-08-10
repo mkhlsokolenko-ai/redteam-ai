@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     robokassa_password2: str = ""          # для проверки подписи ResultURL
     robokassa_is_test: bool = False        # тестовый контур Robokassa
     robokassa_fiscalization: bool = True   # слать Receipt (Робочеки СМЗ) — авточек в «Мой налог»
+    # Возвраты по Partner-API (RefundOperation). Пусто/off → возврат вручную в кабинете с готовыми данными.
+    robokassa_partner_id: str = ""         # RoboxPartnerId (идентификатор клиента Partner-API)
+    robokassa_refund_api: bool = False     # включить авто-возврат через API (после активации Partner-API в кабинете)
 
     @property
     def payment_provider(self) -> str:

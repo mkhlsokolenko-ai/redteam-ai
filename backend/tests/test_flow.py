@@ -123,6 +123,24 @@ def test_support_chat_bot(client):
     assert r2.json()["answered"] is False
 
 
+def test_admin_refunds(client):
+    _login(client, "u@e.com")                                    # целевой юзер (создаётся в БД)
+    _login(client, "mkhlsokolenko@gmail.com")                    # переключаемся на админа
+    code = client.post("/admin/2fa/request", json={"email": "mkhlsokolenko@gmail.com"}).json()["dev_code"]
+    assert client.post("/admin/2fa/verify", json={"email": "mkhlsokolenko@gmail.com", "code": code}).status_code == 200
+    # зачисление на баланс — мгновенно done
+    r = client.post("/admin/refunds", json={"email": "u@e.com", "amount_kopecks": 10000, "kind": "balance_credit", "reason": "our_fault"})
+    assert r.status_code == 200 and r.json()["status"] == "done"
+    # money_out сверх баланса → 400 (остаток 100₽ < 200₽)
+    assert client.post("/admin/refunds", json={"email": "u@e.com", "amount_kopecks": 20000, "kind": "money_out"}).status_code == 400
+    # money_out в пределах баланса → manual (API выключен) + появляется в списке
+    r2 = client.post("/admin/refunds", json={"email": "u@e.com", "amount_kopecks": 5000, "kind": "money_out"})
+    assert r2.status_code == 200 and r2.json()["status"] == "manual"
+    rid = r2.json()["id"]
+    assert client.post(f"/admin/refunds/{rid}/complete").json()["status"] == "done"
+    assert any(x["id"] == rid for x in client.get("/admin/refunds").json())
+
+
 def test_public_stats_no_auth(client):
     s = client.get("/stats").json()
     assert s["repos"] >= 1240 and s["files"] >= 343000 and s["vulns"] >= 512   # baseline + live

@@ -11,11 +11,13 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
+from . import ledger, robokassa
 from .auth import SESSION_COOKIE, current_user, is_admin_email, require_admin
 from .config import settings
 from .db import get_db
 from .models import (AdminEmail, AdminOtp, BillingLedger, ChatMessage, CostItem,
-                     FaqEntry, Finding, News, Scan, Session, UnansweredQuery, User, utcnow)
+                     FaqEntry, Finding, News, Payment, Refund, Scan, Session,
+                     UnansweredQuery, User, utcnow)
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 gate = APIRouter(prefix="/admin/2fa", tags=["admin-2fa"])   # БЕЗ require_admin — это вход в админку
@@ -375,6 +377,110 @@ def dismiss_unanswered(q_id: int, db: DbSession = Depends(get_db)):
     if q is not None:
         q.status = "dismissed"; q.updated_at = utcnow(); db.commit()
     return {"ok": True}
+
+
+# ── Возвраты (оферта §5) ──────────────────────────────────────────────────────
+class RefundIn(BaseModel):
+    email: EmailStr
+    amount_kopecks: int = Field(gt=0, le=100_000_000_00)
+    reason: str = "unused_balance"        # unused_balance | our_fault | other
+    kind: str = "money_out"               # balance_credit | money_out
+    payment_id: int | None = None
+    op_key: str | None = None             # OpKey операции (для авто-возврата через API)
+    note: str | None = None
+
+
+def _refund_dict(r: Refund, email: str | None = None) -> dict:
+    return {"id": r.id, "user_id": r.user_id, "email": email, "payment_id": r.payment_id,
+            "amount_kopecks": r.amount_kopecks, "reason": r.reason, "kind": r.kind,
+            "status": r.status, "op_key": r.op_key, "rk_result": r.rk_result, "note": r.note,
+            "admin_email": r.admin_email,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+            "done_at": r.done_at.isoformat() if r.done_at else None}
+
+
+@router.get("/refunds/lookup")
+def refund_lookup(email: str, db: DbSession = Depends(get_db)):
+    """Данные для возврата: баланс юзера + его платежи (по email)."""
+    user = db.scalar(select(User).where(User.email == email.lower().strip()))
+    if user is None:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+    pays = db.scalars(select(Payment).where(Payment.user_id == user.id).order_by(Payment.id.desc()).limit(50)).all()
+    return {"user": {"id": user.id, "email": user.email, "balance_kopecks": user.balance_kopecks},
+            "payments": [{"id": p.id, "amount_kopecks": p.amount_kopecks, "status": p.status,
+                          "created_at": p.created_at.isoformat() if p.created_at else None} for p in pays]}
+
+
+@router.get("/refunds")
+def list_refunds(db: DbSession = Depends(get_db)):
+    rows = db.scalars(select(Refund).order_by(Refund.id.desc()).limit(300)).all()
+    emails = dict(db.execute(select(User.id, User.email)).all())
+    return [_refund_dict(r, emails.get(r.user_id)) for r in rows]
+
+
+@router.post("/refunds")
+def create_refund(body: RefundIn, sess: Session = Depends(require_admin), db: DbSession = Depends(get_db)):
+    """Провести возврат. balance_credit — зачисление на баланс (авто). money_out — деньги на карту/СБП:
+    списываем с баланса и возвращаем через Robokassa API (если включён) либо помечаем «вручную в кабинете»."""
+    user = db.scalar(select(User).where(User.email == body.email.lower().strip()))
+    if user is None:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+    if body.kind not in ("balance_credit", "money_out"):
+        raise HTTPException(status_code=422, detail="kind: balance_credit | money_out")
+    amt = body.amount_kopecks
+    rf = Refund(user_id=user.id, payment_id=body.payment_id, amount_kopecks=amt,
+                reason=body.reason, kind=body.kind, op_key=(body.op_key or "").strip() or None,
+                note=(body.note or "").strip() or None, admin_email=sess.admin_verified_email)
+    if body.kind == "balance_credit":
+        ledger.apply(db, user, amt, reason="refund", ref="refund-credit")
+        rf.status, rf.done_at, rf.rk_result = "done", utcnow(), "credited_to_balance"
+    else:  # money_out — деньги уходят с платформы: сначала списываем с баланса
+        if user.balance_kopecks < amt:
+            raise HTTPException(status_code=400,
+                                detail=f"Недостаточно на балансе: остаток {user.balance_kopecks/100:.2f}₽ < {amt/100:.2f}₽. "
+                                       "Для возврата ранее списанного используйте «зачисление на баланс».")
+        ledger.apply(db, user, -amt, reason="refund", ref="refund-out")
+        res = robokassa.refund_operation(rf.op_key or "", amt)
+        if res["ok"]:
+            rf.status, rf.done_at, rf.rk_result = "done", utcnow(), res["detail"]
+        else:
+            rf.status, rf.rk_result = "manual", res["detail"]   # выполнить в кабинете Robokassa → отметить
+    db.add(rf); db.commit(); db.refresh(rf)
+    from . import emails
+    try: emails.send_refund(user.email, amt, rf.kind, rf.status)
+    except Exception as e: print(f"[refund email failed] {user.email}: {e}")
+    return _refund_dict(rf, user.email)
+
+
+@router.post("/refunds/{refund_id}/complete")
+def complete_refund(refund_id: int, db: DbSession = Depends(get_db)):
+    """Отметить ручной возврат выполненным (оператор провёл его в кабинете Robokassa)."""
+    r = db.get(Refund, refund_id)
+    if r is None:
+        raise HTTPException(status_code=404, detail="Не найдено")
+    if r.status not in ("manual", "processing"):
+        raise HTTPException(status_code=400, detail="Возврат уже завершён или отклонён")
+    r.status, r.done_at = "done", utcnow()
+    r.rk_result = (r.rk_result or "") + " | выполнено вручную в кабинете"
+    db.commit()
+    return _refund_dict(r)
+
+
+@router.post("/refunds/{refund_id}/reject")
+def reject_refund(refund_id: int, db: DbSession = Depends(get_db)):
+    """Отклонить незавершённый возврат. Для money_out возвращаем списанное на баланс."""
+    r = db.get(Refund, refund_id)
+    if r is None:
+        raise HTTPException(status_code=404, detail="Не найдено")
+    if r.status not in ("manual", "processing"):
+        raise HTTPException(status_code=400, detail="Нельзя отклонить завершённый возврат")
+    if r.kind == "money_out":
+        user = db.get(User, r.user_id)
+        if user:
+            ledger.apply(db, user, r.amount_kopecks, reason="adjust", ref="refund-reject")
+    r.status = "rejected"
+    db.commit()
+    return _refund_dict(r)
 
 
 @public.get("/news")
