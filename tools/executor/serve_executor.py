@@ -176,6 +176,31 @@ def executor():
                     "chain": chain})
 
 
+_CHAT_SYS = ("Ты — вежливый ассистент поддержки сервиса red-team.tech. Отвечай кратко, по-русски, "
+             "СТРОГО на основе контекста в сообщении пользователя. Не выдумывай фактов вне контекста.")
+
+
+@app.post("/chat")
+def chat():
+    """Общая генерация для саппорт-бота: {prompt, max_tokens?, temperature?} → {answer}.
+    prompt уже содержит grounded-инструкцию (система+FAQ-контекст+вопрос) от backend."""
+    d = request.get_json(force=True) or {}
+    prompt = (d.get("prompt") or "")[:8000]
+    if not prompt:
+        return jsonify({"answer": ""})
+    max_new = min(int(d.get("max_tokens", 400)), 700)
+    temp = float(d.get("temperature", 0.2))
+    full = _build(_CHAT_SYS, prompt)
+    ids = _tok(full, return_tensors="pt", truncation=True, max_length=6144).to(_model.device)
+    with torch.no_grad():
+        g = _model.generate(**ids, max_new_tokens=max_new, do_sample=(temp > 0),
+                            temperature=max(temp, 0.01), top_p=0.95, pad_token_id=_tok.pad_token_id)
+    out = _tok.decode(g[0][ids.input_ids.shape[1]:], skip_special_tokens=True)
+    out = re.sub(r"<[^>]*think[^>]*>.*?</[^>]*think[^>]*>", "", out, flags=re.S | re.I)
+    out = re.sub(r"<[^>]*think[^>]*>.*$", "", out, flags=re.S | re.I)
+    return jsonify({"answer": out.strip()})
+
+
 # M8 адаптивный генератор атак: по классу+контексту+последнему ответу сервера → следующий payload.
 _GEN_SYS = ("Ты — Экзекьютер-генератор атак (red-team, black-box). Дают класс уязвимости, контекст "
             "цели и (опц.) последний ОТВЕТ сервера. Сгенерируй ОДИН следующий adversarial-payload для "

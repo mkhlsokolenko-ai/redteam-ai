@@ -40,6 +40,16 @@ def health():
     return "ok"
 
 
+@app.post("/chat")
+def chat():
+    """Passthrough к Экзекьютеру /chat (Мистраль) для саппорт-бота. Прод ходит сюда (8910)."""
+    try:
+        r = httpx.post(f"{EXECUTOR_URL}/chat", json=request.get_json(force=True) or {}, timeout=90)
+        return jsonify(r.json())
+    except Exception as e:
+        return jsonify({"answer": "", "error": str(e)}), 502
+
+
 @app.post("/scan")
 def scan():
     d = request.get_json(force=True) or {}

@@ -71,8 +71,11 @@ class Settings(BaseSettings):
     yandex_client_id: str = ""
     yandex_client_secret: str = ""
 
-    # GPU-воркер (пусто = мок)
+    # GPU-воркер (пусто = мок сканов)
     gpu_worker_url: str = ""
+    # Отдельный LLM-эндпоинт для саппорт-бота (Мистраль /chat). Развязан со сканами:
+    # можно включить переосмысление бота, НЕ активируя реальные сканы. Фолбэк — gpu_worker_url.
+    gpu_chat_url: str = ""
 
     # Админ-доступ (дашборд): email'ы админов (через запятую) + оценка инфра-затрат для метрик
     admin_emails: str = "mkhlsokolenko@gmail.com"

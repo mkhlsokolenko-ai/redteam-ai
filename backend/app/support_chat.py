@@ -91,7 +91,8 @@ def _retrieve(db: DbSession, question: str, k: int = 3) -> list[tuple[FaqEntry, 
 
 def _llm_rephrase(question: str, faqs: list[FaqEntry]) -> str | None:
     """Мистраль-Экзекьютер переосмысливает найденное строго по контексту. None → фолбэк на чистый RAG."""
-    if not settings.gpu_worker_url:
+    base = settings.gpu_chat_url or settings.gpu_worker_url
+    if not base:
         return None
     import httpx
     ctx = "\n\n".join(f"[{i+1}] Вопрос: {f.question}\nОтвет: {f.answer}" for i, f in enumerate(faqs))
