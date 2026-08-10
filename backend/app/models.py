@@ -175,6 +175,48 @@ class News(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class FaqEntry(Base):
+    """База знаний саппорт-бота (RAG). votes± — самообучение на лайк/дизлайк.
+    v1: лексический матч; далее drop-in pgvector-эмбеддинги (поле embedding)."""
+    __tablename__ = "faq_entries"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    question: Mapped[str] = mapped_column(Text)                            # канонический вопрос
+    answer: Mapped[str] = mapped_column(Text)                              # канонический ответ
+    keywords: Mapped[str | None] = mapped_column(Text, nullable=True)      # доп. синонимы для матчинга
+    embedding: Mapped[list | None] = mapped_column(JSON, nullable=True)    # вектор (когда подключим эмбеддер)
+    votes_up: Mapped[int] = mapped_column(Integer, default=0)
+    votes_down: Mapped[int] = mapped_column(Integer, default=0)
+    source: Mapped[str] = mapped_column(String(16), default="manual")      # manual|unanswered|imported
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ChatMessage(Base):
+    """Реплика в чате поддержки. answered=False → бот не нашёл (в очередь). vote — 👍/👎."""
+    __tablename__ = "chat_messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(64), index=True)        # анон-сессия чата (uuid с фронта)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    role: Mapped[str] = mapped_column(String(8))                           # user | bot
+    text: Mapped[str] = mapped_column(Text)
+    faq_ids: Mapped[list | None] = mapped_column(JSON, nullable=True)      # какие FAQ использованы
+    answered: Mapped[bool] = mapped_column(Boolean, default=True)
+    vote: Mapped[int] = mapped_column(Integer, default=0)                  # 0 нет | 1 👍 | -1 👎
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class UnansweredQuery(Base):
+    """Вопрос без ответа / с 👎 → очередь на заполнение человеком или ЛЛМ → пополняет FAQ."""
+    __tablename__ = "unanswered_queries"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    question: Mapped[str] = mapped_column(Text)
+    count: Mapped[int] = mapped_column(Integer, default=1)                 # сколько раз спрашивали
+    status: Mapped[str] = mapped_column(String(12), default="new")         # new | answered | dismissed
+    answer: Mapped[str | None] = mapped_column(Text, nullable=True)        # канон-ответ (→ в FAQ)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class Scan(Base):
     __tablename__ = "scans"
     id: Mapped[int] = mapped_column(primary_key=True)

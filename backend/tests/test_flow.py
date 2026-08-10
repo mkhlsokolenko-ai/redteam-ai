@@ -110,6 +110,19 @@ def test_support_form(client):
     assert r.status_code == 200 and r.json()["ok"] is True
 
 
+def test_support_chat_bot(client):
+    # известный вопрос → бот отвечает из базы знаний (RAG-фолбэк без GPU = ответ FAQ дословно)
+    r = client.post("/support/chat", json={"session_id": "testsess1", "message": "Сколько стоит скан?"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["answered"] is True and d["message_id"] and len(d["answer"]) > 10
+    # лайк на ответе бота
+    assert client.post("/support/chat/vote", json={"message_id": d["message_id"], "vote": 1}).status_code == 200
+    # бессмысленный вопрос → не найдено → эскалация
+    r2 = client.post("/support/chat", json={"session_id": "testsess1", "message": "qwzxvbn asdfgh zzzql"})
+    assert r2.json()["answered"] is False
+
+
 def test_public_stats_no_auth(client):
     s = client.get("/stats").json()
     assert s["repos"] >= 1240 and s["files"] >= 343000 and s["vulns"] >= 512   # baseline + live

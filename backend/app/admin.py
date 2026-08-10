@@ -14,8 +14,8 @@ from sqlalchemy.orm import Session as DbSession
 from .auth import SESSION_COOKIE, current_user, is_admin_email, require_admin
 from .config import settings
 from .db import get_db
-from .models import (AdminEmail, AdminOtp, BillingLedger, CostItem, Finding, News,
-                     Scan, Session, User, utcnow)
+from .models import (AdminEmail, AdminOtp, BillingLedger, ChatMessage, CostItem,
+                     FaqEntry, Finding, News, Scan, Session, UnansweredQuery, User, utcnow)
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 gate = APIRouter(prefix="/admin/2fa", tags=["admin-2fa"])   # БЕЗ require_admin — это вход в админку
@@ -284,6 +284,96 @@ def delete_news(news_id: int, db: DbSession = Depends(get_db)):
     n = db.get(News, news_id)
     if n is not None:
         db.delete(n); db.commit()
+    return {"ok": True}
+
+
+# ── База знаний саппорт-бота (FAQ) ───────────────────────────────────────────
+class FaqIn(BaseModel):
+    question: str = Field(min_length=3)
+    answer: str = Field(min_length=3)
+    keywords: str | None = None
+    active: bool = True
+
+
+def _faq_dict(f: FaqEntry) -> dict:
+    return {"id": f.id, "question": f.question, "answer": f.answer, "keywords": f.keywords,
+            "votes_up": f.votes_up, "votes_down": f.votes_down, "source": f.source, "active": f.active,
+            "created_at": f.created_at.isoformat() if f.created_at else None}
+
+
+@router.get("/faq")
+def list_faq(db: DbSession = Depends(get_db)):
+    rows = db.scalars(select(FaqEntry).order_by(FaqEntry.id.desc()).limit(500)).all()
+    return [_faq_dict(f) for f in rows]
+
+
+@router.post("/faq")
+def create_faq(body: FaqIn, db: DbSession = Depends(get_db)):
+    f = FaqEntry(question=body.question.strip(), answer=body.answer.strip(),
+                 keywords=(body.keywords or "").strip() or None, active=body.active, source="manual")
+    db.add(f); db.commit(); db.refresh(f)
+    return _faq_dict(f)
+
+
+@router.patch("/faq/{faq_id}")
+def update_faq(faq_id: int, body: FaqIn, db: DbSession = Depends(get_db)):
+    f = db.get(FaqEntry, faq_id)
+    if f is None:
+        raise HTTPException(status_code=404, detail="Запись не найдена")
+    f.question, f.answer = body.question.strip(), body.answer.strip()
+    f.keywords = (body.keywords or "").strip() or None
+    f.active = body.active
+    db.commit(); db.refresh(f)
+    return _faq_dict(f)
+
+
+@router.delete("/faq/{faq_id}")
+def delete_faq(faq_id: int, db: DbSession = Depends(get_db)):
+    f = db.get(FaqEntry, faq_id)
+    if f is not None:
+        db.delete(f); db.commit()
+    return {"ok": True}
+
+
+# ── Очередь «без ответа» (хвост саппорта: человек/ЛЛМ → канон-ответ → в FAQ) ──
+class ResolveIn(BaseModel):
+    answer: str = Field(min_length=3)
+    make_faq: bool = True        # завести канон-ответ в базу знаний
+
+
+@router.get("/unanswered")
+def list_unanswered(db: DbSession = Depends(get_db)):
+    """Вопросы без ответа / с 👎, статус new первыми, по частоте."""
+    rows = db.scalars(select(UnansweredQuery).order_by(
+        (UnansweredQuery.status == "new").desc(), UnansweredQuery.count.desc(),
+        UnansweredQuery.id.desc()).limit(300)).all()
+    return [{"id": q.id, "question": q.question, "count": q.count, "status": q.status,
+             "answer": q.answer, "created_at": q.created_at.isoformat() if q.created_at else None}
+            for q in rows]
+
+
+@router.post("/unanswered/{q_id}/resolve")
+def resolve_unanswered(q_id: int, body: ResolveIn, db: DbSession = Depends(get_db)):
+    """Закрыть вопрос: сохранить ответ и (опц.) завести FAQ-запись → пополнить базу знаний."""
+    q = db.get(UnansweredQuery, q_id)
+    if q is None:
+        raise HTTPException(status_code=404, detail="Не найдено")
+    q.answer = body.answer.strip()
+    q.status = "answered"
+    q.updated_at = utcnow()
+    faq_id = None
+    if body.make_faq:
+        f = FaqEntry(question=q.question, answer=body.answer.strip(), source="unanswered")
+        db.add(f); db.flush(); faq_id = f.id
+    db.commit()
+    return {"ok": True, "faq_id": faq_id}
+
+
+@router.post("/unanswered/{q_id}/dismiss")
+def dismiss_unanswered(q_id: int, db: DbSession = Depends(get_db)):
+    q = db.get(UnansweredQuery, q_id)
+    if q is not None:
+        q.status = "dismissed"; q.updated_at = utcnow(); db.commit()
     return {"ok": True}
 
 

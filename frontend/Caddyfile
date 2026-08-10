@@ -16,7 +16,7 @@ red-team.tech {
 	}
 
 	# API → backend
-	@api path /auth/* /scans /scans/* /billing/* /domains /domains/* /repos /repos/* /stats /stats/* /admin /admin/* /news /support /health
+	@api path /auth/* /scans /scans/* /billing/* /domains /domains/* /repos /repos/* /stats /stats/* /admin /admin/* /news /support /support/* /health
 	handle @api {
 		reverse_proxy backend:8080
 	}

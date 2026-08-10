@@ -27,6 +27,10 @@ export default function Admin({ user, go }) {
   const [costs, setCosts] = React.useState([]);
   const [cform, setCform] = React.useState({ name: "", amount: "", period: "month", category: "server" });
   const [admins, setAdmins] = React.useState([]);
+  const [faq, setFaq] = React.useState([]);
+  const [unans, setUnans] = React.useState([]);
+  const [fform, setFform] = React.useState({ question: "", answer: "", keywords: "" });
+  const [resolveDraft, setResolveDraft] = React.useState({});
   const [gated, setGated] = React.useState(true);       // нужна 2FA
   const [otp, setOtp] = React.useState({ email: user?.email || "", code: "", sent: false });
   const [msg, setMsg] = React.useState("");
@@ -39,7 +43,28 @@ export default function Admin({ user, go }) {
     try { setNews(await api.adminNews()); } catch {}
     try { setCosts(await api.adminCosts()); } catch {}
     try { setAdmins(await api.adminList()); } catch {}
+    try { setFaq(await api.adminFaq()); } catch {}
+    try { setUnans(await api.adminUnanswered()); } catch {}
   };
+
+  const saveFaq = async () => {
+    setErr("");
+    if (fform.question.trim().length < 3 || fform.answer.trim().length < 3) { setErr("Вопрос и ответ обязательны"); return; }
+    try {
+      const payload = { question: fform.question, answer: fform.answer, keywords: fform.keywords, active: true };
+      if (fform.id) await api.updateFaq(fform.id, payload); else await api.createFaq(payload);
+      setFform({ question: "", answer: "", keywords: "" }); setFaq(await api.adminFaq());
+    } catch (e) { setErr(e.message || "Ошибка"); }
+  };
+  const editFaq = (f) => setFform({ id: f.id, question: f.question, answer: f.answer, keywords: f.keywords || "" });
+  const delFaq = async (id) => { try { await api.deleteFaq(id); setFaq(await api.adminFaq()); } catch {} };
+  const resolveQ = async (id, makeFaq) => {
+    const ans = (resolveDraft[id] || "").trim();
+    if (ans.length < 3) { setErr("Введите ответ для этого вопроса"); return; }
+    try { await api.resolveUnanswered(id, ans, makeFaq); setUnans(await api.adminUnanswered()); if (makeFaq) setFaq(await api.adminFaq()); }
+    catch (e) { setErr(e.message || "Ошибка"); }
+  };
+  const dismissQ = async (id) => { try { await api.dismissUnanswered(id); setUnans(await api.adminUnanswered()); } catch {} };
 
   const sendCode = async () => {
     setErr(""); setMsg("");
@@ -118,7 +143,7 @@ export default function Admin({ user, go }) {
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 18 }}>
           <h2 style={{ font: "510 24px var(--font-ui)", margin: 0, flex: 1 }}>Админ-дашборд</h2>
-          {[["metrics", "Метрики"], ["costs", "Затраты"], ["users", "Юзеры"], ["news", "Новости"], ["admins", "Админы"]].map(([k, l]) =>
+          {[["metrics", "Метрики"], ["costs", "Затраты"], ["users", "Юзеры"], ["news", "Новости"], ["support", "Поддержка"], ["admins", "Админы"]].map(([k, l]) =>
             <UI.Chip key={k} active={tab === k} onClick={() => setTab(k)}>{l}</UI.Chip>)}
         </div>
         {err ? <div style={{ color: "var(--sev-critical)", font: "13px var(--font-ui)", marginBottom: 14 }}>{err}</div> : null}
@@ -266,6 +291,71 @@ export default function Admin({ user, go }) {
                 </div>
               ))}
               {!news.length ? <div style={{ padding: "20px 18px", color: "var(--text-3)", font: "13px var(--font-ui)", borderTop: "1px solid var(--border-1)" }}>Новостей пока нет.</div> : null}
+            </Card>
+          </div>
+        ) : null}
+
+        {tab === "support" ? (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, alignItems: "start" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <Card pad={20}>
+                <Caps style={{ marginBottom: 12 }}>{fform.id ? "Изменить запись базы знаний" : "Добавить в базу знаний (FAQ)"}</Caps>
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <input value={fform.question} onChange={e => setFform(f => ({ ...f, question: e.target.value }))} placeholder="Вопрос (как его задаёт пользователь)" style={inp} />
+                  <textarea value={fform.answer} onChange={e => setFform(f => ({ ...f, answer: e.target.value }))} placeholder="Канонический ответ бота" rows={5} style={{ ...inp, resize: "vertical", font: "13px/1.5 var(--font-ui)" }} />
+                  <input value={fform.keywords} onChange={e => setFform(f => ({ ...f, keywords: e.target.value }))} placeholder="Ключевые слова/синонимы через пробел (для поиска)" style={inp} />
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <Button onClick={saveFaq}>{fform.id ? "Сохранить" : "Добавить"}</Button>
+                    {fform.id ? <Button variant="secondary" onClick={() => setFform({ question: "", answer: "", keywords: "" })}>Новая</Button> : null}
+                  </div>
+                </div>
+              </Card>
+              <Card pad={0}>
+                <div style={{ padding: "14px 18px" }}><Caps>База знаний · {faq.length}</Caps></div>
+                {faq.map((f) => (
+                  <div key={f.id} style={{ padding: "12px 18px", borderTop: "1px solid var(--border-1)", opacity: f.active ? 1 : 0.5 }}>
+                    <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                      <span style={{ font: "510 13px var(--font-ui)", color: "var(--text-1)", flex: 1 }}>{f.question}</span>
+                      <span style={{ font: "11px var(--font-mono)", color: "var(--confirm)" }}>👍{f.votes_up}</span>
+                      <span style={{ font: "11px var(--font-mono)", color: "var(--sev-high)" }}>👎{f.votes_down}</span>
+                    </div>
+                    <div style={{ font: "12px/1.4 var(--font-ui)", color: "var(--text-3)", marginTop: 4, maxHeight: 34, overflow: "hidden" }}>{f.answer}</div>
+                    <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
+                      <span style={{ font: "11px var(--font-mono)", color: "var(--text-3)", flex: 1 }}>{f.source === "unanswered" ? "из очереди" : f.source}</span>
+                      <a href="#" onClick={e => { e.preventDefault(); editFaq(f); }} style={{ font: "12px var(--font-ui)", color: "var(--text-2)" }}>изменить</a>
+                      <a href="#" onClick={e => { e.preventDefault(); delFaq(f.id); }} style={{ font: "12px var(--font-ui)", color: "var(--sev-critical)" }}>удалить</a>
+                    </div>
+                  </div>
+                ))}
+                {!faq.length ? <div style={{ padding: "20px 18px", color: "var(--text-3)", font: "13px var(--font-ui)", borderTop: "1px solid var(--border-1)" }}>База пуста — бот наполнит её при первом обращении стартовым набором.</div> : null}
+              </Card>
+            </div>
+
+            <Card pad={0}>
+              <div style={{ padding: "14px 18px" }}><Caps>Очередь без ответа · {unans.filter(q => q.status === "new").length} новых</Caps>
+                <div style={{ font: "11px/1.5 var(--font-ui)", color: "var(--text-3)", marginTop: 4 }}>Вопросы, на которые бот не нашёл ответа или получил 👎. Ответь — и (галка) запись уйдёт в базу знаний.</div>
+              </div>
+              {unans.map((q) => (
+                <div key={q.id} style={{ padding: "12px 18px", borderTop: "1px solid var(--border-1)", opacity: q.status === "new" ? 1 : 0.55 }}>
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                    <span style={{ font: "13px var(--font-ui)", color: "var(--text-1)", flex: 1 }}>{q.question}</span>
+                    <span style={{ font: "11px var(--font-mono)", color: "var(--text-3)" }}>×{q.count}</span>
+                    <span style={{ font: "11px var(--font-mono)", color: q.status === "new" ? "var(--accent)" : "var(--confirm)" }}>{q.status === "new" ? "new" : q.status === "answered" ? "отвечено" : "скрыто"}</span>
+                  </div>
+                  {q.status === "new" ? (
+                    <div style={{ marginTop: 8 }}>
+                      <textarea value={resolveDraft[q.id] || ""} onChange={e => setResolveDraft(d => ({ ...d, [q.id]: e.target.value }))}
+                        placeholder="Ответ (человек или ЛЛМ по нашим данным)" rows={3} style={{ ...inp, resize: "vertical", font: "12.5px/1.4 var(--font-ui)" }} />
+                      <div style={{ display: "flex", gap: 10, marginTop: 6, alignItems: "center" }}>
+                        <a href="#" onClick={e => { e.preventDefault(); resolveQ(q.id, true); }} style={{ font: "12px var(--font-ui)", color: "var(--confirm)" }}>Ответить + в базу знаний</a>
+                        <a href="#" onClick={e => { e.preventDefault(); resolveQ(q.id, false); }} style={{ font: "12px var(--font-ui)", color: "var(--text-2)" }}>только сохранить</a>
+                        <a href="#" onClick={e => { e.preventDefault(); dismissQ(q.id); }} style={{ font: "12px var(--font-ui)", color: "var(--sev-critical)", marginLeft: "auto" }}>скрыть</a>
+                      </div>
+                    </div>
+                  ) : q.answer ? <div style={{ font: "12px/1.4 var(--font-ui)", color: "var(--text-3)", marginTop: 4 }}>{q.answer}</div> : null}
+                </div>
+              ))}
+              {!unans.length ? <div style={{ padding: "20px 18px", color: "var(--text-3)", font: "13px var(--font-ui)", borderTop: "1px solid var(--border-1)" }}>Очередь пуста — бот справляется 🎉</div> : null}
             </Card>
           </div>
         ) : null}

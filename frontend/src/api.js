@@ -53,6 +53,9 @@ export const api = {
   statsFeed: () => req("/stats/feed"),
   news: () => req("/news"),
   support: (data) => req("/support", { method: "POST", body: JSON.stringify(data) }),
+  // саппорт-бот (RAG-чат)
+  chat: (session_id, message) => req("/support/chat", { method: "POST", body: JSON.stringify({ session_id, message }) }),
+  chatVote: (message_id, vote) => req("/support/chat/vote", { method: "POST", body: JSON.stringify({ message_id, vote }) }),
   // админка
   adminMetrics: () => req("/admin/metrics"),
   adminUsers: () => req("/admin/users"),
@@ -65,6 +68,14 @@ export const api = {
   adminList: () => req("/admin/admins"),
   addAdmin: (email) => req("/admin/admins", { method: "POST", body: JSON.stringify({ email }) }),
   removeAdmin: (id) => req(`/admin/admins/${id}`, { method: "DELETE" }),
+  // саппорт-бот: база знаний + очередь без ответа
+  adminFaq: () => req("/admin/faq"),
+  createFaq: (f) => req("/admin/faq", { method: "POST", body: JSON.stringify(f) }),
+  updateFaq: (id, f) => req(`/admin/faq/${id}`, { method: "PATCH", body: JSON.stringify(f) }),
+  deleteFaq: (id) => req(`/admin/faq/${id}`, { method: "DELETE" }),
+  adminUnanswered: () => req("/admin/unanswered"),
+  resolveUnanswered: (id, answer, make_faq = true) => req(`/admin/unanswered/${id}/resolve`, { method: "POST", body: JSON.stringify({ answer, make_faq }) }),
+  dismissUnanswered: (id) => req(`/admin/unanswered/${id}/dismiss`, { method: "POST" }),
   adminCosts: () => req("/admin/costs"),
   createCost: (c) => req("/admin/costs", { method: "POST", body: JSON.stringify(c) }),
   updateCost: (id, c) => req(`/admin/costs/${id}`, { method: "PATCH", body: JSON.stringify(c) }),
