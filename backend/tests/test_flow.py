@@ -80,6 +80,24 @@ def test_estimate_public_no_auth(client):
     assert d["loc"] > 0 and d["cost_fast_kopecks"] >= 5000 and d["cost_thorough_kopecks"] >= 15000
 
 
+def test_finding_status_actions(client):
+    _login(client)
+    client.post("/billing/dev/credit", json={"amount_kopecks": 300000})
+    sc = client.post("/scans", json={"repo_url": "https://github.com/acme/app", "tier": "thorough"}).json()
+    fid = sc["findings"][0]["id"]
+    # починил
+    r = client.post(f"/scans/{sc['id']}/findings/{fid}/status", json={"action": "fixed"})
+    assert r.status_code == 200 and r.json()["status"] == "fixed"
+    # отражается в выдаче скана
+    assert client.get(f"/scans/{sc['id']}").json()["findings"][0]["status"] == "fixed"
+    # ложное → потом вернуть
+    assert client.post(f"/scans/{sc['id']}/findings/{fid}/status", json={"action": "false_positive"}).json()["status"] == "false_positive"
+    assert client.post(f"/scans/{sc['id']}/findings/{fid}/status", json={"action": "reopen"}).json()["status"] == "open"
+    # неизвестное действие → 422; чужой скан → 404
+    assert client.post(f"/scans/{sc['id']}/findings/{fid}/status", json={"action": "nope"}).status_code == 422
+    assert client.post(f"/scans/999/findings/{fid}/status", json={"action": "fixed"}).status_code == 404
+
+
 def test_demo_scan_anonymous(client):
     # демо-скан без auth: находки есть, фикс-детали скрыты
     r = client.post("/scans/demo", json={"repo_url": "https://github.com/acme/app"})

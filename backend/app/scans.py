@@ -108,7 +108,7 @@ def _finding_public(f: Finding) -> dict:
     фикс (poc/diff/промпт) — только когда находка открыта (не за пейволом)."""
     d = {"id": f.id, "cls": f.cls, "group": f.group, "severity": f.severity,
          "confidence": f.confidence, "title": f.title, "tags": f.tags, "teaser": f.teaser,
-         "file": f.file, "line": f.line, "paywalled": f.paywalled,
+         "file": f.file, "line": f.line, "paywalled": f.paywalled, "status": f.status,
          "attack_chain": f.attack_chain, "sink": f.sink, "taint_path": f.taint_path, "why": f.why}
     if not f.paywalled:
         d |= {"poc": f.poc, "fixCode": f.fixCode, "fixPrompt": f.fixPrompt}
@@ -175,6 +175,36 @@ def get_scan(scan_id: int, db: DbSession = Depends(get_db), user: User = Depends
             "findings": [_finding_public(f) for f in scan.findings]}
 
 
+_STATUS_MAP = {"fixed": "fixed", "snooze": "snoozed", "false_positive": "false_positive", "reopen": "open"}
+
+
+class FindingStatus(BaseModel):
+    action: str    # fixed | snooze | false_positive | reopen
+
+    @field_validator("action")
+    @classmethod
+    def _a(cls, v: str) -> str:
+        if v not in _STATUS_MAP:
+            raise ValueError("action: fixed | snooze | false_positive | reopen")
+        return v
+
+
+@router.post("/{scan_id}/findings/{finding_id}/status")
+def set_finding_status(scan_id: int, finding_id: int, body: FindingStatus,
+                       db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+    """Действие на находке: Починил / Отложить / Ложное / Вернуть. Только владелец скана."""
+    scan = db.get(Scan, scan_id)
+    if scan is None or scan.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Скан не найден")
+    f = db.get(Finding, finding_id)
+    if f is None or f.scan_id != scan_id:
+        raise HTTPException(status_code=404, detail="Находка не найдена")
+    f.status = _STATUS_MAP[body.action]
+    f.status_at = utcnow()
+    db.commit()
+    return {"ok": True, "id": f.id, "status": f.status}
+
+
 def _e(s) -> str:
     return _html.escape(str(s or ""))
 
@@ -213,10 +243,82 @@ pre{{background:#0B0C0D;border:1px solid #23252A;border-radius:8px;padding:12px;
 </body></html>"""
 
 
+_SEV_RGB = {"critical": (235, 87, 87), "high": (242, 153, 74), "medium": (228, 200, 34), "low": (39, 166, 68)}
+_FONT_DIRS = ["/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu",
+              "/usr/share/fonts/TTF", "C:/Windows/Fonts"]
+
+
+def _font(name: str) -> str | None:
+    import os
+    for d in _FONT_DIRS:
+        p = os.path.join(d, name)
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def _render_pdf(scan: Scan) -> bytes:
+    """Брендированный PDF-отчёт (fpdf2 + DejaVu для кириллицы). Для команды/заказчика."""
+    from fpdf import FPDF
+    reg, bold, mono = _font("DejaVuSans.ttf"), _font("DejaVuSans-Bold.ttf"), _font("DejaVuSansMono.ttf")
+    if not reg:
+        raise HTTPException(status_code=503, detail="PDF-шрифт недоступен на сервере")
+    pdf = FPDF(format="A4")
+    pdf.set_auto_page_break(True, margin=16)
+    pdf.add_font("DV", "", reg)
+    pdf.add_font("DV", "B", bold or reg)
+    pdf.add_font("DVM", "", mono or reg)
+    pdf.add_page()
+    W = pdf.epw
+    # шапка
+    pdf.set_font("DVM", "B", 15); pdf.set_text_color(239, 23, 53)
+    pdf.cell(0, 9, "red-team.tech", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_text_color(20, 20, 20); pdf.set_font("DV", "B", 20)
+    pdf.cell(0, 11, "Отчёт о сканировании", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("DVM", "", 10); pdf.set_text_color(120, 120, 120)
+    dt = scan.finished_at.strftime("%d.%m.%Y %H:%M") if scan.finished_at else ""
+    pdf.cell(0, 6, f"{scan.repo_url}", new_x="LMARGIN", new_y="NEXT")
+    grade = scan.grade or "?"
+    pdf.cell(0, 6, f"оценка {grade}  ·  находок {len(scan.findings)}  ·  ~{round((scan.loc or 0)/1000)}K строк  ·  {dt}",
+             new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(4); pdf.set_draw_color(210, 210, 210); pdf.line(pdf.l_margin, pdf.get_y(), pdf.l_margin + W, pdf.get_y()); pdf.ln(6)
+
+    for i, f in enumerate(scan.findings, 1):
+        r, g, b = _SEV_RGB.get(f.severity, (120, 120, 120))
+        pdf.set_fill_color(r, g, b); pdf.rect(pdf.l_margin, pdf.get_y() + 1.5, 3, 3, "F")
+        pdf.set_x(pdf.l_margin + 6)
+        pdf.set_font("DV", "B", 12.5); pdf.set_text_color(20, 20, 20)
+        conf = "подтверждено" if f.confidence == "confirmed" else "требует проверки"
+        st = {"fixed": " [починено]", "snoozed": " [отложено]", "false_positive": " [ложное]"}.get(f.status, "")
+        pdf.multi_cell(0, 6, f"{i}. {f.title}{st}", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("DVM", "", 9); pdf.set_text_color(120, 120, 120)
+        tags = " · ".join(f.tags or [])
+        pdf.multi_cell(0, 5, f"{f.file}:{f.line}  ·  severity {f.severity}  ·  {conf}" + (f"  ·  {tags}" if tags else ""),
+                       new_x="LMARGIN", new_y="NEXT")
+        if f.why or f.teaser:
+            pdf.set_font("DV", "", 10.5); pdf.set_text_color(40, 40, 40)
+            pdf.multi_cell(0, 5.5, (f.why or f.teaser), new_x="LMARGIN", new_y="NEXT")
+        if not f.paywalled and f.fixCode:
+            pdf.ln(1); pdf.set_font("DVM", "", 8.5); pdf.set_text_color(20, 100, 40)
+            pdf.multi_cell(0, 4.5, f.fixCode[:1200], new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(4)
+
+    pdf.set_font("DV", "", 8.5); pdf.set_text_color(140, 140, 140)
+    pdf.ln(2)
+    pdf.multi_cell(0, 4.5, "Сгенерировано red-team.tech · AI-native AppSec-сканер · "
+                   "Самозанятый Соколенко М.В., ИНН 772374232935. Секреты маскируются; отчёт носит "
+                   "информационно-аналитический характер.", new_x="LMARGIN", new_y="NEXT")
+    return bytes(pdf.output())
+
+
 @router.get("/{scan_id}/report")
-def scan_report(scan_id: int, db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+def scan_report(scan_id: int, format: str = "html",
+                db: DbSession = Depends(get_db), user: User = Depends(current_user)):
     scan = db.get(Scan, scan_id)
     if scan is None or scan.user_id != user.id:
         raise HTTPException(status_code=404, detail="Скан не найден")
+    if format == "pdf":
+        return Response(_render_pdf(scan), media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="red-team-report-{scan_id}.pdf"'})
     return Response(_render_report(scan), media_type="text/html; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="red-team-report-{scan_id}.html"'})

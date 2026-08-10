@@ -2,6 +2,7 @@
 // Цепочка-улика видна всегда; PoC/фикс/промпт под пейволом (blur+🔒). Первая находка — фикс бесплатно.
 import React from "react";
 import { UI } from "../ui.jsx";
+import { api } from "../api.js";
 
 function Code({ text, add }) {
   return <pre style={{ margin: 0, background: "var(--bg-inset)", border: "1px solid var(--border-1)",
@@ -39,10 +40,20 @@ function buildChain(x) {
   return chain;
 }
 
-export default function FindingDetail({ finding: x, onBack, onUnlock }) {
+export default function FindingDetail({ finding: x, scanId, onBack, onUnlock }) {
   const { TopNav, Button, Card, SevDot, Conf, Tag, Caps } = UI;
   const open = !x.paywalled;
   const [copied, setCopied] = React.useState(false);
+  const [status, setStatus] = React.useState(x.status || "open");
+  const [statusBusy, setStatusBusy] = React.useState("");
+
+  const mark = async (action) => {
+    if (!scanId || !x.id) return;
+    setStatusBusy(action);
+    try { const r = await api.setFindingStatus(scanId, x.id, action); setStatus(r.status); }
+    catch {} finally { setStatusBusy(""); }
+  };
+  const STATUS_RU = { open: "открыта", fixed: "починена", snoozed: "отложена", false_positive: "ложное" };
   const chain = buildChain(x);
   const callers = (x.taint_path || "").split(/\s*(?:→|—>|->|—)\s*/).map(s => s.trim()).filter(Boolean);
   const isAi = /^[bd]/.test(x.cls || "");
@@ -208,6 +219,28 @@ export default function FindingDetail({ finding: x, onBack, onUnlock }) {
               <Button block onClick={onUnlock}>Пополнить и открыть</Button>
             </div>
           )}
+
+          {scanId && x.id ? (
+            <Card pad={18}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+                <Caps style={{ flex: 1 }}>Отметить</Caps>
+                <span style={{ font: "11.5px var(--font-mono)",
+                  color: status === "fixed" ? "var(--confirm)" : status === "false_positive" ? "var(--text-3)" : status === "snoozed" ? "var(--uncertain)" : "var(--text-2)" }}>
+                  {STATUS_RU[status]}</span>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <Button block variant="secondary" disabled={!!statusBusy} onClick={() => mark("fixed")}>Починил</Button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <Button block variant="ghost" disabled={!!statusBusy} onClick={() => mark("snooze")}>Отложить</Button>
+                  <Button block variant="ghost" disabled={!!statusBusy} onClick={() => mark("false_positive")}>Ложное</Button>
+                </div>
+                {status !== "open" ? (
+                  <a href="#" onClick={e => { e.preventDefault(); mark("reopen"); }}
+                    style={{ font: "12px var(--font-ui)", color: "var(--text-3)", textAlign: "center", marginTop: 2 }}>вернуть в открытые</a>
+                ) : null}
+              </div>
+            </Card>
+          ) : null}
 
           <Card pad={18}>
             <Caps style={{ marginBottom: 12 }}>Детали</Caps>

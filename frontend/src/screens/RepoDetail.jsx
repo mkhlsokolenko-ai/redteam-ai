@@ -94,7 +94,7 @@ export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFin
             {tab === "findings" ? (
               <Card pad={0}>
                 {findings.length ? findings.map((f, i) => (
-                  <div key={f.id || i} onClick={() => onOpenFinding && onOpenFinding(f)}
+                  <div key={f.id || i} onClick={() => onOpenFinding && onOpenFinding(f, last?.id)}
                     style={{ display: "flex", alignItems: "center", gap: 12, padding: "13px 18px", cursor: "pointer",
                       borderTop: i ? "1px solid var(--border-1)" : "none" }}
                     onMouseEnter={e => e.currentTarget.style.background = "var(--bg-2)"}

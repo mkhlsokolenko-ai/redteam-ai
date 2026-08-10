@@ -112,14 +112,15 @@ export default function App() {
     return <Results result={ctx.result} onAuth={gotoAuth}
       onNewScan={() => setScreen(ctx.result.id ? "account" : "landing")}
       onReport={r => { setCtx(c => ({ ...c, report: r })); setScreen("report"); }}
-      onOpenFinding={f => { setCtx(c => ({ ...c, finding: f, findingBack: "results" })); setScreen("finding"); }} />;
+      onOpenFinding={f => { setCtx(c => ({ ...c, finding: f, findingBack: "results", findingScanId: ctx.result?.id })); setScreen("finding"); }} />;
   }
   if (screen === "report" && ctx.report) {
     return <Report scan={ctx.report} onBack={() => setScreen("results")}
       onPricing={() => { window.location = "/pricing"; }} />;
   }
   if (screen === "finding" && ctx.finding) {
-    return <FindingDetail finding={ctx.finding} onBack={() => setScreen(ctx.findingBack || "results")} onUnlock={gotoAuth} />;
+    return <FindingDetail finding={ctx.finding} scanId={ctx.findingScanId}
+      onBack={() => setScreen(ctx.findingBack || "results")} onUnlock={gotoAuth} />;
   }
   if (screen === "auth") {
     return (
@@ -161,7 +162,7 @@ export default function App() {
       onBilling={() => setScreen("billing")} onAccount={() => setScreen("account")}
       onMonitor={() => setScreen("monitor")}
       onRescan={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx(c => ({ ...c, repo: url, tier, run: () => api.createScan(url, tier) })); setScreen("progress"); }}
-      onOpenFinding={f => { setCtx(c => ({ ...c, finding: f, findingBack: "repodetail" })); setScreen("finding"); }}
+      onOpenFinding={(f, sid) => { setCtx(c => ({ ...c, finding: f, findingBack: "repodetail", findingScanId: sid })); setScreen("finding"); }}
       onOpenReport={r => { setCtx(c => ({ ...c, report: r })); setScreen("report"); }} />;
   }
   if (screen === "blackbox" && user) {

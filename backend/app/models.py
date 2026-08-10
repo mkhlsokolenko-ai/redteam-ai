@@ -169,5 +169,7 @@ class Finding(Base):
     fixCode: Mapped[str | None] = mapped_column(Text, nullable=True)      # S4: код-diff фикса
     fixPrompt: Mapped[str | None] = mapped_column(Text, nullable=True)    # S4: промпт для Cursor
     paywalled: Mapped[bool] = mapped_column(Boolean, default=True)        # фикс за пейволом (S4)
+    status: Mapped[str] = mapped_column(String(16), default="open")       # open|fixed|snoozed|false_positive
+    status_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     scan: Mapped["Scan"] = relationship(back_populates="findings")

@@ -5,11 +5,13 @@ import { UI } from "../ui.jsx";
 import { api } from "../api.js";
 
 const FMT = {
-  html: ["HTML", "показать команде или заказчику"],
+  pdf:  ["PDF", "показать команде или заказчику (бренд red-team.tech)"],
+  html: ["HTML", "самодостаточная веб-страница"],
   md:   ["Markdown", "в тикет или README"],
   sarif:["SARIF", "во вкладку GitHub Security"],
   csv:  ["CSV", "в таблицу"],
 };
+const SERVER_FMT = new Set(["pdf", "html"]);   // формируются на сервере (нужен сохранённый скан)
 const SCOPES = ["Все находки", "Только подтверждённые", "Critical и high", "Только AI-native"];
 const AI_GROUPS = new Set(["LLM-Agent", "LLM", "Agent"]);
 
@@ -22,7 +24,7 @@ function mask(s, redact) {
 
 export default function Report({ scan, onBack, onPricing }) {
   const { TopNav, Card, Button, Caps, Chip, Toggle, Grade } = UI;
-  const [fmt, setFmt] = React.useState(scan.id ? "html" : "md");
+  const [fmt, setFmt] = React.useState(scan.id ? "pdf" : "md");
   const [scope, setScope] = React.useState("Только подтверждённые");
   const [redact, setRedact] = React.useState(true);
 
@@ -72,10 +74,9 @@ export default function Report({ scan, onBack, onPricing }) {
   }, null, 2);
 
   const download = () => {
-    if (fmt === "html" && scan.id) { window.open(api.reportUrl(scan.id), "_blank"); return; }
+    if (SERVER_FMT.has(fmt) && scan.id) { window.open(api.reportUrl(scan.id, fmt), "_blank"); return; }
     const map = { md: [buildMd(), "text/markdown", "md"], csv: [buildCsv(), "text/csv", "csv"],
-                  sarif: [buildSarif(), "application/json", "sarif.json"],
-                  html: [buildMd(), "text/markdown", "md"] };
+                  sarif: [buildSarif(), "application/json", "sarif.json"] };
     const [content, mime, ext] = map[fmt] || map.md;
     const blob = new Blob([content], { type: mime + ";charset=utf-8" });
     const a = document.createElement("a");
@@ -104,7 +105,7 @@ export default function Report({ scan, onBack, onPricing }) {
               <Caps style={{ marginBottom: 12 }}>Формат</Caps>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {Object.entries(FMT).map(([k, [label, note]]) => {
-                  const disabled = k === "html" && !scan.id;
+                  const disabled = SERVER_FMT.has(k) && !scan.id;
                   return (
                     <button key={k} onClick={() => !disabled && setFmt(k)} disabled={disabled}
                       style={{ textAlign: "left", padding: "11px 14px", borderRadius: "var(--radius-m)",
