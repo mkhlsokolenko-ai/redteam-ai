@@ -12,7 +12,7 @@ Habr-пост. Топливо маховика копится параллель
 
 ## P0 — перед публикацией
 - [x] **Догфуд-скан себя**: секрет-скан репо/истории (чисто), black-box домена (утечек нет), security-заголовки добавлены.
-- [ ] **CSP-заголовок** (осторожный роллаут): `default-src 'self'`; `script-src` + Яндекс.Метрика/GA; `style-src 'unsafe-inline'` (React inline-стили); `frame-ancestors 'none'`. Тест, что не ломает аналитику/приложение → потом на прод.
+- [x] **CSP-заголовок** — enforcing на проде (Report-Only-прогон дал 0 нарушений; allowlist self + ЯМетрика/GA/webvisor; `frame-ancestors 'none'`, `object-src 'none'`).
 - [ ] **Robokassa go-live**: как пройдёт верификация — `ROBOKASSA_MERCHANT_LOGIN/PASSWORD1/PASSWORD2` в `.env` на Timeweb → `payment_provider` авто-переключится с ЮKassa; Result/Success/Fail URL в ЛК Robokassa; «Робочеки СМЗ» → Мой налог.
 - [ ] **Почта go-live (UniOne)**: `UNIONE_API_KEY` (+ регион `UNIONE_API_URL`) в `.env`; верификация домена red-team.tech в UniOne → SPF/DKIM/DMARC в reg.ru. Пока `SMTP_HOST` пуст → magic-link не уходит (работает GitHub-вход).
 - [ ] **Яндекс ID**: `YANDEX_CLIENT_ID/SECRET` из Яндекс OAuth (кнопка есть, ждёт кред → 503).
