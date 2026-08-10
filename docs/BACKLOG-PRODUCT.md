@@ -14,7 +14,7 @@ Habr-пост. Топливо маховика копится параллель
 - [x] **Догфуд-скан себя**: секрет-скан репо/истории (чисто), black-box домена (утечек нет), security-заголовки добавлены.
 - [x] **CSP-заголовок** — enforcing на проде (Report-Only-прогон дал 0 нарушений; allowlist self + ЯМетрика/GA/webvisor; `frame-ancestors 'none'`, `object-src 'none'`).
 - [ ] **Robokassa go-live**: как пройдёт верификация — `ROBOKASSA_MERCHANT_LOGIN/PASSWORD1/PASSWORD2` в `.env` на Timeweb → `payment_provider` авто-переключится с ЮKassa; Result/Success/Fail URL в ЛК Robokassa; «Робочеки СМЗ» → Мой налог.
-- [ ] **Почта go-live (UniOne)**: `UNIONE_API_KEY` (+ регион `UNIONE_API_URL`) в `.env`; верификация домена red-team.tech в UniOne → SPF/DKIM/DMARC в reg.ru. Пока `SMTP_HOST` пуст → magic-link не уходит (работает GitHub-вход).
+- [x] **Почта go-live (UniOne)** — ЗАВЕДЕНА: домен red-team.tech verified (SPF/DKIM us._domainkey/DMARC-CNAME в reg.ru), `UNIONE_API_KEY`+`UNIONE_API_URL=https://us1.unione.io` в `.env` на Timeweb (регион US), тариф апгрейднут (внешние домены), тест на Gmail=200 success, боевой `/auth/request`→UniOne→инбокс работает. **Magic-link регистрация теперь функциональна.** TODO: DMARC `p=none`→`quarantine` после прогрева.
 - [ ] **Яндекс ID**: `YANDEX_CLIENT_ID/SECRET` из Яндекс OAuth (кнопка есть, ждёт кред → 503).
 - [ ] **Проверка платёжного пути на живых деньгах** после Robokassa (СБП → баланс → авточек НПД).
 
