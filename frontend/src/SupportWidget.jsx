@@ -14,6 +14,20 @@ function sessionId() {
   return s;
 }
 
+function RobotIcon({ size = 26 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="8" width="16" height="11" rx="2.5" />
+      <path d="M12 8V4.5" /><circle cx="12" cy="3" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="13" r="1.35" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="13" r="1.35" fill="currentColor" stroke="none" />
+      <path d="M9.5 16.4h5" />
+      <path d="M2 12v3" /><path d="M22 12v3" />
+    </svg>
+  );
+}
+
 const GREETING = {
   role: "bot", id: null, answered: true,
   text: "Привет! Я бот поддержки red-team.tech. Спросите про подключение репозитория, цены, приватность, возвраты — отвечу из базы знаний. Не найду — передам команде.",
@@ -66,9 +80,9 @@ export default function SupportWidget() {
   // — стили (дизайн-система: CSS-переменные) —
   const C = {
     fab: { position: "fixed", right: 20, bottom: 20, width: 56, height: 56, borderRadius: "50%",
-      background: "var(--accent)", color: "#fff", border: "none", cursor: "pointer", zIndex: 9998,
+      background: "#08090A", color: "var(--accent)", border: "2px solid var(--accent)", cursor: "pointer", zIndex: 9998,
       boxShadow: "0 8px 24px rgba(239,23,53,0.35)", display: "flex", alignItems: "center", justifyContent: "center",
-      font: "22px/1 var(--font-ui)" },
+      font: "22px/1 var(--font-ui)", transition: "transform 0.15s ease, box-shadow 0.15s ease" },
     panel: { position: "fixed", right: 20, bottom: 88, width: 380, maxWidth: "calc(100vw - 40px)", height: 560,
       maxHeight: "calc(100vh - 120px)", background: "var(--bg-1)", border: "1px solid var(--border-2)",
       borderRadius: 14, zIndex: 9999, display: "flex", flexDirection: "column", overflow: "hidden",
@@ -159,7 +173,7 @@ export default function SupportWidget() {
         </div>
       )}
       <button style={C.fab} onClick={() => setOpen(o => !o)} aria-label="Поддержка" title="Поддержка">
-        {open ? "×" : "💬"}
+        {open ? <span style={{ font: "300 26px/1 var(--font-ui)" }}>×</span> : <RobotIcon />}
       </button>
     </>
   );
