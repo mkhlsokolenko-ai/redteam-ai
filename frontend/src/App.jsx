@@ -20,6 +20,7 @@ import Ledger from "./screens/Ledger.jsx";
 import Admin from "./screens/Admin.jsx";
 import Billing from "./screens/Billing.jsx";
 import Auth from "./screens/Auth.jsx";
+import Support from "./screens/Support.jsx";
 
 function AccountStub({ user, onLogout, onHome }) {
   const { TopNav, Card, Button, Caps } = UI;
@@ -124,6 +125,9 @@ export default function App() {
     return <FindingDetail finding={ctx.finding} scanId={ctx.findingScanId}
       onBack={() => setScreen(ctx.findingBack || "results")} onUnlock={gotoAuth} />;
   }
+  if (screen === "support") {
+    return <Support user={user} onBack={() => setScreen(user ? "account" : "landing")} />;
+  }
   if (screen === "auth") {
     return (
       <>
@@ -178,7 +182,8 @@ export default function App() {
   return (
     <>
       {verifyErr ? <div style={{ textAlign: "center", padding: 12, background: "var(--accent-bg)", color: "var(--accent)", font: "13px var(--font-mono)" }}>{verifyErr}</div> : null}
-      <Landing onScan={r => { track("scan_started", { repo: r }); setCtx({ repo: r, tier: "fast", run: () => api.demoScan(r) }); setScreen("progress"); }} onLogin={gotoAuth} />
+      <Landing onScan={r => { track("scan_started", { repo: r }); setCtx({ repo: r, tier: "fast", run: () => api.demoScan(r) }); setScreen("progress"); }}
+        onLogin={gotoAuth} onSupport={() => setScreen("support")} />
     </>
   );
 }

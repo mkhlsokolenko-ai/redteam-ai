@@ -33,26 +33,29 @@ def _wrap(title: str, body: str, cta_text: str = "", cta_url: str = "") -> str:
 </div></body></html>"""
 
 
-def send(to: str, subject: str, html: str) -> None:
+def send(to: str, subject: str, html: str, reply_to: str | None = None) -> None:
     """Отправить письмо: UniOne HTTP-API → SMTP → лог."""
     if settings.unione_api_key:
-        _send_unione(to, subject, html)
+        _send_unione(to, subject, html, reply_to)
     elif settings.smtp_host:
         _send_smtp(to, subject, html)
     else:
         print(f"[email → {to}] {subject}\n{html[:300]}...")
 
 
-def _send_unione(to: str, subject: str, html: str) -> None:
+def _send_unione(to: str, subject: str, html: str, reply_to: str | None = None) -> None:
     """Транзакционное письмо через UniOne (Unisender). HTTP по 443."""
-    payload = {"message": {
+    msg = {
         "recipients": [{"email": to}],
         "subject": subject,
         "from_email": settings.mail_from,
         "from_name": settings.unione_from_name,
         "body": {"html": html},
         "track_links": 0, "track_read": 0,
-    }}
+    }
+    if reply_to:
+        msg["reply_to"] = reply_to
+    payload = {"message": msg}
     url = settings.unione_api_url.rstrip("/") + "/en/transactional/api/v1/email/send.json"
     headers = {"X-API-KEY": settings.unione_api_key, "Content-Type": "application/json"}
     # us1 геоблокирует RU-IP → при заданном unione_proxy идём через SOCKS сквозь не-RU бокс
@@ -101,6 +104,15 @@ def send_admin_otp(email: str, code: str) -> None:
                  f"<b style='color:#fff;font-size:28px;letter-spacing:4px;font-family:monospace'>{code}</b><br><br>"
                  f"Действует 10 минут, один раз. Если это не ты — просто проигнорируй письмо и смени доступы.")
     send(email, "Код входа в админку · red-team.tech", html)
+
+
+def send_support(user_email: str, name: str, message: str) -> None:
+    """Письмо из формы поддержки → на support_email, с reply-to на автора (отвечаешь прямо из ящика)."""
+    import html as _h
+    body = (f"<b>От:</b> {_h.escape(name or '—')} &lt;{_h.escape(user_email)}&gt;<br><br>"
+            f"<div style='white-space:pre-line'>{_h.escape(message)}</div>")
+    send(settings.support_email, f"Поддержка red-team.tech — от {user_email}",
+         _wrap("Обращение в поддержку", body), reply_to=user_email)
 
 
 def send_low_balance(email: str, balance_kopecks: int) -> None:

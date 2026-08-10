@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     thorough_discount_threshold_loc: int = 100000     # порог дисконта — 100K строк
     min_scan_kopecks: int = 15000                     # тщательный мин 150₽
 
+    # Поддержка: куда шлются письма из формы (до Яндекс 360 — на Gmail, потом support@red-team.tech)
+    support_email: str = "mkhlsokolenko@gmail.com"
+
     # Auth / почта
     smtp_host: str = ""
     smtp_port: int = 587

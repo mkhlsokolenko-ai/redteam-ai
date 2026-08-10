@@ -117,7 +117,7 @@ function NewsBlock() {
   );
 }
 
-export default function Landing({ onScan, onLogin }) {
+export default function Landing({ onScan, onLogin, onSupport }) {
   const { Button, Wordmark } = UI;
   const [mode, setMode] = React.useState("repo");
   const [url, setUrl] = React.useState("");
@@ -231,7 +231,9 @@ export default function Landing({ onScan, onLogin }) {
         <div style={{ marginTop: 4 }}>
           Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935 · <a href="mailto:mkhlsokolenko@gmail.com" style={{ color: "var(--text-3)" }}>mkhlsokolenko@gmail.com</a></div>
         <div style={{ marginTop: 6 }}>
-          <a href="/pricing" style={{ color: "var(--text-3)" }}>Цены</a> · <a href="/terms" style={{ color: "var(--text-3)" }}>Оферта</a> · <a href="/privacy" style={{ color: "var(--text-3)" }}>Политика данных</a></div>
+          <a href="/pricing" style={{ color: "var(--text-3)" }}>Цены</a> · <a href="/terms" style={{ color: "var(--text-3)" }}>Оферта</a> · <a href="/privacy" style={{ color: "var(--text-3)" }}>Политика данных</a> · <a href="#" onClick={e => { e.preventDefault(); onSupport && onSupport(); }} style={{ color: "var(--text-3)" }}>Поддержка</a></div>
+        <div style={{ marginTop: 6 }}>
+          Поддержка: <a href="mailto:support@red-team.tech" style={{ color: "var(--text-2)" }}>support@red-team.tech</a></div>
       </footer>
     </div>
   );

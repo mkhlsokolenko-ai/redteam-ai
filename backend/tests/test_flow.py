@@ -72,21 +72,42 @@ def test_full_scan_flow(client):
     assert "Отчёт о сканировании" in rep.text
 
 
-def test_admin_gate_and_news(client):
-    # обычный юзер → 403 на админку
+def test_admin_2fa_gate_and_news(client):
+    # обычный юзер → 403 (не админ, не прошёл 2FA)
     _login(client, "u@e.com")
     assert client.get("/admin/metrics").status_code == 403
+    assert client.get("/auth/me").json()["is_admin"] is False
     client.post("/auth/logout")
-    # админ (email в settings.admin_emails по умолчанию) → доступ
+    # админ вошёл в приложение, но БЕЗ 2FA → всё ещё 403
     _login(client, "mkhlsokolenko@gmail.com")
+    me = client.get("/auth/me").json()
+    assert me["is_admin"] is True and me["admin_2fa"] is False
+    assert client.get("/admin/metrics").status_code == 403
+    # 2FA: запрос кода (dev_code в ответе) → неверный код отвергается → верный проходит
+    code = client.post("/admin/2fa/request", json={"email": "mkhlsokolenko@gmail.com"}).json()["dev_code"]
+    assert client.post("/admin/2fa/verify", json={"email": "mkhlsokolenko@gmail.com", "code": "000000"}).status_code == 400
+    assert client.post("/admin/2fa/verify", json={"email": "mkhlsokolenko@gmail.com", "code": code}).status_code == 200
+    assert client.get("/auth/me").json()["admin_2fa"] is True
+    # теперь админка доступна
     mt = client.get("/admin/metrics")
     assert mt.status_code == 200 and "users" in mt.json() and "money" in mt.json()
-    assert client.get("/auth/me").json()["is_admin"] is True
-    # публикация новости → видна в публичном /news
-    r = client.post("/admin/news", json={"title": "Дообучились на supply-chain", "body": "Ветка E: slopesquat/typosquat.", "tag": "обновление модели"})
-    assert r.status_code == 200 and r.json()["id"]
-    pub = client.get("/news").json()["items"]
-    assert any(n["title"] == "Дообучились на supply-chain" for n in pub)
+    # не-админский email 2FA не даёт (нет dev_code) и verify → 403
+    assert "dev_code" not in client.post("/admin/2fa/request", json={"email": "u@e.com"}).json()
+    assert client.post("/admin/2fa/verify", json={"email": "u@e.com", "code": "123456"}).status_code == 403
+    # управление админами: добавить/список; удалить последнего/себя нельзя
+    assert client.post("/admin/admins", json={"email": "second@admin.com"}).status_code == 200
+    assert any(a["email"] == "second@admin.com" for a in client.get("/admin/admins").json())
+    # публикация новости → в публичном /news
+    r = client.post("/admin/news", json={"title": "Дообучились на supply-chain", "body": "Ветка E.", "tag": "обновление"})
+    assert r.status_code == 200
+    assert any(n["title"] == "Дообучились на supply-chain" for n in client.get("/news").json()["items"])
+
+
+def test_support_form(client):
+    # форма поддержки публична (без auth); слишком короткое сообщение → 422
+    assert client.post("/support", json={"email": "u@e.com", "message": "hi"}).status_code == 422
+    r = client.post("/support", json={"email": "u@e.com", "name": "Иван", "message": "Не могу подключить репозиторий"})
+    assert r.status_code == 200 and r.json()["ok"] is True
 
 
 def test_public_stats_no_auth(client):

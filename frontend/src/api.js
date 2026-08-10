@@ -52,6 +52,7 @@ export const api = {
   stats: () => req("/stats"),
   statsFeed: () => req("/stats/feed"),
   news: () => req("/news"),
+  support: (data) => req("/support", { method: "POST", body: JSON.stringify(data) }),
   // админка
   adminMetrics: () => req("/admin/metrics"),
   adminUsers: () => req("/admin/users"),
