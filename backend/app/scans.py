@@ -145,6 +145,17 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
     db.commit()
     db.refresh(scan)
 
+    # Регресс-сторож (модуль): сверка находок с историей репо → тревога при возврате дыры
+    try:
+        from . import regress
+        reg = regress.reconcile(db, user.id, body.repo_url, result["findings"])
+        if reg["reintroduced"]:
+            from . import emails
+            try: emails.send_regress_alert(user.email, body.repo_url, reg["reintroduced"])
+            except Exception: pass
+    except Exception:
+        pass
+
     # предупреждение о низком балансе (< минимума на скан)
     if user.balance_kopecks < settings.min_scan_kopecks:
         from . import emails

@@ -175,6 +175,25 @@ class News(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class FindingHistory(Base):
+    """Регресс-сторож: fingerprint находки (устойчив к рефакторингу — cls+file+нормализованный sink,
+    БЕЗ номера строки) → отслеживаем New / Unchanged / Closed / Reintroduced между сканами репо.
+    Reintroduced (та же дыра вернулась после закрытия) = сигнал тревоги."""
+    __tablename__ = "finding_history"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    repo_url: Mapped[str] = mapped_column(String(512), index=True)
+    fingerprint: Mapped[str] = mapped_column(String(64), index=True)
+    cls: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    file: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="open")        # open | closed
+    times_seen: Mapped[int] = mapped_column(Integer, default=1)
+    reintroduced: Mapped[bool] = mapped_column(Boolean, default=False)     # закрывалась и вернулась
+    first_seen: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_seen: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class Refund(Base):
     """Возврат средств (админка). kind=balance_credit — зачисление на баланс (компенсация, авто);
     kind=money_out — возврат денег на карту/СБП (через Robokassa API или вручную в кабинете).

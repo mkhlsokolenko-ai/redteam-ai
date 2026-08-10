@@ -141,6 +141,26 @@ def test_admin_refunds(client):
     assert any(x["id"] == rid for x in client.get("/admin/refunds").json())
 
 
+def test_regress_watch(client):
+    # модуль регресс-сторожа: fingerprint устойчив к номеру строки; ловит возврат закрытой дыры
+    from app.db import SessionLocal
+    from app import regress
+    fp1 = regress.fingerprint("a3_sqli", "src/db.py", sink="db.query(f'... {x}')", title="SQLi")
+    fp2 = regress.fingerprint("a3_sqli", "other/path/src/db.py", sink="DB.QUERY(f'... {x}')  ", title="SQLi")
+    assert fp1 == fp2                                   # basename + нормализация → одинаковый fp
+    db = SessionLocal()
+    try:
+        f = [{"cls": "a3_sqli", "file": "src/db.py", "sink": "db.query(x)", "title": "SQLi"}]
+        r1 = regress.reconcile(db, 1, "gh/r", f)
+        assert r1["new"] == 1
+        r2 = regress.reconcile(db, 1, "gh/r", [])       # исчезла → закрыта
+        assert r2["closed"] == 1
+        r3 = regress.reconcile(db, 1, "gh/r", f)         # вернулась → reintroduced
+        assert len(r3["reintroduced"]) == 1 and r3["reintroduced"][0]["cls"] == "a3_sqli"
+    finally:
+        db.close()
+
+
 def test_public_stats_no_auth(client):
     s = client.get("/stats").json()
     assert s["repos"] >= 1240 and s["files"] >= 343000 and s["vulns"] >= 512   # baseline + live

@@ -162,6 +162,20 @@ def send_support(user_email: str, name: str, message: str) -> None:
          _wrap("Обращение в поддержку", body), reply_to=user_email)
 
 
+def send_regress_alert(email: str, repo_url: str, reintroduced: list) -> None:
+    """Регресс-сторож: ранее закрытая уязвимость вернулась после рефакторинга."""
+    import html as _h
+    items = "".join(f"<li><b style='color:#fff'>{_h.escape(r.get('cls',''))}</b> — "
+                    f"{_h.escape(r.get('title') or '')} <span style='color:#8A8F98'>({_h.escape(r.get('file') or '')})</span></li>"
+                    for r in reintroduced[:20])
+    body = (f"В репозитории <b style='color:#fff'>{_h.escape(repo_url)}</b> вернулись ранее закрытые уязвимости "
+            f"(регресс после рефакторинга):<ul style='margin:10px 0;padding-left:18px'>{items}</ul>"
+            f"Рекомендуем перепроверить фиксы.")
+    html = _wrap("Регресс: вернулась уязвимость", body, "Открыть отчёт", f"{settings.base_url}/",
+                 preheader=f"Вернулось уязвимостей: {len(reintroduced)}")
+    send(email, "⚠ Регресс уязвимости · red-team.tech", html)
+
+
 def send_low_balance(email: str, balance_kopecks: int) -> None:
     html = _wrap("Баланс на исходе",
                  f"На счёте осталось <b style='color:#fff'>{balance_kopecks/100:.0f} ₽</b>. "
