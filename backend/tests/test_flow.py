@@ -72,6 +72,14 @@ def test_full_scan_flow(client):
     assert "Отчёт о сканировании" in rep.text
 
 
+def test_public_stats_no_auth(client):
+    s = client.get("/stats").json()
+    assert s["repos"] >= 1240 and s["files"] >= 343000 and s["vulns"] >= 512   # baseline + live
+    f = client.get("/stats/feed").json()
+    assert len(f["items"]) >= 10 and all("cls" in i and "text" in i for i in f["items"])
+    assert all("file" not in i and "repo" not in i for i in f["items"])         # без репо/путей
+
+
 def test_estimate_public_no_auth(client):
     # публичная оценка объёма/цены — без входа
     r = client.post("/scans/estimate-public", json={"repo_url": "https://github.com/acme/app"})

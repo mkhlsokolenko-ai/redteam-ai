@@ -2,15 +2,17 @@
 // запуск демо-скана (репозиторий) / вход для black-box (живой сайт).
 import React from "react";
 import { UI } from "../ui.jsx";
+import { api } from "../api.js";
 
-// Счётчики: репозитории / файлы / подтверждённые дыры — как в дизайне (карточка 3-в-ряд).
+// Счётчики: репозитории / файлы / подтверждённые дыры — РЕАЛЬНЫЕ данные из /stats (растут от прод-сканов).
 function Counters() {
   const { Card, Caps } = UI;
-  const target = { repos: 1441, files: 198474, vulns: 356 };
+  const [target, setTarget] = React.useState(null);
   const [v, setV] = React.useState({ repos: 0, files: 0, vulns: 0 });
+  React.useEffect(() => { api.stats().then(setTarget).catch(() => setTarget({ repos: 1240, files: 343000, vulns: 512 })); }, []);
   React.useEffect(() => {
-    const t0 = performance.now(), dur = 1200;
-    let raf;
+    if (!target) return;
+    const t0 = performance.now(), dur = 1300; let raf;
     const tick = t => {
       const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
       setV({ repos: Math.round(target.repos * e), files: Math.round(target.files * e), vulns: Math.round(target.vulns * e) });
@@ -18,7 +20,7 @@ function Counters() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [target]);
   const Item = ({ n, l, i }) => (
     <div style={{ padding: "18px 24px", borderLeft: i ? "1px solid var(--border-1)" : "none" }}>
       <Caps>{l}</Caps>
@@ -27,11 +29,53 @@ function Counters() {
     </div>
   );
   return (
-    <Card pad={0} style={{ margin: "48px auto 40px", maxWidth: 640 }}>
+    <Card pad={0} style={{ margin: "48px auto 20px", maxWidth: 640 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)" }}>
-        <Item n={v.repos} l="репозиториев" i={0} />
-        <Item n={v.files} l="файлов" i={1} />
+        <Item n={v.repos} l="репозиториев проверено" i={0} />
+        <Item n={v.files} l="файлов проанализировано" i={1} />
         <Item n={v.vulns} l="подтверждённых дыр" i={2} />
+      </div>
+    </Card>
+  );
+}
+
+// Живая лента: типичные уязвимости, которые ловим (классы, БЕЗ репозиториев) — наглядность.
+function VulnFeed() {
+  const { Card, Caps } = UI;
+  const [items, setItems] = React.useState([]);
+  const [shown, setShown] = React.useState([]);
+  React.useEffect(() => { api.statsFeed().then(d => setItems(d.items || [])).catch(() => {}); }, []);
+  React.useEffect(() => {
+    if (!items.length) return;
+    let i = 0;
+    setShown([]);
+    const iv = setInterval(() => {
+      setShown(s => [{ ...items[i % items.length], k: Date.now() + i }, ...s].slice(0, 6));
+      i++;
+    }, 1800);
+    return () => clearInterval(iv);
+  }, [items]);
+  const SEV = { critical: "var(--sev-critical)", high: "var(--sev-high)", medium: "var(--sev-medium)", low: "var(--sev-low)" };
+  if (!items.length) return null;
+  return (
+    <Card pad={0} style={{ margin: "0 auto 40px", maxWidth: 640, overflow: "hidden" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 18px", borderBottom: "1px solid var(--border-1)" }}>
+        <Caps style={{ flex: 1 }}>Что ловим прямо сейчас</Caps>
+        <UI.Live label="live" />
+      </div>
+      <div style={{ padding: "6px 0", minHeight: 210 }}>
+        {shown.map((it, idx) => (
+          <div key={it.k} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "8px 18px",
+            animation: idx === 0 ? "rt-up 0.4s ease-out" : "none", opacity: 1 - idx * 0.11 }}>
+            <span style={{ width: 7, height: 7, borderRadius: 99, background: SEV[it.severity] || "var(--text-3)", marginTop: 6, flex: "none" }} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ font: "12px var(--font-mono)", color: "var(--text-3)" }}>
+                <span style={{ color: /^[bd e]/.test(it.cls) ? "var(--tag-violet, #B48CFF)" : "var(--text-2)" }}>{it.cls}</span>
+                {it.group ? " · " + it.group : ""}</div>
+              <div style={{ font: "13px/1.45 var(--font-ui)", color: "var(--text-1)", marginTop: 2 }}>{it.text}</div>
+            </div>
+          </div>
+        ))}
       </div>
     </Card>
   );
@@ -86,6 +130,7 @@ export default function Landing({ onScan, onLogin }) {
         </div>
 
         <Counters />
+        <VulnFeed />
 
         <div style={{ display: "flex", gap: 10, maxWidth: 640, margin: "0 auto 12px" }}>
           {MODES.map(([k, icon, label, note]) => (

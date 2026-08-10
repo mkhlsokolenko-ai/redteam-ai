@@ -48,6 +48,9 @@ export const api = {
   listDomains: () => req("/domains"),
   verifyDomain: (id) => req(`/domains/${id}/verify`, { method: "POST" }),
   consentDomain: (id, agree = true) => req(`/domains/${id}/consent`, { method: "POST", body: JSON.stringify({ agree }) }),
+  // публичная статистика для лендинга
+  stats: () => req("/stats"),
+  statsFeed: () => req("/stats/feed"),
   // отчёт (скачивание — same-origin, cookie-сессия); format=html|pdf
   reportUrl: (scanId, format = "html") => `/scans/${scanId}/report${format === "pdf" ? "?format=pdf" : ""}`,
   // действие на находке: fixed | snooze | false_positive | reopen
