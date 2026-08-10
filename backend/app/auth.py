@@ -108,6 +108,13 @@ def current_user(
     return db.get(User, sess.user_id)
 
 
+def require_admin(user: User = Depends(current_user)) -> User:
+    """Зависимость: только админ (email в settings.admin_emails или role=admin). Иначе 403."""
+    if not (settings.is_admin(user.email) or user.role == "admin"):
+        raise HTTPException(status_code=403, detail="Только для администратора")
+    return user
+
+
 @router.post("/logout")
 def logout(response: Response,
            rt_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
@@ -126,5 +133,6 @@ def me(user: User = Depends(current_user)):
     return {"id": user.id, "email": user.email, "phone": user.phone,
             "balance_kopecks": user.balance_kopecks, "email_verified": user.email_verified,
             "github_login": user.github_login, "role": user.role,
+            "is_admin": settings.is_admin(user.email) or user.role == "admin",
             "pdn_consent_at": user.pdn_consent_at.isoformat() if user.pdn_consent_at else None,
             "created_at": user.created_at.isoformat() if user.created_at else None}

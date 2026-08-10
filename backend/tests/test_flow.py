@@ -72,6 +72,23 @@ def test_full_scan_flow(client):
     assert "Отчёт о сканировании" in rep.text
 
 
+def test_admin_gate_and_news(client):
+    # обычный юзер → 403 на админку
+    _login(client, "u@e.com")
+    assert client.get("/admin/metrics").status_code == 403
+    client.post("/auth/logout")
+    # админ (email в settings.admin_emails по умолчанию) → доступ
+    _login(client, "mkhlsokolenko@gmail.com")
+    mt = client.get("/admin/metrics")
+    assert mt.status_code == 200 and "users" in mt.json() and "money" in mt.json()
+    assert client.get("/auth/me").json()["is_admin"] is True
+    # публикация новости → видна в публичном /news
+    r = client.post("/admin/news", json={"title": "Дообучились на supply-chain", "body": "Ветка E: slopesquat/typosquat.", "tag": "обновление модели"})
+    assert r.status_code == 200 and r.json()["id"]
+    pub = client.get("/news").json()["items"]
+    assert any(n["title"] == "Дообучились на supply-chain" for n in pub)
+
+
 def test_public_stats_no_auth(client):
     s = client.get("/stats").json()
     assert s["repos"] >= 1240 and s["files"] >= 343000 and s["vulns"] >= 512   # baseline + live

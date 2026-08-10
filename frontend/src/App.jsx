@@ -17,6 +17,7 @@ import BlackBox from "./screens/BlackBox.jsx";
 import Monitor from "./screens/Monitor.jsx";
 import Profile from "./screens/Profile.jsx";
 import Ledger from "./screens/Ledger.jsx";
+import Admin from "./screens/Admin.jsx";
 import Billing from "./screens/Billing.jsx";
 import Auth from "./screens/Auth.jsx";
 
@@ -146,6 +147,9 @@ export default function App() {
   }
   if (screen === "ledger" && user) {
     return <Ledger user={user} go={setScreen} onHome={() => setScreen("account")} onBilling={() => setScreen("billing")} />;
+  }
+  if (screen === "admin" && user && user.is_admin) {
+    return <Admin user={user} go={setScreen} />;
   }
   if (screen === "monitor" && user && ctx.repoDetail) {
     return <Monitor repo={ctx.repoDetail} user={user} go={setScreen} onBilling={() => setScreen("billing")}

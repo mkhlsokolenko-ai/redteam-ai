@@ -147,6 +147,7 @@ UI.LocMeter = ({ lines, files, label = "строк кода в репозито�
 // Навигация авторизованной зоны (как parts.jsx Nav): разделы + баланс + Новый скан.
 UI.AuthNav = ({ go, active, user }) => {
   const items = [["repos", "Мои репозитории"], ["blackbox", "Black-box"], ["ledger", "Расходы"], ["profile", "Профиль"]];
+  if (user?.is_admin) items.push(["admin", "Админ"]);
   const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 18, padding: "0 32px", height: 60,

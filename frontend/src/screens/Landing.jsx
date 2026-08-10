@@ -91,6 +91,32 @@ function VulnFeed({ fixed }) {
 const MODES = [["repo", "📁", "Код в репозитории", "читаем исходники и строим цепочку"],
   ["domain", "🌐", "Живой сайт (black-box)", "смотрим снаружи, как атакующий"]];
 
+// Обновления/новости — публикуются из админки (напр. «дообучились на supply-chain»).
+function NewsBlock() {
+  const { Card, Caps } = UI;
+  const [items, setItems] = React.useState([]);
+  React.useEffect(() => { api.news().then(d => setItems(d.items || [])).catch(() => {}); }, []);
+  if (!items.length) return null;
+  return (
+    <div style={{ marginTop: 56 }}>
+      <Caps style={{ marginBottom: 14, textAlign: "center" }}>Обновления</Caps>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 720, margin: "0 auto" }}>
+        {items.map(n => (
+          <Card key={n.id} pad={18}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+              <span style={{ font: "510 15px var(--font-ui)", color: "var(--text-1)", flex: 1 }}>{n.title}</span>
+              {n.tag ? <span style={{ font: "11px var(--font-mono)", color: "var(--accent)" }}>{n.tag}</span> : null}
+              <span style={{ font: "11px var(--font-mono)", color: "var(--text-3)" }}>
+                {(() => { try { return new Date(n.created_at).toLocaleDateString("ru-RU", { day: "2-digit", month: "short" }); } catch { return ""; } })()}</span>
+            </div>
+            <div style={{ font: "13.5px/1.6 var(--font-ui)", color: "var(--text-2)", marginTop: 8, whiteSpace: "pre-line", textWrap: "pretty" }}>{n.body}</div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Landing({ onScan, onLogin }) {
   const { Button, Wordmark } = UI;
   const [mode, setMode] = React.useState("repo");
@@ -195,6 +221,8 @@ export default function Landing({ onScan, onLogin }) {
             </UI.Card>
           ))}
         </div>
+
+        <NewsBlock />
       </div>
 
       <footer style={{ borderTop: "1px solid var(--border-1)", marginTop: 40, padding: "24px 32px", textAlign: "center",

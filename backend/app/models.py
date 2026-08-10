@@ -130,6 +130,17 @@ class RepoAddon(Base):
     repo: Mapped["Repo"] = relationship(back_populates="addons")
 
 
+class News(Base):
+    """Новости/чейнджлог на главной (публикуются из админки)."""
+    __tablename__ = "news"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)                                # markdown/текст
+    tag: Mapped[str | None] = mapped_column(String(24), nullable=True)     # напр. «обновление модели»
+    published: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class Scan(Base):
     __tablename__ = "scans"
     id: Mapped[int] = mapped_column(primary_key=True)

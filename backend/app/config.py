@@ -66,6 +66,15 @@ class Settings(BaseSettings):
     # GPU-воркер (пусто = мок)
     gpu_worker_url: str = ""
 
+    # Админ-доступ (дашборд): email'ы админов (через запятую) + оценка инфра-затрат для метрик
+    admin_emails: str = "mkhlsokolenko@gmail.com"
+    infra_cost_month_kopecks: int = 0        # оценка ₽/мес (сервер+GPU) — задать в .env для метрик
+
+    def is_admin(self, email: str | None) -> bool:
+        if not email:
+            return False
+        return email.lower() in {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
+
     @property
     def is_prod(self) -> bool:
         return self.env == "prod"

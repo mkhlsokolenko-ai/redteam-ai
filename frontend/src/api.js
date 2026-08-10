@@ -48,9 +48,17 @@ export const api = {
   listDomains: () => req("/domains"),
   verifyDomain: (id) => req(`/domains/${id}/verify`, { method: "POST" }),
   consentDomain: (id, agree = true) => req(`/domains/${id}/consent`, { method: "POST", body: JSON.stringify({ agree }) }),
-  // публичная статистика для лендинга
+  // публичная статистика + новости для лендинга
   stats: () => req("/stats"),
   statsFeed: () => req("/stats/feed"),
+  news: () => req("/news"),
+  // админка
+  adminMetrics: () => req("/admin/metrics"),
+  adminUsers: () => req("/admin/users"),
+  adminNews: () => req("/admin/news"),
+  createNews: (n) => req("/admin/news", { method: "POST", body: JSON.stringify(n) }),
+  updateNews: (id, n) => req(`/admin/news/${id}`, { method: "PATCH", body: JSON.stringify(n) }),
+  deleteNews: (id) => req(`/admin/news/${id}`, { method: "DELETE" }),
   // отчёт (скачивание — same-origin, cookie-сессия); format=html|pdf
   reportUrl: (scanId, format = "html") => `/scans/${scanId}/report${format === "pdf" ? "?format=pdf" : ""}`,
   // действие на находке: fixed | snooze | false_positive | reopen
