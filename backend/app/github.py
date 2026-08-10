@@ -12,10 +12,10 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
-from .auth import current_user, new_session
+from .auth import SESSION_COOKIE, current_user, new_session
 from .config import settings
 from .db import get_db
-from .models import User, utcnow
+from .models import Session, User, utcnow
 
 router = APIRouter(tags=["github"])
 GH_AUTH = "https://github.com/login/oauth/authorize"
@@ -42,6 +42,7 @@ def github_start(response: Response):
 @router.get("/auth/github/callback")
 def github_callback(code: str, state: str, response: Response,
                     gh_state: str | None = Cookie(default=None),
+                    rt_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
                     db: DbSession = Depends(get_db)):
     if not gh_state or state != gh_state:
         raise HTTPException(status_code=400, detail="Неверный state (CSRF)")
@@ -63,8 +64,16 @@ def github_callback(code: str, state: str, response: Response,
     if not email:
         email = f"{login}@users.noreply.github.com"
 
-    user = db.scalar(select(User).where(User.email == email.lower())) \
-        or db.scalar(select(User).where(User.github_login == login))
+    # Если уже есть активная сессия (вошёл через magic-link/Яндекс) — ПРИВЯЗЫВАЕМ GitHub к тому же
+    # аккаунту (не создаём новый и не переключаем). Иначе — вход/регистрация по GitHub-почте.
+    user = None
+    if rt_session:
+        sess = db.get(Session, rt_session)
+        if sess is not None and sess.expires_at >= utcnow():
+            user = db.get(User, sess.user_id)
+    if user is None:
+        user = db.scalar(select(User).where(User.email == email.lower())) \
+            or db.scalar(select(User).where(User.github_login == login))
     if user is None:
         user = User(email=email.lower(), email_verified=True, pdn_consent_at=utcnow())
         db.add(user); db.flush()

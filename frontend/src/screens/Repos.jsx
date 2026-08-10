@@ -15,6 +15,23 @@ export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlac
   const [langMap, setLangMap] = React.useState({});     // full_name → язык
   const [panel, setPanel] = React.useState(false);
   const [msg, setMsg] = React.useState("");
+  const [manual, setManual] = React.useState("");       // ручное добавление по ссылке
+  const [manualErr, setManualErr] = React.useState("");
+
+  // owner/repo из любой формы: github.com/owner/repo, https://…, или owner/repo
+  const parseFullName = (v) => {
+    const m = v.trim().replace(/^https?:\/\//, "").replace(/^www\./, "")
+      .replace(/^github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "")
+      .match(/^([^/\s]+)\/([^/\s]+)/);
+    return m ? `${m[1]}/${m[2]}` : null;
+  };
+  const addManual = async () => {
+    const fn = parseFullName(manual);
+    if (!fn) { setManualErr("Формат: github.com/owner/repo"); return; }
+    setManualErr("");
+    try { await api.connectRepo(fn); setManual(""); setMsg(`Подключён ${fn}`); load(); }
+    catch (e) { setManualErr(e.message || "Не удалось подключить"); }
+  };
 
   const load = async () => {
     try {
@@ -80,12 +97,28 @@ export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlac
         {/* Панель подключения из GitHub */}
         {panel ? (
           <Card pad={20} style={{ animation: "rt-up 0.3s ease-out" }}>
+            {/* Ручное добавление по ссылке — работает при ЛЮБОМ входе (magic-link/Яндекс/GitHub) */}
+            <Caps style={{ marginBottom: 8 }}>Добавить репозиторий по ссылке</Caps>
+            <div style={{ display: "flex", gap: 10 }}>
+              <input value={manual} onChange={e => { setManual(e.target.value); setManualErr(""); }}
+                onKeyDown={e => e.key === "Enter" && addManual()} placeholder="github.com/owner/repo"
+                style={{ flex: 1, background: "var(--bg-inset)", border: "1px solid var(--border-2)",
+                  borderRadius: "var(--radius-m)", padding: "0 14px", height: 40, color: "var(--text-1)",
+                  font: "13px var(--font-mono)", outline: "none" }} />
+              <Button onClick={addManual}>Подключить</Button>
+            </div>
+            {manualErr ? <div style={{ color: "var(--sev-critical)", font: "12.5px var(--font-ui)", marginTop: 8 }}>{manualErr}</div> : null}
+            <div style={{ font: "11.5px var(--font-ui)", color: "var(--text-3)", marginTop: 8 }}>
+              Публичный GitHub-репозиторий. Токен не нужен — вставь ссылку и подключай.</div>
+
+            <div style={{ height: 1, background: "var(--border-1)", margin: "18px 0" }} />
+
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-              <Caps style={{ flex: 1 }}>Доступно через GitHub</Caps>
+              <Caps style={{ flex: 1 }}>Или все репозитории через GitHub</Caps>
               <span style={{ font: "11.5px var(--font-mono)", color: "var(--confirm)" }}>право только на чтение</span>
             </div>
             <div style={{ font: "12px var(--font-ui)", color: "var(--text-3)", marginBottom: 14 }}>
-              Подключи репозиторий — потом можно запускать сканы и включать функции на него.</div>
+              Подключишь GitHub — увидишь список всех своих репо (в т.ч. приватных) и подключишь в один клик.</div>
             {ghErr === "github" ? (
               <div style={{ font: "13px var(--font-ui)", color: "var(--text-2)" }}>
                 GitHub не подключён. <a href="/auth/github" style={{ color: "var(--accent)" }}>Продолжить с GitHub →</a></div>
@@ -119,7 +152,8 @@ export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlac
         {connected.length === 0 ? (
           <Card pad={32} style={{ textAlign: "center" }}>
             <div style={{ font: "14px var(--font-ui)", color: "var(--text-2)" }}>Пока нет подключённых репозиториев.</div>
-            <Button style={{ marginTop: 16 }} onClick={() => setPanel(true)}>Подключить из GitHub</Button>
+            <div style={{ font: "12.5px var(--font-ui)", color: "var(--text-3)", marginTop: 6 }}>Вставь ссылку на публичный репо или подключи GitHub для авто-списка.</div>
+            <Button style={{ marginTop: 16 }} onClick={() => setPanel(true)}>Подключить репозиторий</Button>
           </Card>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14 }}>
