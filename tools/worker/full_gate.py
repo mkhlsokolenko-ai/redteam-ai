@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""ПОЛНЫЙ символьный гейт продукта (не огрызок): Semgrep(AI-native правила) + CodeQL(taint) +
+supply_gate(supply-chain) + isolation_gate(sandbox-escape) → нормализованные кандидаты
+{cls,file,line,code,gate} для Экзекьютера.
+
+«SA генерит → LLM подтверждает»: детерминированные гейты дают поверхность (0 доп. VRAM),
+каждый кандидат идёт на exploit-триаж Экзекьютеру. Каждый гейт в try/except — падение одного
+не рушит прогон. CODEQL_ENABLE=0 отключает CodeQL (для fast-тира по латентности).
+
+Использование как модуль: from full_gate import full_gate; cands = full_gate(repo_dir)
+CLI: python full_gate.py <repo_dir> [--json out.json]
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+for sub in ("tools/codeql", "tools/supply", "tools/audit"):
+    sys.path.insert(0, os.path.join(ROOT, sub))
+
+CLASSES = ["a3_sqli", "a5_cmdi", "b1_missing_rls", "b2_idor", "b2c_route_no_auth",
+           "b3_service_role_client", "c3_cloud_misconfig", "c5_public_share", "d2_ssrf",
+           "b5_prompt_injection", "b7_agent_tools", "b8_sandbox_escape", "c1_embed_egress",
+           "c2_vector_egress", "d3_rag_ingest", "d4_insecure_output", "d5_sysprompt_leak"]
+
+SEMGREP = os.environ.get("SEMGREP_BIN", "semgrep")
+RULES = os.environ.get("RULES_DIR", os.path.join(ROOT, "tools/semgrep-rules"))
+MAX_PER_REPO = int(os.environ.get("GATE_MAX_PER_REPO", "60"))
+CODEQL_ENABLE = os.environ.get("CODEQL_ENABLE", "1") == "1"
+
+
+def _cls_of(check_id: str) -> str | None:
+    cid = (check_id or "").lower()
+    for c in CLASSES:
+        if c in cid or c.split("_")[0] in cid.split("."):
+            return c
+    return None
+
+
+def _read_snippet(path: str, line: int, ctx: int = 14) -> str:
+    """±ctx строк вокруг line из файла (для CodeQL-кандидатов, где есть только path:line)."""
+    try:
+        with open(path, "r", errors="ignore") as f:
+            lines = f.readlines()
+        lo = max(0, line - 1 - ctx)
+        hi = min(len(lines), line + ctx)
+        return "".join(lines[lo:hi])[:4000]
+    except Exception:
+        return ""
+
+
+def _semgrep(repo_dir: str) -> list[dict]:
+    try:
+        sg = subprocess.run([SEMGREP, "--config", RULES, "--json", "--quiet", "--timeout", "60",
+                             "--max-target-bytes", "1000000", repo_dir],
+                            capture_output=True, timeout=1200)
+        results = json.loads(sg.stdout or "{}").get("results", [])
+    except Exception as e:
+        print(f"[semgrep FAIL] {e}", file=sys.stderr)
+        return []
+    out = []
+    for r in results:
+        cls = _cls_of(r.get("check_id", ""))
+        if not cls:
+            continue
+        out.append({"cls": cls, "file": os.path.relpath(r["path"], repo_dir),
+                    "line": r.get("start", {}).get("line", 0),
+                    "code": (r.get("extra", {}).get("lines", "") or "")[:4000], "gate": "semgrep"})
+    return out
+
+
+def _detect_langs(repo_dir: str) -> list[str]:
+    exts = {"python": (".py",), "javascript": (".js", ".jsx", ".ts", ".tsx")}
+    found = set()
+    for root, _, files in os.walk(repo_dir):
+        if "/.git" in root:
+            continue
+        for f in files:
+            for lang, es in exts.items():
+                if f.endswith(es):
+                    found.add(lang)
+        if len(found) == len(exts):
+            break
+    return list(found)
+
+
+def _codeql(repo_dir: str) -> list[dict]:
+    if not CODEQL_ENABLE:
+        return []
+    try:
+        import codeql_gate
+    except Exception as e:
+        print(f"[codeql import FAIL] {e}", file=sys.stderr)
+        return []
+    out = []
+    for lang in _detect_langs(repo_dir):
+        try:
+            cands = codeql_gate.codeql_scan(repo_dir, lang=lang)
+        except Exception as e:
+            print(f"[codeql {lang} FAIL] {e}", file=sys.stderr)
+            continue
+        for c in cands:
+            cls = c.get("cls")
+            if cls not in CLASSES:              # оставляем только маппированные в наши 17
+                continue
+            path = c.get("path", "")
+            abspath = path if os.path.isabs(path) else os.path.join(repo_dir, path)
+            line = c.get("line", 0)
+            out.append({"cls": cls, "file": os.path.relpath(abspath, repo_dir) if os.path.exists(abspath) else path,
+                        "line": line, "code": _read_snippet(abspath, line) or (c.get("taint_path") or ""),
+                        "gate": "codeql"})
+    return out
+
+
+def _gates(repo_dir: str) -> list[dict]:
+    """supply_gate + isolation_gate через run_all_gates.run (конфиг/зависимости, code=триаж-контекст)."""
+    try:
+        import run_all_gates
+        res = run_all_gates.run(repo_dir, use_registry=False, use_osv=False)
+    except Exception as e:
+        print(f"[gates FAIL] {e}", file=sys.stderr)
+        return []
+    out = []
+    for c in res.get("candidates", []):
+        cls = c.get("cls")
+        if cls not in CLASSES:
+            continue
+        out.append({"cls": cls, "file": c.get("file", ""), "line": c.get("line", 0),
+                    "code": (c.get("triage") or c.get("why") or "")[:4000], "gate": c.get("gate", "gate")})
+    return out
+
+
+def full_gate(repo_dir: str) -> list[dict]:
+    """Все гейты → дедуп по (cls,file,line) → cap. Semgrep приоритетнее (есть код-сниппет)."""
+    cands = _semgrep(repo_dir) + _codeql(repo_dir) + _gates(repo_dir)
+    seen, dedup = set(), []
+    for c in cands:
+        key = (c["cls"], c["file"], c["line"])
+        if key in seen:
+            continue
+        seen.add(key)
+        dedup.append(c)
+    return dedup[:MAX_PER_REPO]
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("repo_dir")
+    ap.add_argument("--json")
+    a = ap.parse_args()
+    cands = full_gate(a.repo_dir)
+    from collections import Counter
+    print(f"full_gate: {len(cands)} кандидатов · гейты {dict(Counter(c['gate'] for c in cands))} "
+          f"· классы {dict(Counter(c['cls'] for c in cands))}")
+    if a.json:
+        json.dump(cands, open(a.json, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
+if __name__ == "__main__":
+    main()

@@ -25,7 +25,6 @@ ADDONS = {
     "secrets": {"name": "Секрет-вахта",                    "price": 12000, "period": "mo", "icon": "🔑"},
     "autopr":  {"name": "Авто-PR с фиксом",                "price": 4000,  "period": "event", "icon": "🔧"},
     "brand":   {"name": "Отчёт под клиента",               "price": 20000, "period": "event", "icon": "📄"},
-    "human":   {"name": "Ручная проверка спорного",        "price": 150000,"period": "event", "icon": "👤"},
 }
 
 

@@ -53,8 +53,13 @@ def run(cmd):
 
 
 def build_db(src, lang, dbpath):
-    r = run([CODEQL, "database", "create", dbpath, "--language=" + lang,
-             "--source-root=" + src, "--overwrite"])
+    cmd = [CODEQL, "database", "create", dbpath, "--language=" + lang,
+           "--source-root=" + src, "--overwrite"]
+    if lang in ("javascript", "python", "ruby"):
+        cmd.append("--build-mode=none")     # интерпретируемые: прямая экстракция без autobuild
+    r = run(cmd)
+    if r.returncode != 0 and "--build-mode" in (r.stderr or ""):   # старый CLI без флага → ретрай
+        r = run([c for c in cmd if not c.startswith("--build-mode")])
     return r.returncode == 0, (r.stderr or r.stdout)[-800:]
 
 
