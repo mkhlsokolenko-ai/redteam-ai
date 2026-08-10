@@ -86,6 +86,7 @@ export default function App() {
   }, []);
 
   const logout = async () => { try { await api.logout(); } catch {} setUser(null); setScreen("landing"); };
+  const nav = (s) => (s === "logout" ? logout() : setScreen(s));   // AuthNav-навигация + выход
   const gotoAuth = () => setScreen(user ? "account" : "auth");
 
   // SPA-хиты аналитики на каждом экране воронки
@@ -132,7 +133,7 @@ export default function App() {
     );
   }
   if (screen === "account" && user) {
-    return <Cabinet user={user} go={setScreen} onLogout={logout} onHome={() => setScreen("landing")}
+    return <Cabinet user={user} go={nav} onLogout={logout} onHome={() => setScreen("landing")}
       onRepos={() => setScreen("repos")} onBilling={() => setScreen("billing")}
       onProfile={() => setScreen("profile")} onLedger={() => setScreen("ledger")}
       onBlackBox={() => setScreen("blackbox")}
@@ -140,29 +141,29 @@ export default function App() {
       onOpenScan={async id => { try { const r = await api.getScan(id); setCtx({ result: r }); setScreen("results"); } catch {} }} />;
   }
   if (screen === "billing" && user) {
-    return <Billing user={user} go={setScreen} onHome={() => setScreen("account")} />;
+    return <Billing user={user} go={nav} onHome={() => setScreen("account")} />;
   }
   if (screen === "profile" && user) {
-    return <Profile user={user} go={setScreen} onHome={() => setScreen("account")} onLogout={logout} onBilling={() => setScreen("billing")} />;
+    return <Profile user={user} go={nav} onHome={() => setScreen("account")} onLogout={logout} onBilling={() => setScreen("billing")} />;
   }
   if (screen === "ledger" && user) {
-    return <Ledger user={user} go={setScreen} onHome={() => setScreen("account")} onBilling={() => setScreen("billing")} />;
+    return <Ledger user={user} go={nav} onHome={() => setScreen("account")} onBilling={() => setScreen("billing")} />;
   }
   if (screen === "admin" && user && user.is_admin) {
-    return <Admin user={user} go={setScreen} />;
+    return <Admin user={user} go={nav} />;
   }
   if (screen === "monitor" && user && ctx.repoDetail) {
-    return <Monitor repo={ctx.repoDetail} user={user} go={setScreen} onBilling={() => setScreen("billing")}
+    return <Monitor repo={ctx.repoDetail} user={user} go={nav} onBilling={() => setScreen("billing")}
       onAccount={() => setScreen("account")} onBack={() => setScreen("repodetail")} />;
   }
   if (screen === "repos" && user) {
-    return <Repos user={user} go={setScreen} onHome={() => setScreen("account")}
+    return <Repos user={user} go={nav} onHome={() => setScreen("account")}
       onScanRepo={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx({ repo: url, tier, run: () => api.createScan(url, tier) }); setScreen("progress"); }}
       onOpenRepo={r => { setCtx(c => ({ ...c, repoDetail: r })); setScreen("repodetail"); }}
       onBlackBox={() => setScreen("blackbox")} />;
   }
   if (screen === "repodetail" && user && ctx.repoDetail) {
-    return <RepoDetail repo={ctx.repoDetail} user={user} go={setScreen} onBack={() => setScreen("repos")}
+    return <RepoDetail repo={ctx.repoDetail} user={user} go={nav} onBack={() => setScreen("repos")}
       onBilling={() => setScreen("billing")} onAccount={() => setScreen("account")}
       onMonitor={() => setScreen("monitor")}
       onRescan={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx(c => ({ ...c, repo: url, tier, run: () => api.createScan(url, tier) })); setScreen("progress"); }}
@@ -170,7 +171,7 @@ export default function App() {
       onOpenReport={r => { setCtx(c => ({ ...c, report: r })); setScreen("report"); }} />;
   }
   if (screen === "blackbox" && user) {
-    return <BlackBox user={user} go={setScreen} onHome={() => setScreen("account")} onBilling={() => setScreen("billing")} />;
+    return <BlackBox user={user} go={nav} onHome={() => setScreen("account")} onBilling={() => setScreen("billing")} />;
   }
 
   // landing (default)

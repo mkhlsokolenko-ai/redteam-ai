@@ -93,6 +93,14 @@ def send_topup_success(email: str, amount_kopecks: int, balance_kopecks: int) ->
     send(email, "Баланс пополнен · red-team.tech", html)
 
 
+def send_admin_otp(email: str, code: str) -> None:
+    html = _wrap("Код входа в админ-панель",
+                 f"Одноразовый код для входа в админ-панель red-team.tech:<br><br>"
+                 f"<b style='color:#fff;font-size:28px;letter-spacing:4px;font-family:monospace'>{code}</b><br><br>"
+                 f"Действует 10 минут, один раз. Если это не ты — просто проигнорируй письмо и смени доступы.")
+    send(email, "Код входа в админку · red-team.tech", html)
+
+
 def send_low_balance(email: str, balance_kopecks: int) -> None:
     html = _wrap("Баланс на исходе",
                  f"На счёте осталось <b style='color:#fff'>{balance_kopecks/100:.0f} ₽</b>. "

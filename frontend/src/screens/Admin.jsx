@@ -26,15 +26,33 @@ export default function Admin({ user, go }) {
   const [form, setForm] = React.useState({ title: "", body: "", tag: "", published: true });
   const [costs, setCosts] = React.useState([]);
   const [cform, setCform] = React.useState({ name: "", amount: "", period: "month", category: "server" });
+  const [admins, setAdmins] = React.useState([]);
+  const [gated, setGated] = React.useState(true);       // нужна 2FA
+  const [otp, setOtp] = React.useState({ email: user?.email || "", code: "", sent: false });
   const [msg, setMsg] = React.useState("");
   const [err, setErr] = React.useState("");
 
   const load = async () => {
-    try { setM(await api.adminMetrics()); } catch (e) { setErr(e.status === 403 ? "Доступ только для админа" : (e.message || "Ошибка")); }
+    try { setM(await api.adminMetrics()); setGated(false); }
+    catch (e) { if (e.status === 403) { setGated(true); return; } setErr(e.message || "Ошибка"); }
     try { setUsers(await api.adminUsers()); } catch {}
     try { setNews(await api.adminNews()); } catch {}
     try { setCosts(await api.adminCosts()); } catch {}
+    try { setAdmins(await api.adminList()); } catch {}
   };
+
+  const sendCode = async () => {
+    setErr(""); setMsg("");
+    try { await api.admin2faRequest(otp.email); setOtp(o => ({ ...o, sent: true })); setMsg("Код отправлен на почту"); }
+    catch (e) { setErr(e.message || "Ошибка"); }
+  };
+  const verifyCode = async () => {
+    setErr("");
+    try { await api.admin2faVerify(otp.email, otp.code); setOtp(o => ({ ...o, code: "" })); load(); }
+    catch (e) { setErr(e.message || "Неверный код"); }
+  };
+  const addAdmin = async (email) => { try { await api.addAdmin(email); setAdmins(await api.adminList()); } catch (e) { setErr(e.message || "Ошибка"); } };
+  const delAdmin = async (id) => { try { await api.removeAdmin(id); setAdmins(await api.adminList()); } catch (e) { setErr(e.message || "Ошибка"); } };
 
   const addCost = async () => {
     setErr(""); setMsg("");
@@ -70,10 +88,37 @@ export default function Admin({ user, go }) {
   return (
     <div>
       <AuthNav go={go} active="admin" user={user} />
+      {gated ? (
+        <div style={{ maxWidth: 420, margin: "60px auto", padding: "0 24px", animation: "rt-up 0.4s ease-out" }}>
+          <Card pad={28}>
+            <h2 style={{ font: "510 18px var(--font-ui)", margin: "0 0 6px" }}>Вход в админ-панель</h2>
+            <p style={{ font: "12.5px/1.5 var(--font-ui)", color: "var(--text-2)", margin: "0 0 18px" }}>
+              Двухфакторный вход: одноразовый код придёт на почту администратора.</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <input value={otp.email} onChange={e => setOtp(o => ({ ...o, email: e.target.value }))} placeholder="admin@email" style={inp} />
+              {!otp.sent ? (
+                <Button onClick={sendCode}>Отправить код</Button>
+              ) : (
+                <>
+                  <input value={otp.code} onChange={e => setOtp(o => ({ ...o, code: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
+                    onKeyDown={e => e.key === "Enter" && verifyCode()} placeholder="код из письма"
+                    style={{ ...inp, textAlign: "center", letterSpacing: "6px", font: "510 20px var(--font-mono)" }} />
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <Button onClick={verifyCode}>Войти</Button>
+                    <Button variant="secondary" onClick={sendCode}>Выслать снова</Button>
+                  </div>
+                </>
+              )}
+              {msg ? <div style={{ color: "var(--confirm)", font: "12.5px var(--font-mono)" }}>✓ {msg}</div> : null}
+              {err ? <div style={{ color: "var(--sev-critical)", font: "12.5px var(--font-ui)" }}>{err}</div> : null}
+            </div>
+          </Card>
+        </div>
+      ) : (
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 18 }}>
           <h2 style={{ font: "510 24px var(--font-ui)", margin: 0, flex: 1 }}>Админ-дашборд</h2>
-          {[["metrics", "Метрики"], ["costs", "Затраты"], ["users", "Юзеры"], ["news", "Новости"]].map(([k, l]) =>
+          {[["metrics", "Метрики"], ["costs", "Затраты"], ["users", "Юзеры"], ["news", "Новости"], ["admins", "Админы"]].map(([k, l]) =>
             <UI.Chip key={k} active={tab === k} onClick={() => setTab(k)}>{l}</UI.Chip>)}
         </div>
         {err ? <div style={{ color: "var(--sev-critical)", font: "13px var(--font-ui)", marginBottom: 14 }}>{err}</div> : null}
@@ -114,7 +159,7 @@ export default function Admin({ user, go }) {
                 <div style={{ display: "flex", gap: 10 }}>
                   <input value={cform.amount} onChange={e => setCform(f => ({ ...f, amount: e.target.value.replace(/[^\d.,]/g, "") }))} placeholder="Сумма ₽" style={{ ...inp, flex: 1 }} />
                   <select value={cform.period} onChange={e => setCform(f => ({ ...f, period: e.target.value }))} style={{ ...inp, width: 130 }}>
-                    <option value="month">в месяц</option><option value="once">разово</option>
+                    <option value="month">в месяц</option><option value="hour">в час</option><option value="once">разово</option>
                   </select>
                 </div>
                 <select value={cform.category} onChange={e => setCform(f => ({ ...f, category: e.target.value }))} style={inp}>
@@ -131,15 +176,20 @@ export default function Admin({ user, go }) {
               {m ? (
                 <Card pad={0}>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)" }}>
-                    {[["Доход / мес", rub(m.money.income_month_kopecks), "var(--confirm)"],
-                      ["Расход / мес", rub(m.money.outcome_month_kopecks), "var(--text-1)"],
-                      ["Профит / мес", rub(m.money.profit_month_kopecks), m.money.profit_month_kopecks >= 0 ? "var(--confirm)" : "var(--sev-critical)"]].map(([l, v, c], i) => (
+                    {[["Доход / день", m.money.income_day_kopecks, m.money.income_month_kopecks, "var(--confirm)"],
+                      ["Расход / день", m.money.outcome_day_kopecks, m.money.outcome_month_kopecks, "var(--text-1)"],
+                      ["Профит / день", m.money.profit_day_kopecks, m.money.profit_month_kopecks,
+                        m.money.profit_day_kopecks >= 0 ? "var(--confirm)" : "var(--sev-critical)"]].map(([l, d, mo, c], i) => (
                       <div key={l} style={{ padding: "18px 20px", borderLeft: i ? "1px solid var(--border-1)" : "none" }}>
                         <Caps>{l}</Caps>
-                        <div style={{ font: "400 24px var(--font-mono)", color: c, marginTop: 8 }}>{v}</div>
+                        <div style={{ font: "400 24px var(--font-mono)", color: c, marginTop: 8 }}>{rub(d)}</div>
+                        <div style={{ font: "11.5px var(--font-mono)", color: "var(--text-3)", marginTop: 4 }}>в месяц {rub(mo)}</div>
                       </div>
                     ))}
                   </div>
+                  <div style={{ padding: "10px 20px", borderTop: "1px solid var(--border-1)", font: "11px/1.5 var(--font-ui)", color: "var(--text-3)" }}>
+                    Приведено к дню: помесячные ÷ дней в текущем месяце, почасовые × 24 (always-on). Разовые не входят в день.
+                    {m.money.costs_once_kopecks ? ` Разовые: ${rub(m.money.costs_once_kopecks)}.` : ""}</div>
                 </Card>
               ) : null}
               <Card pad={0}>
@@ -219,7 +269,38 @@ export default function Admin({ user, go }) {
             </Card>
           </div>
         ) : null}
+
+        {tab === "admins" ? (
+          <Card pad={0} style={{ maxWidth: 560 }}>
+            <div style={{ padding: "16px 18px", display: "flex", alignItems: "center", gap: 10 }}>
+              <Caps style={{ flex: 1 }}>Администраторы (доступ по 2FA)</Caps>
+              <AddAdmin onAdd={addAdmin} />
+            </div>
+            {admins.map((a, i) => (
+              <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 18px", borderTop: "1px solid var(--border-1)" }}>
+                <span style={{ flex: 1, font: "13px var(--font-mono)", color: "var(--text-1)" }}>{a.email}</span>
+                <span style={{ font: "11px var(--font-mono)", color: "var(--text-3)" }}>{fmtDate(a.created_at)}</span>
+                <a href="#" onClick={e => { e.preventDefault(); delAdmin(a.id); }} style={{ font: "12px var(--font-ui)", color: "var(--sev-critical)" }}>удалить</a>
+              </div>
+            ))}
+            <div style={{ padding: "12px 18px", borderTop: "1px solid var(--border-1)", font: "11.5px/1.5 var(--font-ui)", color: "var(--text-3)" }}>
+              Каждый вход в админку — через одноразовый код на почту. Удаление почты мгновенно отзывает доступ.</div>
+          </Card>
+        ) : null}
       </div>
+      )}
     </div>
+  );
+}
+
+function AddAdmin({ onAdd }) {
+  const [v, setV] = React.useState("");
+  return (
+    <span style={{ display: "flex", gap: 6 }}>
+      <input value={v} onChange={e => setV(e.target.value)} placeholder="admin@email"
+        style={{ background: "var(--bg-inset)", border: "1px solid var(--border-2)", borderRadius: "var(--radius-s)",
+          padding: "6px 10px", color: "var(--text-1)", font: "12.5px var(--font-mono)", outline: "none", width: 180 }} />
+      <UI.Button size="sm" onClick={() => { if (v.includes("@")) { onAdd(v.trim()); setV(""); } }}>Добавить</UI.Button>
+    </span>
   );
 }

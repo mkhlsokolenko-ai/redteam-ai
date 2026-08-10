@@ -171,6 +171,8 @@ UI.AuthNav = ({ go, active, user }) => {
             font: "12.5px var(--font-mono)", color: "var(--text-2)", whiteSpace: "nowrap" }}>
           баланс <span style={{ color: "var(--text-1)" }}>{rub(user?.balance_kopecks || 0)}</span></button>
         <UI.Button variant="secondary" size="sm" onClick={() => go("account")}>Новый скан</UI.Button>
+        <UI.Button size="sm" onClick={() => go("logout")}
+          style={{ background: "var(--accent)", color: "#fff", border: "1px solid transparent" }}>Выйти</UI.Button>
       </div>
     </div>
   );

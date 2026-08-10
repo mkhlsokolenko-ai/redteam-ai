@@ -2,18 +2,128 @@
 
 Все /admin/* — под require_admin (email в settings.admin_emails). Публичный GET /news — для лендинга.
 """
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+import hashlib
+import secrets
+from datetime import timedelta
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
-from .auth import require_admin
+from .auth import SESSION_COOKIE, current_user, is_admin_email, require_admin
 from .config import settings
 from .db import get_db
-from .models import BillingLedger, CostItem, Finding, News, Scan, User, utcnow
+from .models import (AdminEmail, AdminOtp, BillingLedger, CostItem, Finding, News,
+                     Scan, Session, User, utcnow)
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+gate = APIRouter(prefix="/admin/2fa", tags=["admin-2fa"])   # БЕЗ require_admin — это вход в админку
 public = APIRouter(tags=["news"])
+
+
+def _seed_admins(db: DbSession) -> None:
+    """Бутстрап: если таблица admin_emails пуста — заносим settings.admin_emails (owner)."""
+    if db.scalar(select(func.count(AdminEmail.id))) == 0:
+        for e in {x.strip().lower() for x in settings.admin_emails.split(",") if x.strip()}:
+            db.add(AdminEmail(email=e))
+        db.commit()
+
+
+# ── 2FA-вход в админку (OTP на admin-email) ──────────────────────────────────
+class OtpRequest(BaseModel):
+    email: EmailStr
+
+
+class OtpVerify(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=4, max_length=8)
+
+
+def _hash(code: str) -> str:
+    return hashlib.sha256(code.encode()).hexdigest()
+
+
+@gate.post("/request")
+def otp_request(body: OtpRequest, user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    """Запросить OTP на admin-email. Всегда 200 (не раскрываем, админ ли email). Код — только на почту."""
+    _seed_admins(db)
+    email = body.email.lower()
+    if is_admin_email(db, email):
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        db.add(AdminOtp(email=email, code_hash=_hash(code), expires_at=utcnow() + timedelta(minutes=10)))
+        db.commit()
+        from . import emails
+        try: emails.send_admin_otp(email, code)
+        except Exception: pass
+        if not settings.email_enabled:
+            print(f"[admin-otp] {email} -> {code}")     # dev/нет почты
+        resp = {"ok": True, "message": "Если email — администратора, код отправлен на почту"}
+        if not settings.is_prod:
+            resp["dev_code"] = code                     # только dev — для тестов
+        return resp
+    return {"ok": True, "message": "Если email — администратора, код отправлен на почту"}
+
+
+@gate.post("/verify")
+def otp_verify(body: OtpVerify, rt_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+               user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    """Проверить OTP → пометить ТЕКУЩУЮ сессию как admin-verified (2FA пройдена)."""
+    email = body.email.lower()
+    if not is_admin_email(db, email):
+        raise HTTPException(status_code=403, detail="Email не в списке администраторов")
+    otp = db.scalar(select(AdminOtp).where(AdminOtp.email == email, AdminOtp.used_at.is_(None))
+                    .order_by(AdminOtp.id.desc()))
+    if otp is None or otp.expires_at < utcnow():
+        raise HTTPException(status_code=400, detail="Код не запрошен или истёк")
+    if otp.attempts >= 5:
+        raise HTTPException(status_code=429, detail="Слишком много попыток — запроси новый код")
+    otp.attempts += 1
+    if _hash(body.code.strip()) != otp.code_hash:
+        db.commit()
+        raise HTTPException(status_code=400, detail="Неверный код")
+    otp.used_at = utcnow()
+    sess = db.get(Session, rt_session) if rt_session else None
+    if sess is None:
+        raise HTTPException(status_code=401, detail="Нет сессии")
+    sess.admin_verified_at = utcnow()
+    sess.admin_verified_email = email
+    db.commit()
+    return {"ok": True, "admin_verified": True}
+
+
+# ── Управление админ-почтами ─────────────────────────────────────────────────
+class AdminEmailIn(BaseModel):
+    email: EmailStr
+
+
+@router.get("/admins")
+def list_admins(db: DbSession = Depends(get_db)):
+    _seed_admins(db)
+    rows = db.scalars(select(AdminEmail).order_by(AdminEmail.id)).all()
+    return [{"id": a.id, "email": a.email, "created_at": a.created_at.isoformat() if a.created_at else None} for a in rows]
+
+
+@router.post("/admins")
+def add_admin(body: AdminEmailIn, db: DbSession = Depends(get_db)):
+    email = body.email.lower()
+    if db.scalar(select(AdminEmail).where(AdminEmail.email == email)):
+        return {"ok": True, "already": True}
+    db.add(AdminEmail(email=email)); db.commit()
+    return {"ok": True, "email": email}
+
+
+@router.delete("/admins/{admin_id}")
+def remove_admin(admin_id: int, sess: Session = Depends(require_admin), db: DbSession = Depends(get_db)):
+    a = db.get(AdminEmail, admin_id)
+    if a is None:
+        raise HTTPException(status_code=404, detail="Не найдено")
+    if db.scalar(select(func.count(AdminEmail.id))) <= 1:
+        raise HTTPException(status_code=400, detail="Нельзя удалить последнего администратора")
+    if a.email == sess.admin_verified_email:
+        raise HTTPException(status_code=400, detail="Нельзя удалить себя (текущего админа)")
+    db.delete(a); db.commit()
+    return {"ok": True}
 
 
 @router.get("/metrics")
@@ -35,11 +145,20 @@ def metrics(db: DbSession = Depends(get_db)):
     income_month = int(db.scalar(select(func.coalesce(func.sum(BillingLedger.delta_kopecks), 0))
                                  .where(BillingLedger.reason == "topup", BillingLedger.delta_kopecks > 0,
                                         BillingLedger.created_at >= month_start)) or 0)
-    # расход из статей затрат (задаются в админке)
-    outcome_month = int(db.scalar(select(func.coalesce(func.sum(CostItem.amount_kopecks), 0))
-                                  .where(CostItem.active.is_(True), CostItem.period == "month")) or 0)
+    # расход из статей затрат (задаются в админке), приведённый к ЕДИНОМУ ЗНАМЕНАТЕЛЮ — за день.
+    import calendar
+    now = utcnow()
+    days_in_month = calendar.monthrange(now.year, now.month)[1]      # по внутренним часам системы
+    sum_month = int(db.scalar(select(func.coalesce(func.sum(CostItem.amount_kopecks), 0))
+                              .where(CostItem.active.is_(True), CostItem.period == "month")) or 0)
+    sum_hour = int(db.scalar(select(func.coalesce(func.sum(CostItem.amount_kopecks), 0))
+                             .where(CostItem.active.is_(True), CostItem.period == "hour")) or 0)   # ставка ₽/час
     costs_once = int(db.scalar(select(func.coalesce(func.sum(CostItem.amount_kopecks), 0))
                                .where(CostItem.active.is_(True), CostItem.period == "once")) or 0)
+    # помесячные → /дней в месяце; почасовые → ×24 (always-on ресурс, напр. GPU) → руб/день
+    outcome_day = round(sum_month / days_in_month + sum_hour * 24)
+    outcome_month = round(outcome_day * days_in_month)              # месячный эквивалент (вкл. почасовые)
+    income_day = round(income_month / now.day) if now.day else income_month   # средний доход/день в этом месяце
     # воронка: зарегистрировались → сканировали → платили
     scanned_users = db.scalar(select(func.count(func.distinct(Scan.user_id)))) or 0
     paid_users = db.scalar(select(func.count(func.distinct(BillingLedger.user_id)))
@@ -52,8 +171,10 @@ def metrics(db: DbSession = Depends(get_db)):
         "scans": {"total": scans, "done": scans_done, "lines_analyzed": lines, "findings": findings},
         "money": {"revenue_total_kopecks": revenue, "spent_by_users_kopecks": spent,
                   "balance_total_kopecks": balance_total,
-                  "income_month_kopecks": income_month, "outcome_month_kopecks": outcome_month,
-                  "profit_month_kopecks": income_month - outcome_month, "costs_once_kopecks": costs_once},
+                  "income_month_kopecks": income_month, "income_day_kopecks": income_day,
+                  "outcome_month_kopecks": outcome_month, "outcome_day_kopecks": outcome_day,
+                  "profit_month_kopecks": income_month - outcome_month,
+                  "profit_day_kopecks": income_day - outcome_day, "costs_once_kopecks": costs_once},
     }
 
 
@@ -79,8 +200,8 @@ def list_costs(db: DbSession = Depends(get_db)):
 
 @router.post("/costs")
 def create_cost(body: CostIn, db: DbSession = Depends(get_db)):
-    if body.period not in ("month", "once"):
-        raise HTTPException(status_code=422, detail="period: month | once")
+    if body.period not in ("month", "once", "hour"):
+        raise HTTPException(status_code=422, detail="period: month | once | hour")
     c = CostItem(name=body.name.strip(), amount_kopecks=body.amount_kopecks, period=body.period,
                  category=(body.category or "").strip() or None, active=body.active)
     db.add(c); db.commit(); db.refresh(c)

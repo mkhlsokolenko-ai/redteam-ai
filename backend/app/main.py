@@ -31,6 +31,7 @@ app.include_router(yandex.router)
 app.include_router(repos.router)
 app.include_router(stats.router)
 app.include_router(admin.router)
+app.include_router(admin.gate)
 app.include_router(admin.public)
 
 

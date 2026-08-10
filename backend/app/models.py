@@ -51,6 +51,28 @@ class Session(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     ua: Mapped[str | None] = mapped_column(String(256), nullable=True)
     ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    admin_verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)     # 2FA админки пройдена
+    admin_verified_email: Mapped[str | None] = mapped_column(String(320), nullable=True)    # какой admin-email подтверждён
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AdminEmail(Base):
+    """Разрешённые почты администраторов (2FA-доступ к админке)."""
+    __tablename__ = "admin_emails"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AdminOtp(Base):
+    """Одноразовый код на admin-email (2FA). Код хранится ХЭШЕМ, ограничен по времени и попыткам."""
+    __tablename__ = "admin_otps"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 

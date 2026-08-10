@@ -108,11 +108,35 @@ def current_user(
     return db.get(User, sess.user_id)
 
 
-def require_admin(user: User = Depends(current_user)) -> User:
-    """Зависимость: только админ (email в settings.admin_emails или role=admin). Иначе 403."""
-    if not (settings.is_admin(user.email) or user.role == "admin"):
-        raise HTTPException(status_code=403, detail="Только для администратора")
-    return user
+ADMIN_2FA_TTL_HOURS = 12
+
+
+def is_admin_email(db: DbSession, email: str | None) -> bool:
+    """Email в таблице admin_emails ИЛИ (бутстрап) в settings.admin_emails."""
+    if not email:
+        return False
+    from .models import AdminEmail
+    e = email.lower()
+    if db.scalar(select(AdminEmail).where(AdminEmail.email == e)):
+        return True
+    return settings.is_admin(e)     # бутстрап пока таблица пустая
+
+
+def require_admin(rt_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+                  db: DbSession = Depends(get_db)) -> Session:
+    """Зависимость: доступ к админке ТОЛЬКО после 2FA (OTP на admin-email), не старше TTL,
+    и подтверждённый email всё ещё в списке админов (удаление email мгновенно отзывает доступ)."""
+    if not rt_session:
+        raise HTTPException(status_code=401, detail="Не авторизован")
+    sess = db.get(Session, rt_session)
+    if sess is None or sess.expires_at < utcnow():
+        raise HTTPException(status_code=401, detail="Сессия истекла")
+    ok = (sess.admin_verified_at is not None
+          and sess.admin_verified_at >= utcnow() - timedelta(hours=ADMIN_2FA_TTL_HOURS)
+          and is_admin_email(db, sess.admin_verified_email))
+    if not ok:
+        raise HTTPException(status_code=403, detail="Требуется 2FA администратора")
+    return sess
 
 
 @router.post("/logout")
@@ -129,10 +153,15 @@ def logout(response: Response,
 
 
 @router.get("/me")
-def me(user: User = Depends(current_user)):
+def me(rt_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+       user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    sess = db.get(Session, rt_session) if rt_session else None
+    admin_2fa = bool(sess and sess.admin_verified_at
+                     and sess.admin_verified_at >= utcnow() - timedelta(hours=ADMIN_2FA_TTL_HOURS)
+                     and is_admin_email(db, sess.admin_verified_email))
     return {"id": user.id, "email": user.email, "phone": user.phone,
             "balance_kopecks": user.balance_kopecks, "email_verified": user.email_verified,
             "github_login": user.github_login, "role": user.role,
-            "is_admin": settings.is_admin(user.email) or user.role == "admin",
+            "is_admin": is_admin_email(db, user.email), "admin_2fa": admin_2fa,
             "pdn_consent_at": user.pdn_consent_at.isoformat() if user.pdn_consent_at else None,
             "created_at": user.created_at.isoformat() if user.created_at else None}
