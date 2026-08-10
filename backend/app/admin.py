@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session as DbSession
 from .auth import require_admin
 from .config import settings
 from .db import get_db
-from .models import BillingLedger, Finding, News, Scan, User, utcnow
+from .models import BillingLedger, CostItem, Finding, News, Scan, User, utcnow
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 public = APIRouter(tags=["news"])
@@ -30,6 +30,16 @@ def metrics(db: DbSession = Depends(get_db)):
                             .where(BillingLedger.reason == "topup", BillingLedger.delta_kopecks > 0)) or 0)
     spent = int(db.scalar(select(func.coalesce(func.sum(-BillingLedger.delta_kopecks), 0))
                           .where(BillingLedger.delta_kopecks < 0)) or 0)
+    # доход за текущий месяц (пополнения с начала месяца)
+    month_start = utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    income_month = int(db.scalar(select(func.coalesce(func.sum(BillingLedger.delta_kopecks), 0))
+                                 .where(BillingLedger.reason == "topup", BillingLedger.delta_kopecks > 0,
+                                        BillingLedger.created_at >= month_start)) or 0)
+    # расход из статей затрат (задаются в админке)
+    outcome_month = int(db.scalar(select(func.coalesce(func.sum(CostItem.amount_kopecks), 0))
+                                  .where(CostItem.active.is_(True), CostItem.period == "month")) or 0)
+    costs_once = int(db.scalar(select(func.coalesce(func.sum(CostItem.amount_kopecks), 0))
+                               .where(CostItem.active.is_(True), CostItem.period == "once")) or 0)
     # воронка: зарегистрировались → сканировали → платили
     scanned_users = db.scalar(select(func.count(func.distinct(Scan.user_id)))) or 0
     paid_users = db.scalar(select(func.count(func.distinct(BillingLedger.user_id)))
@@ -40,10 +50,61 @@ def metrics(db: DbSession = Depends(get_db)):
                    "conv_scan_pct": round(scanned_users / users * 100, 1) if users else 0,
                    "conv_pay_pct": round(paid_users / users * 100, 1) if users else 0},
         "scans": {"total": scans, "done": scans_done, "lines_analyzed": lines, "findings": findings},
-        "money": {"revenue_kopecks": revenue, "spent_kopecks": spent, "balance_total_kopecks": balance_total,
-                  "infra_month_kopecks": settings.infra_cost_month_kopecks,
-                  "gross_kopecks": revenue - settings.infra_cost_month_kopecks},
+        "money": {"revenue_total_kopecks": revenue, "spent_by_users_kopecks": spent,
+                  "balance_total_kopecks": balance_total,
+                  "income_month_kopecks": income_month, "outcome_month_kopecks": outcome_month,
+                  "profit_month_kopecks": income_month - outcome_month, "costs_once_kopecks": costs_once},
     }
+
+
+# ── Статьи затрат (P&L) ──────────────────────────────────────────────────────
+class CostIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    amount_kopecks: int = Field(ge=0, le=100_000_000_00)
+    period: str = "month"       # month | once
+    category: str | None = None
+    active: bool = True
+
+
+def _cost_dict(c: CostItem) -> dict:
+    return {"id": c.id, "name": c.name, "amount_kopecks": c.amount_kopecks, "period": c.period,
+            "category": c.category, "active": c.active}
+
+
+@router.get("/costs")
+def list_costs(db: DbSession = Depends(get_db)):
+    rows = db.scalars(select(CostItem).order_by(CostItem.id.desc())).all()
+    return [_cost_dict(c) for c in rows]
+
+
+@router.post("/costs")
+def create_cost(body: CostIn, db: DbSession = Depends(get_db)):
+    if body.period not in ("month", "once"):
+        raise HTTPException(status_code=422, detail="period: month | once")
+    c = CostItem(name=body.name.strip(), amount_kopecks=body.amount_kopecks, period=body.period,
+                 category=(body.category or "").strip() or None, active=body.active)
+    db.add(c); db.commit(); db.refresh(c)
+    return _cost_dict(c)
+
+
+@router.patch("/costs/{cost_id}")
+def update_cost(cost_id: int, body: CostIn, db: DbSession = Depends(get_db)):
+    c = db.get(CostItem, cost_id)
+    if c is None:
+        raise HTTPException(status_code=404, detail="Статья не найдена")
+    c.name, c.amount_kopecks, c.period = body.name.strip(), body.amount_kopecks, body.period
+    c.category = (body.category or "").strip() or None
+    c.active = body.active
+    db.commit(); db.refresh(c)
+    return _cost_dict(c)
+
+
+@router.delete("/costs/{cost_id}")
+def delete_cost(cost_id: int, db: DbSession = Depends(get_db)):
+    c = db.get(CostItem, cost_id)
+    if c is not None:
+        db.delete(c); db.commit()
+    return {"ok": True}
 
 
 @router.get("/users")

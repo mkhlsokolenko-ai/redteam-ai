@@ -24,6 +24,8 @@ export default function Admin({ user, go }) {
   const [news, setNews] = React.useState([]);
   const [tab, setTab] = React.useState("metrics");
   const [form, setForm] = React.useState({ title: "", body: "", tag: "", published: true });
+  const [costs, setCosts] = React.useState([]);
+  const [cform, setCform] = React.useState({ name: "", amount: "", period: "month", category: "server" });
   const [msg, setMsg] = React.useState("");
   const [err, setErr] = React.useState("");
 
@@ -31,7 +33,22 @@ export default function Admin({ user, go }) {
     try { setM(await api.adminMetrics()); } catch (e) { setErr(e.status === 403 ? "Доступ только для админа" : (e.message || "Ошибка")); }
     try { setUsers(await api.adminUsers()); } catch {}
     try { setNews(await api.adminNews()); } catch {}
+    try { setCosts(await api.adminCosts()); } catch {}
   };
+
+  const addCost = async () => {
+    setErr(""); setMsg("");
+    const amt = Math.round(parseFloat(String(cform.amount).replace(",", ".")) * 100);
+    if (!cform.name.trim() || !amt || amt < 0) { setErr("Название и сумма обязательны"); return; }
+    try {
+      if (cform.id) await api.updateCost(cform.id, { name: cform.name, amount_kopecks: amt, period: cform.period, category: cform.category, active: true });
+      else await api.createCost({ name: cform.name, amount_kopecks: amt, period: cform.period, category: cform.category, active: true });
+      setCform({ name: "", amount: "", period: "month", category: "server" });
+      setCosts(await api.adminCosts()); setM(await api.adminMetrics());
+    } catch (e) { setErr(e.message || "Ошибка"); }
+  };
+  const editCost = (c) => setCform({ id: c.id, name: c.name, amount: (c.amount_kopecks / 100).toString(), period: c.period, category: c.category || "other" });
+  const delCost = async (id) => { try { await api.deleteCost(id); setCosts(await api.adminCosts()); setM(await api.adminMetrics()); } catch {} };
   React.useEffect(() => { load(); }, []);
 
   const publish = async () => {
@@ -56,7 +73,7 @@ export default function Admin({ user, go }) {
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 18 }}>
           <h2 style={{ font: "510 24px var(--font-ui)", margin: 0, flex: 1 }}>Админ-дашборд</h2>
-          {[["metrics", "Метрики"], ["users", "Юзеры"], ["news", "Новости"]].map(([k, l]) =>
+          {[["metrics", "Метрики"], ["costs", "Затраты"], ["users", "Юзеры"], ["news", "Новости"]].map(([k, l]) =>
             <UI.Chip key={k} active={tab === k} onClick={() => setTab(k)}>{l}</UI.Chip>)}
         </div>
         {err ? <div style={{ color: "var(--sev-critical)", font: "13px var(--font-ui)", marginBottom: 14 }}>{err}</div> : null}
@@ -71,10 +88,10 @@ export default function Admin({ user, go }) {
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
               <Stat label="Строк проверено" value={(m.scans.lines_analyzed).toLocaleString("ru-RU")} />
-              <Stat label="Выручка" value={rub(m.money.revenue_kopecks)} color="var(--confirm)" />
-              <Stat label="Списано юзерами" value={rub(m.money.spent_kopecks)} />
-              <Stat label="Инфра/мес" value={rub(m.money.infra_month_kopecks)} sub={`gross ${rub(m.money.gross_kopecks)}`}
-                color={m.money.gross_kopecks >= 0 ? "var(--confirm)" : "var(--sev-high)"} />
+              <Stat label="Доход / мес" value={rub(m.money.income_month_kopecks)} sub={`выручка всего ${rub(m.money.revenue_total_kopecks)}`} color="var(--confirm)" />
+              <Stat label="Расход / мес" value={rub(m.money.outcome_month_kopecks)} sub="из статей затрат →" />
+              <Stat label="Профит / мес" value={rub(m.money.profit_month_kopecks)} sub={m.money.costs_once_kopecks ? `разовые ${rub(m.money.costs_once_kopecks)}` : ""}
+                color={m.money.profit_month_kopecks >= 0 ? "var(--confirm)" : "var(--sev-high)"} />
             </div>
             <Card pad={18}>
               <Caps style={{ marginBottom: 10 }}>Воронка</Caps>
@@ -83,8 +100,64 @@ export default function Admin({ user, go }) {
                 Сканировали <b style={{ color: "var(--text-1)" }}>{m.funnel.scanned}</b> ({m.funnel.conv_scan_pct}%) →
                 Оплатили <b style={{ color: "var(--confirm)" }}>{m.funnel.paid}</b> ({m.funnel.conv_pay_pct}%)</div>
               <div style={{ font: "11.5px var(--font-ui)", color: "var(--text-3)", marginTop: 8 }}>
-                Баланс всех юзеров на счету: {rub(m.money.balance_total_kopecks)} · инфра-затраты задаются в .env (INFRA_COST_MONTH_KOPECKS).</div>
+                Баланс всех юзеров на счету: {rub(m.money.balance_total_kopecks)} · затраты и профит — во вкладке «Затраты».</div>
             </Card>
+          </div>
+        ) : null}
+
+        {tab === "costs" ? (
+          <div style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: 20, alignItems: "start" }}>
+            <Card pad={20}>
+              <Caps style={{ marginBottom: 12 }}>{cform.id ? "Изменить статью" : "Добавить статью затрат"}</Caps>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <input value={cform.name} onChange={e => setCform(f => ({ ...f, name: e.target.value }))} placeholder="Название (напр. Аренда GPU qudata)" style={inp} />
+                <div style={{ display: "flex", gap: 10 }}>
+                  <input value={cform.amount} onChange={e => setCform(f => ({ ...f, amount: e.target.value.replace(/[^\d.,]/g, "") }))} placeholder="Сумма ₽" style={{ ...inp, flex: 1 }} />
+                  <select value={cform.period} onChange={e => setCform(f => ({ ...f, period: e.target.value }))} style={{ ...inp, width: 130 }}>
+                    <option value="month">в месяц</option><option value="once">разово</option>
+                  </select>
+                </div>
+                <select value={cform.category} onChange={e => setCform(f => ({ ...f, category: e.target.value }))} style={inp}>
+                  {["server", "gpu", "domain", "email", "payment", "other"].map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <Button onClick={addCost}>{cform.id ? "Сохранить" : "Добавить"}</Button>
+                  {cform.id ? <Button variant="secondary" onClick={() => setCform({ name: "", amount: "", period: "month", category: "server" })}>Новая</Button> : null}
+                </div>
+              </div>
+            </Card>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              {m ? (
+                <Card pad={0}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)" }}>
+                    {[["Доход / мес", rub(m.money.income_month_kopecks), "var(--confirm)"],
+                      ["Расход / мес", rub(m.money.outcome_month_kopecks), "var(--text-1)"],
+                      ["Профит / мес", rub(m.money.profit_month_kopecks), m.money.profit_month_kopecks >= 0 ? "var(--confirm)" : "var(--sev-critical)"]].map(([l, v, c], i) => (
+                      <div key={l} style={{ padding: "18px 20px", borderLeft: i ? "1px solid var(--border-1)" : "none" }}>
+                        <Caps>{l}</Caps>
+                        <div style={{ font: "400 24px var(--font-mono)", color: c, marginTop: 8 }}>{v}</div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              ) : null}
+              <Card pad={0}>
+                <div style={{ padding: "14px 18px" }}><Caps>Статьи затрат</Caps></div>
+                {costs.map((c, i) => (
+                  <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 18px", borderTop: "1px solid var(--border-1)" }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ font: "13px var(--font-ui)", color: "var(--text-1)" }}>{c.name}</span>
+                      <span style={{ font: "11px var(--font-mono)", color: "var(--text-3)", marginLeft: 8 }}>{c.category} · {c.period === "month" ? "мес" : "разово"}</span>
+                    </div>
+                    <span style={{ font: "13px var(--font-mono)", color: "var(--text-1)" }}>{rub(c.amount_kopecks)}</span>
+                    <a href="#" onClick={e => { e.preventDefault(); editCost(c); }} style={{ font: "12px var(--font-ui)", color: "var(--text-2)" }}>изм.</a>
+                    <a href="#" onClick={e => { e.preventDefault(); delCost(c.id); }} style={{ font: "12px var(--font-ui)", color: "var(--sev-critical)" }}>удл.</a>
+                  </div>
+                ))}
+                {!costs.length ? <div style={{ padding: "20px 18px", color: "var(--text-3)", font: "13px var(--font-ui)", borderTop: "1px solid var(--border-1)" }}>Статей нет — добавь слева (сервер, GPU, домен, почта, эквайринг…).</div> : null}
+              </Card>
+            </div>
           </div>
         ) : null}
 

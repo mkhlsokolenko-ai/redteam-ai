@@ -130,6 +130,18 @@ class RepoAddon(Base):
     repo: Mapped["Repo"] = relationship(back_populates="addons")
 
 
+class CostItem(Base):
+    """Статья затрат (задаётся из админки) — для P&L: доход − расход = профит."""
+    __tablename__ = "cost_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))                        # напр. «Аренда GPU qudata»
+    amount_kopecks: Mapped[int] = mapped_column(BigInteger)               # сумма
+    period: Mapped[str] = mapped_column(String(8), default="month")       # month | once
+    category: Mapped[str | None] = mapped_column(String(24), nullable=True)  # server|gpu|domain|email|payment|other
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class News(Base):
     """Новости/чейнджлог на главной (публикуются из админки)."""
     __tablename__ = "news"

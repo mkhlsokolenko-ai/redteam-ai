@@ -59,6 +59,10 @@ export const api = {
   createNews: (n) => req("/admin/news", { method: "POST", body: JSON.stringify(n) }),
   updateNews: (id, n) => req(`/admin/news/${id}`, { method: "PATCH", body: JSON.stringify(n) }),
   deleteNews: (id) => req(`/admin/news/${id}`, { method: "DELETE" }),
+  adminCosts: () => req("/admin/costs"),
+  createCost: (c) => req("/admin/costs", { method: "POST", body: JSON.stringify(c) }),
+  updateCost: (id, c) => req(`/admin/costs/${id}`, { method: "PATCH", body: JSON.stringify(c) }),
+  deleteCost: (id) => req(`/admin/costs/${id}`, { method: "DELETE" }),
   // отчёт (скачивание — same-origin, cookie-сессия); format=html|pdf
   reportUrl: (scanId, format = "html") => `/scans/${scanId}/report${format === "pdf" ? "?format=pdf" : ""}`,
   // действие на находке: fixed | snooze | false_positive | reopen
