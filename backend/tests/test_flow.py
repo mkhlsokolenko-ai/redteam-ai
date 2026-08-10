@@ -161,6 +161,21 @@ def test_regress_watch(client):
         db.close()
 
 
+def test_pdn_detector(client):
+    from app import pdn
+    # валидные (чек-сумма проходит) → детектятся
+    assert pdn.summary("СНИЛС 112-233-445 95")["by_type"].get("snils") == 1
+    assert pdn.summary("ИНН 7830002293")["by_type"].get("inn") == 1
+    assert pdn.summary("карта 4111 1111 1111 1111")["by_type"].get("card") == 1
+    assert pdn.summary("тел +7 999 123 45 67, почта a@b.com")["by_type"].get("phone_ru") == 1
+    # невалидные чек-суммы → НЕ детектятся (режем ложные)
+    assert "snils" not in pdn.summary("112-233-445 96")["by_type"]
+    assert "inn" not in pdn.summary("ИНН 7830002294")["by_type"]
+    assert "card" not in pdn.summary("4111 1111 1111 1112")["by_type"]
+    # маскировка (последние 4)
+    assert "1111" in pdn.mask_text("карта 4111111111111111") and "4111111111111111" not in pdn.mask_text("карта 4111111111111111")
+
+
 def test_public_stats_no_auth(client):
     s = client.get("/stats").json()
     assert s["repos"] >= 1240 and s["files"] >= 343000 and s["vulns"] >= 512   # baseline + live
