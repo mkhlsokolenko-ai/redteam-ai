@@ -2,17 +2,37 @@
 // поэтому httpOnly session-cookie работает без CORS.
 
 async function req(path, opts = {}) {
-  const r = await fetch(path, {
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    ...opts,
-  });
+  const { timeout = 25000, ...rest } = opts;   // таймаут по умолчанию 25с (переопределяется на долгих операциях)
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), timeout);
+  let r;
+  try {
+    r = await fetch(path, {
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      signal: ctrl.signal,
+      ...rest,
+    });
+  } catch (e) {
+    // сеть/таймаут — не оставляем пользователя в пустоте
+    const timedOut = e.name === "AbortError";
+    const err = new Error(timedOut
+      ? "Превышено время ожидания ответа. Проверьте связь и попробуйте ещё раз."
+      : "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.");
+    err.kind = timedOut ? "timeout" : "network";
+    throw err;
+  } finally {
+    clearTimeout(to);
+  }
   let data = {};
   try { data = await r.json(); } catch { /* пустое тело */ }
   if (!r.ok) {
-    const err = new Error(typeof data.detail === "string" ? data.detail : `Ошибка ${r.status}`);
+    let msg = typeof data.detail === "string" ? data.detail : `Ошибка ${r.status}`;
+    if (data.trace_id) msg += ` (код ${data.trace_id})`;   // юзер может назвать код в поддержку
+    const err = new Error(msg);
     err.status = r.status;
     err.data = data;
+    err.trace_id = data.trace_id;
     throw err;
   }
   return data;
@@ -29,10 +49,10 @@ export const api = {
   history: () => req("/billing/history"),
   topup: (amount_kopecks) => req("/billing/topup", { method: "POST", body: JSON.stringify({ amount_kopecks }) }),
   // scans
-  demoScan: (repo_url, tier = "fast") => req("/scans/demo", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
+  demoScan: (repo_url, tier = "fast") => req("/scans/demo", { method: "POST", timeout: 600000, body: JSON.stringify({ repo_url, tier }) }),
   estimate: (repo_url, tier = "fast") => req("/scans/estimate", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
   estimatePublic: (repo_url) => req("/scans/estimate-public", { method: "POST", body: JSON.stringify({ repo_url }) }),
-  createScan: (repo_url, tier = "fast") => req("/scans", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),
+  createScan: (repo_url, tier = "fast") => req("/scans", { method: "POST", timeout: 600000, body: JSON.stringify({ repo_url, tier }) }),
   listScans: () => req("/scans"),
   getScan: (id) => req(`/scans/${id}`),
   // github + репозитории
@@ -54,7 +74,7 @@ export const api = {
   news: () => req("/news"),
   support: (data) => req("/support", { method: "POST", body: JSON.stringify(data) }),
   // саппорт-бот (RAG-чат)
-  chat: (session_id, message) => req("/support/chat", { method: "POST", body: JSON.stringify({ session_id, message }) }),
+  chat: (session_id, message) => req("/support/chat", { method: "POST", timeout: 90000, body: JSON.stringify({ session_id, message }) }),
   chatVote: (message_id, vote) => req("/support/chat/vote", { method: "POST", body: JSON.stringify({ message_id, vote }) }),
   // админка
   adminMetrics: () => req("/admin/metrics"),

@@ -41,6 +41,7 @@ export default function SupportWidget() {
   const [mode, setMode] = React.useState("chat");         // chat | human
   const [human, setHuman] = React.useState({ email: "", name: "", message: "" });
   const [humanSent, setHumanSent] = React.useState(false);
+  const [humanErr, setHumanErr] = React.useState("");
   const [votes, setVotes] = React.useState({});           // message_id -> 1|-1
   const scrollRef = React.useRef(null);
   const sid = React.useRef(sessionId());
@@ -58,8 +59,9 @@ export default function SupportWidget() {
     try {
       const r = await api.chat(sid.current, q);
       setMsgs(m => [...m, { role: "bot", id: r.message_id, text: r.answer, answered: r.answered, sources: r.sources }]);
-    } catch {
-      setMsgs(m => [...m, { role: "bot", id: null, answered: false, text: "Не удалось связаться с ботом. Напишите на support@red-team.tech." }]);
+    } catch (e) {
+      const why = e.kind === "timeout" ? "Бот долго не отвечает" : e.kind === "network" ? "Нет связи с сервером" : "Не удалось связаться с ботом";
+      setMsgs(m => [...m, { role: "bot", id: null, answered: false, text: `${why}. Попробуйте ещё раз или напишите на support@red-team.tech.` }]);
     } finally { setBusy(false); }
   };
 
@@ -70,10 +72,11 @@ export default function SupportWidget() {
   };
 
   const sendHuman = async () => {
-    if (!human.email.includes("@") || human.message.trim().length < 5) return;
+    setHumanErr("");
+    if (!human.email.includes("@") || human.message.trim().length < 5) { setHumanErr("Укажите email и сообщение (от 5 символов)"); return; }
     setBusy(true);
     try { await api.support(human); setHumanSent(true); }
-    catch { setHumanSent(true); }               // не блокируем UX; письмо уйдёт при ретрае
+    catch (e) { setHumanErr((e.message || "Не удалось отправить") + " Можно написать напрямую на support@red-team.tech."); }
     finally { setBusy(false); }
   };
 
@@ -165,6 +168,7 @@ export default function SupportWidget() {
                   <input value={human.name} onChange={e => setHuman(h => ({ ...h, name: e.target.value }))} placeholder="Имя (необязательно)" style={{ ...C.inp, flex: "none" }} />
                   <input value={human.email} onChange={e => setHuman(h => ({ ...h, email: e.target.value }))} placeholder="Ваш email" style={{ ...C.inp, flex: "none" }} />
                   <textarea value={human.message} onChange={e => setHuman(h => ({ ...h, message: e.target.value }))} placeholder="Опишите вопрос" rows={5} style={{ ...C.inp, flex: "none" }} />
+                  {humanErr ? <div style={{ color: "var(--sev-critical, #EF1735)", font: "12px/1.4 var(--font-ui)" }}>{humanErr}</div> : null}
                   <button style={C.btn} onClick={sendHuman} disabled={busy}>{busy ? "Отправляем…" : "Отправить"}</button>
                 </>
               )}
