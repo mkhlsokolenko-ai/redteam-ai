@@ -54,8 +54,10 @@ def _send_unione(to: str, subject: str, html: str) -> None:
         "track_links": 0, "track_read": 0,
     }}
     url = settings.unione_api_url.rstrip("/") + "/en/transactional/api/v1/email/send.json"
-    r = httpx.post(url, json=payload, timeout=20,
-                   headers={"X-API-KEY": settings.unione_api_key, "Content-Type": "application/json"})
+    headers = {"X-API-KEY": settings.unione_api_key, "Content-Type": "application/json"}
+    # us1 геоблокирует RU-IP → при заданном unione_proxy идём через SOCKS сквозь не-RU бокс
+    with httpx.Client(timeout=20, proxy=settings.unione_proxy or None) as c:
+        r = c.post(url, json=payload, headers=headers)
     r.raise_for_status()
     data = r.json()
     if data.get("status") != "success":

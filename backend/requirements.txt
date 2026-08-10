@@ -6,7 +6,7 @@ pydantic-settings==2.7.1
 psycopg[binary]==3.2.3        # Postgres (prod); dev по умолчанию SQLite
 alembic==1.14.0               # миграции
 python-multipart==0.0.20
-httpx==0.28.1                 # ЮKassa API + GPU-воркер
+httpx[socks]==0.28.1          # ЮKassa API + GPU-воркер + SOCKS-прокси для UniOne (обход геоблока us1)
 itsdangerous==2.2.0           # подписанные magic-link токены
 dnspython==2.7.0              # DNS-TXT проверка владения доменом
 redis==5.2.1                  # очередь сканов (Фаза 1)

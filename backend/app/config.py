@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     unione_api_key: str = ""
     unione_api_url: str = "https://eu1.unione.io"   # RU-аккаунт: https://go1.unisender.ru
     unione_from_name: str = "red-team.tech"
+    # us1 (US) геоблокирует RU-IP Timeweb → шлём через SOCKS-прокси сквозь не-RU GPU-бокс
+    unione_proxy: str = ""                          # напр. socks5h://worker-tunnel:1080
 
     @property
     def email_enabled(self) -> bool:

@@ -55,7 +55,7 @@ def otp_request(body: OtpRequest, user: User = Depends(current_user), db: DbSess
         db.commit()
         from . import emails
         try: emails.send_admin_otp(email, code)
-        except Exception: pass
+        except Exception as e: print(f"[admin-otp send failed] {email}: {e}")
         if not settings.email_enabled:
             print(f"[admin-otp] {email} -> {code}")     # dev/нет почты
         resp = {"ok": True, "message": "Если email — администратора, код отправлен на почту"}
