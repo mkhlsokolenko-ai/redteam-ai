@@ -21,7 +21,23 @@ red-team.tech {
 		reverse_proxy backend:8080
 	}
 
-	# Статические контент-страницы (/about, /methodology, /approach) → их index.html;
+	# GEO: AI-краулерам/агентам отдаём читаемый статический bot.html (SPA им «пустая»).
+	# Человек (не-бот UA) видит обычный SPA. Статические страницы/ассеты/robots/sitemap — как есть.
+	@bots header_regexp ua User-Agent (?i)(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|anthropic-ai|Claude-Web|PerplexityBot|Perplexity-User|Google-Extended|Applebot|Bingbot|YandexBot|DuckDuckBot|CCBot|Bytespider|Amazonbot|meta-externalagent|facebookexternalhit|Twitterbot|Slackbot|Discordbot|LinkedInBot|TelegramBot)
+	handle @bots {
+		root * /srv
+		@botroot path /
+		handle @botroot {
+			rewrite * /bot.html
+			file_server
+		}
+		handle {
+			try_files {path} {path}/index.html /bot.html
+			file_server
+		}
+	}
+
+	# Статические контент-страницы (/pricing, /terms, /privacy) → их index.html;
 	# всё остальное → SPA index.html (клиентский роутинг: /, /enter, ...)
 	handle {
 		root * /srv

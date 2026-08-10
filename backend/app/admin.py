@@ -325,6 +325,7 @@ def update_faq(faq_id: int, body: FaqIn, db: DbSession = Depends(get_db)):
     f.question, f.answer = body.question.strip(), body.answer.strip()
     f.keywords = (body.keywords or "").strip() or None
     f.active = body.active
+    f.embedding = None            # текст изменился → пересчитать эмбеддинг лениво
     db.commit(); db.refresh(f)
     return _faq_dict(f)
 

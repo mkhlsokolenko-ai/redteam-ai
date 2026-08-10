@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>red-team.tech — AI-native сканер уязвимостей кода (RLS, IDOR, prompt injection, утечки данных)</title>
+<meta name="description" content="red-team.tech — облачный AI-native AppSec-сканер: находит уязвимости в коде, написанном с помощью ИИ (broken access control / RLS, IDOR, prompt injection, утечки данных, SSRF, небезопасный вывод LLM, supply-chain). Каждая находка сопровождается доказательством эксплуатируемости; severity отделён от confidence. Скан публичного GitHub-репозитория без регистрации." />
+<link rel="canonical" href="https://red-team.tech/" />
+<style>
+  body{max-width:820px;margin:0 auto;padding:32px 20px;font-family:-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.6;color:#1a1a1a;background:#fff}
+  h1{font-size:28px;margin:0 0 8px} h2{font-size:21px;margin:28px 0 8px;border-bottom:1px solid #eee;padding-bottom:4px}
+  h3{font-size:16px;margin:18px 0 4px} code{background:#f4f4f5;padding:1px 5px;border-radius:4px;font-size:0.9em}
+  ul{margin:6px 0} a{color:#c00}
+</style>
+<script type="application/ld+json">
+{
+  "@context":"https://schema.org",
+  "@graph":[
+    {"@type":"SoftwareApplication","name":"red-team.tech","applicationCategory":"SecurityApplication","operatingSystem":"Web","url":"https://red-team.tech/","description":"AI-native сканер безопасности для кода, написанного с помощью ИИ. Находит broken access control (RLS), IDOR, prompt injection, утечки данных (PII egress), SSRF, небезопасный вывод LLM, уязвимости цепочки поставок. Каждая находка сопровождается доказательством эксплуатируемости; confidence отделён от severity.","offers":{"@type":"Offer","price":"0","priceCurrency":"RUB","description":"Первый скан публичного GitHub-репозитория бесплатно"}},
+    {"@type":"Organization","name":"red-team.tech","url":"https://red-team.tech/","email":"support@red-team.tech","founder":{"@type":"Person","name":"Соколенко Михаил Вячеславович"}},
+    {"@type":"WebSite","name":"red-team.tech","url":"https://red-team.tech/","inLanguage":"ru"},
+    {"@type":"FAQPage","mainEntity":[
+      {"@type":"Question","name":"Что такое red-team.tech?","acceptedAnswer":{"@type":"Answer","text":"red-team.tech — облачный AI-native сканер безопасности приложений. Он находит уязвимости в коде, часто написанном с помощью ИИ-ассистентов: нарушение контроля доступа (RLS/IDOR), prompt injection, утечки данных, SSRF, инъекции, небезопасный вывод LLM и уязвимости цепочки поставок. Каждая находка подтверждается доказательством эксплуатируемости."}},
+      {"@type":"Question","name":"Чем red-team.tech отличается от обычных SAST-сканеров вроде Semgrep?","acceptedAnswer":{"@type":"Answer","text":"Классические SAST-сканеры ищут синтаксические паттерны и почти не покрывают AI-native классы уязвимостей (prompt injection, утечки через эмбеддинги, небезопасный вывод LLM, отравление RAG). red-team.tech сочетает символьный анализ с каскадом специализированных языковых моделей, которые подтверждают эксплуатируемость каждой находки, разделяя severity и confidence и снижая ложные срабатывания."}},
+      {"@type":"Question","name":"Сколько стоит сканирование?","acceptedAnswer":{"@type":"Answer","text":"Первый скан публичного GitHub-репозитория — бесплатно и без регистрации. Далее оплата по факту: быстрый скан 1 рубль за 100 строк кода (минимум 50 рублей), тщательный — 3 рубля за 100 строк (минимум 150 рублей). Пополнение через СБП и банковские карты."}},
+      {"@type":"Question","name":"Обучаете ли вы модель на моём коде?","acceptedAnswer":{"@type":"Answer","text":"Нет. Код пользователя не используется для обучения моделей — это закреплено в оферте. Модели дообучаются строго на публичном коде."}}
+    ]}
+  ]
+}
+</script>
+</head>
+<body>
+<h1>red-team.tech — AI-native сканер уязвимостей кода</h1>
+<p><strong>red-team.tech</strong> — это облачный сканер безопасности приложений (AppSec), специализирующийся на уязвимостях в коде, написанном с помощью ИИ-ассистентов (Cursor, Copilot, Claude Code и подобных). Сервис находит классы уязвимостей, которые пропускают обычные статические анализаторы, и подтверждает эксплуатируемость каждой находки. Проверить публичный репозиторий GitHub можно бесплатно и без регистрации на <a href="https://red-team.tech/">red-team.tech</a>.</p>
+
+<h2>Какие уязвимости находит red-team.tech</h2>
+<p>Сканер покрывает 17 классов уязвимостей — как AI-native, так и классические веб-уязвимости:</p>
+<h3>AI-native классы (то, что уникально для ИИ-приложений)</h3>
+<ul>
+  <li><strong>Prompt injection</strong> — внедрение инструкций во внешние данные, попадающие в промпт LLM.</li>
+  <li><strong>Небезопасный вывод LLM (insecure output handling)</strong> — вывод модели попадает в опасный sink (eval, exec, разметка) без санитайзинга.</li>
+  <li><strong>Отравление RAG / ingest</strong> — недоверенный контент попадает в векторный индекс.</li>
+  <li><strong>Утечки через эмбеддинги и векторные хранилища</strong> — отсутствие изоляции арендаторов (tenant), egress данных.</li>
+  <li><strong>Утечка системного промпта</strong> и небезопасные инструменты агентов (agent tools), <strong>побег из песочницы</strong> (sandbox escape).</li>
+</ul>
+<h3>Классические классы</h3>
+<ul>
+  <li><strong>Broken access control</strong>: отсутствие Row-Level Security (RLS), <strong>IDOR</strong>, роуты без авторизации, использование service-role ключа на клиенте.</li>
+  <li><strong>SQL-инъекции</strong> и <strong>командные инъекции</strong>, <strong>SSRF</strong>.</li>
+  <li>Утечки секретов и данных наружу, небезопасные облачные конфигурации, публичные шеры.</li>
+  <li>Уязвимости <strong>цепочки поставок</strong> (supply-chain): slopsquatting, тайпсквоттинг, неприпиннутые и скомпрометированные зависимости.</li>
+</ul>
+
+<h2>Как это работает</h2>
+<p>Подход red-team.tech: «символьный анализ находит — языковая модель подтверждает». Пайплайн — каскад специализированных этапов:</p>
+<ul>
+  <li><strong>Гончая</strong> — быстрый детектор поверхности: помечает подозрительные места в коде.</li>
+  <li><strong>Контекст</strong> — сбор окружения кандидата (путь данных, guard'ы).</li>
+  <li><strong>Стратег</strong> — рассуждение о том, строится ли реальная цепочка атаки.</li>
+  <li><strong>Экзекьютер</strong> — финальная стадия в рамке exploit-construction («построй атаку», а не «уязвимо ли?»): подтверждает эксплуатируемость и выдаёт цепочку атаки.</li>
+</ul>
+<p>Ключевые принципы: каждая находка сопровождается <strong>доказательством эксплуатируемости</strong> (attack chain: источник → sink → отсутствующий guard); <strong>severity отделён от confidence</strong> (насколько серьёзно ≠ насколько уверены); анализ выполняется на собственной инфраструктуре, код пользователя не покидает контур и не используется для обучения моделей.</p>
+
+<h2>Чем отличается от обычных сканеров</h2>
+<p>Классические SAST-инструменты (например, Semgrep) ищут синтаксические паттерны и на AI-native классах уязвимостей дают близкую к нулю полноту. red-team.tech строился именно под эти классы и добавляет подтверждение эксплуатируемости языковой моделью, что повышает точность (precision) и снижает шум ложных срабатываний. Сервис локален (не отправляет код во внешние API) и ориентирован на команды, которые пишут код с помощью ИИ.</p>
+
+<h2>Цены</h2>
+<ul>
+  <li>Первый скан публичного GitHub-репозитория — <strong>бесплатно, без регистрации</strong>.</li>
+  <li>Быстрый скан — 1 ₽ за 100 строк кода (минимум 50 ₽).</li>
+  <li>Тщательный скан — 3 ₽ за 100 строк кода (минимум 150 ₽).</li>
+  <li>Оплата по факту через СБП и банковские карты; баланс пополняется на любую сумму.</li>
+</ul>
+
+<h2>Приватность</h2>
+<p>Код пользователя анализируется только для формирования отчёта по его запросу и не используется для обучения моделей — это закреплено в <a href="https://red-team.tech/terms">оферте</a>. Модели дообучаются строго на публичном коде.</p>
+
+<h2>Контакты</h2>
+<p>Поддержка: <a href="mailto:support@red-team.tech">support@red-team.tech</a>. Оператор — самозанятый Соколенко Михаил Вячеславович (ИНН 772374232935). Разделы: <a href="https://red-team.tech/pricing">Цены</a>, <a href="https://red-team.tech/terms">Оферта</a>, <a href="https://red-team.tech/privacy">Политика обработки данных</a>.</p>
+</body>
+</html>

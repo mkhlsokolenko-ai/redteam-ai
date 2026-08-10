@@ -72,21 +72,62 @@ def _seed_faq(db: DbSession) -> None:
     db.commit()
 
 
-def _retrieve(db: DbSession, question: str, k: int = 3) -> list[tuple[FaqEntry, float]]:
-    """top-K релевантных FAQ по пересечению значимых токенов + буст по 👍/👎."""
+def _retrieve_lexical(faqs: list[FaqEntry], question: str, k: int) -> list[tuple[FaqEntry, float]]:
+    """Фолбэк: top-K по пересечению значимых токенов + буст 👍/👎."""
     qt = _tokens(question)
     if not qt:
         return []
     scored: list[tuple[FaqEntry, float]] = []
-    for f in db.scalars(select(FaqEntry).where(FaqEntry.active.is_(True))):
-        ft = _tokens(f.question + " " + (f.keywords or ""))
-        overlap = len(qt & ft)
+    for f in faqs:
+        overlap = len(qt & _tokens(f.question + " " + (f.keywords or "")))
         if overlap == 0:
             continue
-        score = overlap + 0.15 * f.votes_up - 0.25 * f.votes_down
-        scored.append((f, score))
+        scored.append((f, overlap + 0.15 * f.votes_up - 0.25 * f.votes_down))
     scored.sort(key=lambda x: x[1], reverse=True)
     return scored[:k]
+
+
+def _embed(texts: list[str]) -> list[list[float]] | None:
+    """Эмбеддинги через /embed на GPU-боксе (L2-normalized). None → недоступно."""
+    base = settings.gpu_chat_url or settings.gpu_worker_url
+    if not base:
+        return None
+    import httpx
+    try:
+        r = httpx.post(f"{base}/embed", json={"texts": texts}, timeout=30)
+        r.raise_for_status()
+        embs = r.json().get("embeddings")
+        return embs if embs and len(embs) == len(texts) else None
+    except Exception:
+        return None
+
+
+_SEM_THRESHOLD = 0.45   # косинус ниже → «нерелевантно» (нормализованные векторы: dot = cosine)
+
+
+def _retrieve(db: DbSession, question: str, k: int = 3) -> list[tuple[FaqEntry, float]]:
+    """Гибрид: семантика (эмбеддинги) при доступности, иначе лексика. Эмбеддинги FAQ бэкфиллятся лениво."""
+    faqs = list(db.scalars(select(FaqEntry).where(FaqEntry.active.is_(True))))
+    if not faqs:
+        return []
+    # ленивый бэкфилл эмбеддингов для FAQ без вектора
+    missing = [f for f in faqs if not f.embedding]
+    if missing:
+        embs = _embed([f.question + " " + (f.keywords or "") for f in missing])
+        if embs:
+            for f, e in zip(missing, embs):
+                f.embedding = e
+            db.commit()
+    qv = _embed([question])
+    if qv and all(f.embedding for f in faqs):
+        q = qv[0]
+        scored = [(f, sum(x * y for x, y in zip(q, f.embedding)) + 0.03 * f.votes_up - 0.05 * f.votes_down)
+                  for f in faqs]
+        scored.sort(key=lambda x: x[1], reverse=True)
+        if scored and scored[0][1] >= _SEM_THRESHOLD:
+            return scored[:k]
+        # семантика ничего релевантного не нашла → добираем лексикой (не регрессируем)
+    return _retrieve_lexical(faqs, question, k)
 
 
 def _llm_rephrase(question: str, faqs: list[FaqEntry]) -> str | None:

@@ -40,6 +40,33 @@ def health():
     return "ok"
 
 
+_EMBED_MODEL = os.environ.get("EMBED_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+_embedder = None
+
+
+def _get_embedder():
+    global _embedder
+    if _embedder is None:
+        from sentence_transformers import SentenceTransformer
+        _embedder = SentenceTransformer(_EMBED_MODEL, device="cpu")   # CPU — не спорим с Мистралём за GPU
+    return _embedder
+
+
+@app.post("/embed")
+def embed():
+    """Эмбеддинги для семантического RAG саппорт-бота: {texts:[...]} → {embeddings:[[...],...]} (L2-normalized)."""
+    d = request.get_json(force=True) or {}
+    texts = d.get("texts") or []
+    if not isinstance(texts, list) or not texts:
+        return jsonify({"embeddings": []})
+    texts = [str(t)[:2000] for t in texts[:64]]
+    try:
+        vecs = _get_embedder().encode(texts, normalize_embeddings=True).tolist()
+        return jsonify({"embeddings": vecs})
+    except Exception as e:
+        return jsonify({"embeddings": [], "error": str(e)}), 500
+
+
 @app.post("/chat")
 def chat():
     """Passthrough к Экзекьютеру /chat (Мистраль) для саппорт-бота. Прод ходит сюда (8910)."""
