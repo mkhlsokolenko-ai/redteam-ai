@@ -31,7 +31,10 @@ def _hash(token: str) -> str:
 def _send_magic_link(email: str, link: str) -> None:
     """Брендовое письмо со ссылкой входа. Без SMTP — emails.send залогирует."""
     from . import emails
-    emails.send_magic_link(email, link)
+    try:
+        emails.send_magic_link(email, link)
+    except Exception as e:
+        print(f"[magic-link] отправка не удалась ({e}) — токен создан, ссылка ниже")
     if not settings.email_enabled:
         print(f"[magic-link] {email} -> {link}")   # dev/пока не настроена почта: ссылка в лог
 
