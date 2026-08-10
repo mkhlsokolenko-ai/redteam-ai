@@ -2,6 +2,16 @@
 red-team.tech {
 	encode gzip
 
+	# Security-заголовки (догфуд: закрываем HSTS/nosniff/clickjacking/referrer-leak)
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), camera=()"
+		-Server
+	}
+
 	# API → backend
 	@api path /auth/* /scans /scans/* /billing/* /domains /domains/* /repos /repos/* /health
 	handle @api {
