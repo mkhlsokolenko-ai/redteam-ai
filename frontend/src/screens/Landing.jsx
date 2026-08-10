@@ -40,7 +40,8 @@ function Counters() {
 }
 
 // Живая лента: типичные уязвимости, которые ловим (классы, БЕЗ репозиториев) — наглядность.
-function VulnFeed() {
+// fixed=true → закреплённая панель слева (широкие экраны); иначе — инлайн-карточка.
+function VulnFeed({ fixed }) {
   const { Card, Caps } = UI;
   const [items, setItems] = React.useState([]);
   const [shown, setShown] = React.useState([]);
@@ -48,36 +49,42 @@ function VulnFeed() {
   React.useEffect(() => {
     if (!items.length) return;
     let i = 0;
-    setShown([]);
+    setShown(items.slice(0, 6).map((it, j) => ({ ...it, k: "init" + j })).reverse());  // стартовое наполнение
+    i = 6;
     const iv = setInterval(() => {
       setShown(s => [{ ...items[i % items.length], k: Date.now() + i }, ...s].slice(0, 6));
       i++;
-    }, 1800);
+    }, 2000);
     return () => clearInterval(iv);
   }, [items]);
   const SEV = { critical: "var(--sev-critical)", high: "var(--sev-high)", medium: "var(--sev-medium)", low: "var(--sev-low)" };
   if (!items.length) return null;
+  const wrap = fixed
+    ? { position: "fixed", left: 20, top: "50%", transform: "translateY(-50%)", width: 284, zIndex: 5, maxHeight: "78vh" }
+    : { margin: "0 auto 40px", maxWidth: 640 };
   return (
-    <Card pad={0} style={{ margin: "0 auto 40px", maxWidth: 640, overflow: "hidden" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 18px", borderBottom: "1px solid var(--border-1)" }}>
-        <Caps style={{ flex: 1 }}>Что ловим прямо сейчас</Caps>
-        <UI.Live label="live" />
-      </div>
-      <div style={{ padding: "6px 0", minHeight: 210 }}>
-        {shown.map((it, idx) => (
-          <div key={it.k} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "8px 18px",
-            animation: idx === 0 ? "rt-up 0.4s ease-out" : "none", opacity: 1 - idx * 0.11 }}>
-            <span style={{ width: 7, height: 7, borderRadius: 99, background: SEV[it.severity] || "var(--text-3)", marginTop: 6, flex: "none" }} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ font: "12px var(--font-mono)", color: "var(--text-3)" }}>
-                <span style={{ color: /^[bd e]/.test(it.cls) ? "var(--tag-violet, #B48CFF)" : "var(--text-2)" }}>{it.cls}</span>
-                {it.group ? " · " + it.group : ""}</div>
-              <div style={{ font: "13px/1.45 var(--font-ui)", color: "var(--text-1)", marginTop: 2 }}>{it.text}</div>
+    <div style={wrap}>
+      <Card pad={0} style={{ overflow: "hidden" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 18px", borderBottom: "1px solid var(--border-1)" }}>
+          <Caps style={{ flex: 1 }}>Что ловим прямо сейчас</Caps>
+          <UI.Live label="live" />
+        </div>
+        <div style={{ padding: "6px 0", minHeight: 300 }}>
+          {shown.map((it, idx) => (
+            <div key={it.k} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "9px 16px",
+              animation: idx === 0 ? "rt-up 0.4s ease-out" : "none", opacity: 1 - idx * 0.1 }}>
+              <span style={{ width: 7, height: 7, borderRadius: 99, background: SEV[it.severity] || "var(--text-3)", marginTop: 6, flex: "none" }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ font: "11.5px var(--font-mono)", color: "var(--text-3)" }}>
+                  <span style={{ color: /^[bde]/.test(it.cls) ? "var(--tag-violet, #B48CFF)" : "var(--text-2)" }}>{it.cls}</span>
+                  {it.group ? " · " + it.group : ""}</div>
+                <div style={{ font: "12.5px/1.4 var(--font-ui)", color: "var(--text-1)", marginTop: 2 }}>{it.text}</div>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
-    </Card>
+          ))}
+        </div>
+      </Card>
+    </div>
   );
 }
 
@@ -90,6 +97,13 @@ export default function Landing({ onScan, onLogin }) {
   const [url, setUrl] = React.useState("");
   const [err, setErr] = React.useState("");
   const [focus, setFocus] = React.useState(false);
+  // лента слева — только на широких экранах (есть место сбоку от центрированного контента)
+  const [wide, setWide] = React.useState(typeof window !== "undefined" && window.innerWidth >= 1280);
+  React.useEffect(() => {
+    const on = () => setWide(window.innerWidth >= 1280);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
 
   const start = () => {
     const v = url.trim();
@@ -106,6 +120,7 @@ export default function Landing({ onScan, onLogin }) {
 
   return (
     <div>
+      {wide ? <VulnFeed fixed /> : null}
       <div style={{ display: "flex", alignItems: "center", gap: 20, padding: "0 32px", height: 60,
         borderBottom: "1px solid var(--border-1)", position: "sticky", top: 0, zIndex: 20,
         background: "rgba(8,9,10,0.86)", backdropFilter: "blur(12px)" }}>
@@ -130,7 +145,7 @@ export default function Landing({ onScan, onLogin }) {
         </div>
 
         <Counters />
-        <VulnFeed />
+        {!wide ? <VulnFeed /> : null}
 
         <div style={{ display: "flex", gap: 10, maxWidth: 640, margin: "0 auto 12px" }}>
           {MODES.map(([k, icon, label, note]) => (
