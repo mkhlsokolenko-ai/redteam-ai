@@ -22,35 +22,6 @@ import Billing from "./screens/Billing.jsx";
 import Auth from "./screens/Auth.jsx";
 import Support from "./screens/Support.jsx";
 
-function AccountStub({ user, onLogout, onHome }) {
-  const { TopNav, Card, Button, Caps } = UI;
-  return (
-    <div>
-      <TopNav onHome={onHome} right={
-        <span style={{ font: "510 13px var(--font-mono)", color: "var(--text-2)" }}>
-          {user.email} · <span style={{ color: "var(--text-1)" }}>{(user.balance_kopecks / 100).toLocaleString("ru-RU")} ₽</span>
-        </span>} />
-      <div style={{ maxWidth: 640, margin: "0 auto", padding: "48px 24px", animation: "rt-up 0.4s ease-out" }}>
-        <h2 style={{ font: "510 24px var(--font-ui)", margin: "0 0 8px" }}>Ты в системе 🎉</h2>
-        <p style={{ color: "var(--text-2)", font: "14px/1.6 var(--font-ui)", margin: "0 0 24px" }}>
-          Кабинет и разблокировка фиксов (S8 billing) — следующим шагом. Пока можно гонять демо-сканы.</p>
-        <Card pad={24} style={{ marginBottom: 16 }}>
-          <Caps style={{ marginBottom: 12 }}>Аккаунт</Caps>
-          <div style={{ font: "13px/2 var(--font-mono)", color: "var(--text-2)" }}>
-            <div>email: <span style={{ color: "var(--text-1)" }}>{user.email}</span></div>
-            <div>телефон: <span style={{ color: "var(--text-1)" }}>{user.phone || "—"}</span></div>
-            <div>баланс: <span style={{ color: "var(--text-1)" }}>{(user.balance_kopecks / 100).toLocaleString("ru-RU")} ₽</span></div>
-          </div>
-        </Card>
-        <div style={{ display: "flex", gap: 10 }}>
-          <Button onClick={onHome}>Новый скан</Button>
-          <Button variant="secondary" onClick={onLogout}>Выйти</Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function App() {
   const [screen, setScreen] = React.useState("landing");
   const [ctx, setCtx] = React.useState({});
@@ -113,7 +84,7 @@ export default function App() {
   }
   if (screen === "results" && ctx.result) {
     return <Results result={ctx.result} onAuth={gotoAuth}
-      onNewScan={() => setScreen(ctx.result.id ? "account" : "landing")}
+      onNewScan={() => setScreen(user ? "account" : "landing")}
       onReport={r => { setCtx(c => ({ ...c, report: r })); setScreen("report"); }}
       onOpenFinding={f => { setCtx(c => ({ ...c, finding: f, findingBack: "results", findingScanId: ctx.result?.id })); setScreen("finding"); }} />;
   }
@@ -176,6 +147,18 @@ export default function App() {
   }
   if (screen === "blackbox" && user) {
     return <BlackBox user={user} go={nav} onHome={() => setScreen("account")} onBilling={() => setScreen("billing")} />;
+  }
+
+  // гард истёкшей сессии: экран из авторизованной зоны, а user пропал → на вход с пояснением (не молча на Landing)
+  const AUTHED = ["account", "billing", "profile", "ledger", "admin", "monitor", "repos", "repodetail", "blackbox"];
+  if (AUTHED.includes(screen) && !user) {
+    return (
+      <>
+        <div style={{ textAlign: "center", padding: 12, background: "var(--accent-bg)", color: "var(--accent)", font: "13px var(--font-mono)" }}>
+          Сессия истекла — войдите заново.</div>
+        <Auth onBack={() => setScreen("landing")} />
+      </>
+    );
   }
 
   // landing (default)

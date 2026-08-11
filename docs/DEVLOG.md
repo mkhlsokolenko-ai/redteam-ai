@@ -867,3 +867,23 @@ TODO: контент-анализ reachable, авторизованный crawl,
 через systemd-run (--unit); scp кириллицы-пути через /tmp ASCII; serve-рестарт через systemd-run.
 **Бокс arianne заглушён юзером после скачивания артефактов (session_artifacts.tgz).** Продакшн=v3.1.1.
 СЛЕДУЮЩЕЕ: Фаза-2 Антона (креды/репо), pmhucks white-box (Supabase), маховик на union-гейте, M8 глубже.
+
+---
+
+## 2026-08-10/11 — B2C ПРОДУКТОВЫЙ СПРИНТ (всё на проде red-team.tech)
+
+**Саппорт замкнут.** Доменная почта support@red-team.tech (Яндекс 360: MX→mx.yandex.net, DKIM mail._domainkey, SPF слит include:_spf.yandex.net; письма доходят). RAG-бот-виджет (красный робот) с **Мистралём-24B** (`GPU_CHAT_URL`=worker-tunnel:8910→Экзекьютер /chat) + **семантическими эмбеддингами** (serve_scan /embed, multilingual-MiniLM CPU) + 👍/👎-маховик + очередь. Урок: UniOne заносит в suppression при hard-bounce → слать ТОЛЬКО после создания ящика; снять `suppression/delete.json`.
+
+**Финансы/юр:** возвраты в админке (Refund balance_credit/money_out, Robokassa RefundOperation за гейтом Partner-API); оферта §5 (ст.32 ЗоЗПП+ст.782 ГК+ст.29); брендовые HTML-письма.
+**GEO:** Perplexity не читал SPA → Caddy отдаёт AI-краулерам `bot.html` по UA + robots/sitemap/llms/FAQPage.
+**Ошибки:** глобальный exception-handler (trace_id) + таймауты fetch.
+
+**БЕНЧ — ДВЕ ОСИ (held-out n=226, из данных):** (A) многоклассовая ДЕТЕКЦИЯ = Каскад mF1 **0.402**, macro-recall 0.363, **LOAD 0.212 (лучший)**, exact 0.575 — precision-first (b1/c1/d4 P=1.00), recall-провал на taint-классах (a3/a5/b2/d2=0-0.33, их закрывает CodeQL); (B) EXPLOIT-верификация = Экзекьютер exploit-framing **macro-F1 0.8075** ← moat. «0.846»≈B. Устаревшее НЕ цитировать: 0.20 precision / 0.382 recall.
+
+**CodeQL ПОЧИНЕН:** падал не из-за версии (2.26.2 ок), а **не было Node.js** (нужен для TS-extraction Next.js) → Node 20 на бокс → DB строится; `--build-mode=none` для JS/Python.
+**ПОЛНЫЙ ПАЙПЛАЙН ВШИТ В ПРОД (не огрызок):** `tools/worker/full_gate.py` = Semgrep+CodeQL+supply_gate+isolation_gate→дедуп→Экзекьютер; `serve_scan /scan` гоняет full_gate (**CodeQL только thorough-тир**, латентность) + **Секрет-вахта gitleaks 8.18.4** (MIT). Слепой замер 8 harvest AI-app репо: 12 канд→5 confirmed (isolation/b8; репо чистые).
+
+**7 ФИЧ-МОДУЛЕЙ (аддоны):** (1) Регресс-сторож (fingerprint без line); (2) ПДн-детектор 152-ФЗ (СНИЛС mod-101/ИНН mod-11/карта Luhn/паспорт/+7 + маскировка); (3) ПДн ML Natasha (RU-NER); (4) **GitHub App** (webhook→check_run/авто-PR; hmac+PyJWT+httpx; App ID 4554883 slug red-team-tech, JWT→GitHub API 200); (5) справочник+плашка «Нужен GitHub App»; (6) WeasyPrint PDF (BSD, фолбэк fpdf2); (7) Секрет-вахта. Убрана нерабочая «Ручная проверка спорного». Данные→БД+связи (User→Repo→RepoAddon) проверены. **25 тестов зелёные.**
+
+**RPS/масштаб:** 1 воркер uvicorn (~180 RPS) → 2 (RAM делится с twenty CRM). Узкое место = сканы синхронные + Экзекьютер Mistral-24B serial. **Нужны vLLM (10-30x) + arq-очередь (в deps) + свой app-tier бокс.** vLLM — след.
+**Ops:** qudata ssh флейки → heredoc `bash -s`; setsid+PATH; секреты через stdin. OSS-стек лицензионно-чист (отсеяли AGPL-TruffleHog, non-commercial piiranha, LGPL-PyGithub; fpdf2 LGPL→WeasyPrint BSD). **arianne СНЕСЁН**, GPU=qudata Quadro RTX 8000 48ГБ. См. benchmark-truth/repo-features-roadmap/support-system (память).

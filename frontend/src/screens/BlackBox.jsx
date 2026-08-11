@@ -211,6 +211,10 @@ export default function BlackBox({ onHome, onBilling, user, go }) {
               Активный black-box-прогон подключаем — тариф 3 ₽ за эндпоинт (мин 300 ₽). Домен уже авторизован:
               как только запустим, скан пойдёт без повторного подтверждения (авторизация действует 90 дней).
             </div>
+            <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+              <Button onClick={() => go && go("repos")}>К репозиториям</Button>
+              <Button variant="secondary" onClick={() => (onHome ? onHome() : go && go("account"))}>В кабинет</Button>
+            </div>
           </>
         ) : null}
       </div>

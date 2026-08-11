@@ -203,3 +203,28 @@ curl -s -X POST localhost:8904/executor -H 'Content-Type: application/json' -d '
 
 Технический разбор архитектуры и метрик — [DEVLOG.md](./DEVLOG.md) и
 [publications/habr-draft.md](./publications/habr-draft.md).
+
+---
+
+## B2C SaaS Production (текущий, обновлено 2026-08-11)
+
+Два сервера: **app-tier** (Timeweb 5.129.192.63) + **GPU-бокс** (qudata Quadro RTX 8000 48ГБ, доступ через SSH-туннель).
+
+### App-tier — `backend/deploy/docker-compose.prod.yml` (проект `redteam`)
+Сервисы: **postgres:16**, **redis**, **backend** (FastAPI), **caddy** (авто-TLS + раздаёт `frontend/dist` + прокси API + `bot.html` AI-краулерам по UA), **worker-tunnel** (SSH `-L 8910:127.0.0.1:8910 -D 1080` до qudata). Запуск: `cd backend/deploy && docker compose -f docker-compose.prod.yml up -d --build`.
+
+**Backend-зависимости** (`backend/requirements.txt` + `Dockerfile`): fastapi/uvicorn(**2 воркера**)/sqlalchemy/psycopg/pydantic, httpx[socks], itsdangerous, dnspython, redis, arq, **fpdf2** + **weasyprint** (нативные: `libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 libffi-dev shared-mime-info` + fonts-dejavu-core), **PyJWT[crypto]** (GitHub App), **natasha** (ПДн ML, модели пред-кэшатся в образ).
+
+**Env (`backend/deploy/.env`, секреты НЕ в git):** `POSTGRES_PASSWORD`, `DATABASE_URL`, `SECRET_KEY`, `BASE_URL`, `SUPPORT_EMAIL=support@red-team.tech`, `UNIONE_API_KEY/URL/PROXY` (SOCKS через qudata), `ROBOKASSA_MERCHANT_LOGIN/PASSWORD1/PASSWORD2`, `GITHUB_CLIENT_ID/SECRET`, `YANDEX_CLIENT_ID/SECRET`, `GPU_CHAT_URL=http://worker-tunnel:8910` (бот-Мистраль; развязан с `GPU_WORKER_URL`=сканы), `GITHUB_APP_ID/WEBHOOK_SECRET/PRIVATE_KEY`(base64 PEM). `GPU_WORKER_URL` пусто = сканы mock; выставить =http://worker-tunnel:8910 → реальные сканы (лучше ПОСЛЕ arq-очереди).
+
+### GPU-бокс (qudata) — серв-стек
+venv `/root/RedTeam/.venv` (torch cu128). Процессы (tmux/setsid, PATH включает `/usr/local/bin`):
+- **serve_executor.py :8904** — Мистраль-Small-24B (EXECUTOR_BITS=4, EXECUTOR_MODE=fewshot), эндпоинты `/executor` (verdict), `/chat` (бот), `/generate`.
+- **serve_scan.py :8910** — прод-сканер: `/scan` (полный `full_gate`: Semgrep+CodeQL+supply+isolation → Экзекьютер + gitleaks; **CodeQL только tier=thorough**), `/chat` passthrough, `/embed` (MiniLM CPU).
+- **tmux haccum** — harvest-маховик (НЕ трогать).
+
+**Требования на GPU-боксе:** semgrep (в venv), **CodeQL** `/opt/codeql/codeql` (2.26+), **Node.js 20** `/usr/local/bin/node` (обязателен для CodeQL TS/JS-extraction!), **gitleaks 8.18.4** `/usr/local/bin/gitleaks` (секрет-вахта), tree-sitter, sentence-transformers, `tools/semgrep-rules/*.yaml`. Правила гейтов: `tools/{codeql,supply,audit}/`.
+
+**Ops:** ssh флейки → команды через `docker exec -i redteam-worker-tunnel-1 ssh -i /tmp/k -p25202 root@ssh9.qudata.ai bash -s` (heredoc, не вложенные кавычки); serve-рестарт `setsid PATH=/usr/local/bin:$PATH .venv/bin/python -u tools/worker/serve_scan.py`.
+
+**Масштаб (TODO):** Экзекьютер serial (transformers) → **vLLM** (10-30x); сканы синхронны → **arq-очередь**; app-tier RAM делится с twenty CRM → свой бокс.
