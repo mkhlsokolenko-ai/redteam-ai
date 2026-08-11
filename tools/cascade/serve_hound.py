@@ -47,24 +47,49 @@ def health():
     return "ok"
 
 
-@app.post("/surface")
-def surface():
-    data = request.get_json(force=True)
-    code = (data.get("code") or "")[:4000]
-    msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": code}]
-    prompt = _tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
-    ids = _tok(prompt, return_tensors="pt", truncation=True, max_length=1024).to(_model.device)
-    with torch.no_grad():
-        g = _model.generate(**ids, max_new_tokens=96, do_sample=False, pad_token_id=_tok.pad_token_id)
-    gen = _tok.decode(g[0][ids.input_ids.shape[1]:], skip_special_tokens=True)
-    cls = []
+def _parse_cls(gen):
     m = re.search(r"\{.*\}", gen, re.S)
     if m:
         try:
-            cls = json.loads(m.group(0)).get("classes", [])
+            return list(json.loads(m.group(0)).get("classes", []))
         except Exception:
             pass
-    return jsonify({"classes": cls, "raw": gen[:400]})
+    return []
+
+
+def _build(code):
+    msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": (code or "")[:4000]}]
+    return _tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+
+
+def _gen_batch(prompts):
+    if _tok.padding_side != "left":
+        _tok.padding_side = "left"
+    ids = _tok(prompts, return_tensors="pt", truncation=True, max_length=1024, padding=True).to(_model.device)
+    with torch.no_grad():
+        g = _model.generate(**ids, max_new_tokens=96, do_sample=False, pad_token_id=_tok.pad_token_id)
+    plen = ids.input_ids.shape[1]
+    return [_tok.decode(g[i][plen:], skip_special_tokens=True) for i in range(len(prompts))]
+
+
+@app.post("/surface")
+def surface():
+    code = (request.get_json(force=True).get("code") or "")[:4000]
+    gen = _gen_batch([_build(code)])[0]
+    return jsonify({"classes": _parse_cls(gen), "raw": gen[:400]})
+
+
+@app.post("/surface_batch")
+def surface_batch():
+    items = (request.get_json(force=True) or {}).get("items", [])
+    if not items:
+        return jsonify({"results": []})
+    BATCH = max(1, int(os.environ.get("HOUND_BATCH", "8")))
+    prompts = [_build(it.get("code", "")) for it in items]
+    gens = []
+    for i in range(0, len(prompts), BATCH):
+        gens.extend(_gen_batch(prompts[i:i + BATCH]))
+    return jsonify({"results": [{"classes": _parse_cls(g)} for g in gens]})
 
 
 if __name__ == "__main__":

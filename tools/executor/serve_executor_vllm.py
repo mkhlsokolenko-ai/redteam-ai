@@ -10,13 +10,13 @@ AWQ-ядра + PagedAttention + continuous batching. Замер 11.08: сери�
 ENV: EXECUTOR_MODEL (AWQ-репо), EXECUTOR_MAXNEW (256), VLLM_GPU_UTIL (0.85), VLLM_MAXLEN (8192),
      EXECUTOR_MODE (balanced), EXECUTOR_SELFCRIT (0). Промпты — 1-в-1 из serve_executor.py.
 """
-import argparse, os, re
+import argparse, json, os, re
 from flask import Flask, request, jsonify
 from vllm import LLM, SamplingParams
 from transformers import AutoTokenizer
 
 MODEL = os.environ.get("EXECUTOR_MODEL", "stelterlab/Mistral-Small-24B-Instruct-2501-AWQ")
-MAXNEW = int(os.environ.get("EXECUTOR_MAXNEW", "256"))
+MAXNEW = int(os.environ.get("EXECUTOR_MAXNEW", "640"))   # богатый вывод: цепочка+PoC+fix-промпт
 SELFCRIT = os.environ.get("EXECUTOR_SELFCRIT", "0") == "1"
 _MODE = os.environ.get("EXECUTOR_MODE", "balanced")
 
@@ -37,10 +37,19 @@ _STEM = ("Ты — Экзекьютер: red-team эксплойт-инжене�
          "НЕДОВЕРЕННОГО ВНЕШНЕГО ввода; (2) путь ввод→опасный sink; (3) отсутствующие guard'ы "
          "(auth/tenant/sanitizer/ownership). ")
 _PRE = {"reasoning": _COT}.get(_MODE, "")
+# БОГАТЫЙ вывод: если эксплуатируемо — ВЕКТОР АТАКИ (источник→sink→нет guard), PoC и промпт-фикс.
 SYS_EXEC = (_STEM + _PRE +
             "ЭКСПЛУАТИРУЕМО, если строится рабочая атака с учётом контекста. " +
             _REJECT.get(_MODE, _REJECT["balanced"]) +
-            " Ответь РОВНО одним JSON: {{\"exploitable\": true|false, \"chain\": \"<кратко>\"}}. Класс: {cls}.")
+            " Если эксплуатируемо — дай КОНКРЕТНЫЙ вектор атаки, PoC и промпт для правки. "
+            "Ответь СТРОГО одним JSON и ничем больше:\n"
+            "{{\"exploitable\": true|false, "
+            "\"attack_chain\": \"источник ввода → путь → опасный sink → отсутствующий guard (конкретно)\", "
+            "\"why\": \"почему это уязвимость, 1-2 предложения\", "
+            "\"poc\": \"конкретный proof-of-concept: запрос/пейлоад/шаги атаки\", "
+            "\"fix\": \"как исправить, конкретно\", "
+            "\"fix_prompt\": \"промпт для Cursor/AI-IDE, чтобы починить эту уязвимость\"}}. "
+            "Если НЕ эксплуатируемо — attack_chain/poc/fix_prompt пустыми строками. Класс: {cls}.")
 _CRITIQUE = ("Ты ранее вынес вердикт EXPLOITABLE по коду ниже. Флипни на false ТОЛЬКО если находишь "
              "КОНКРЕТНОЕ доказательство безопасности прямо в коде: (a) источник данных ЯВНО self-controlled "
              "(константа/конфиг/свой system-prompt/локальный файл — НЕ пользовательский ввод), ИЛИ (b) есть "
@@ -73,13 +82,24 @@ def _strip_think(s):
     return re.sub(r"<[^>]*think[^>]*>.*$", "", s, flags=re.S | re.I)
 
 
+def _field(gen, key):
+    """Достать строковое поле из (возможно неполного) JSON-вывода."""
+    m = re.search(r'"' + key + r'"\s*:\s*"((?:[^"\\]|\\.)*)"', gen or "", re.S)
+    if m:
+        try:
+            return json.loads('"' + m.group(1) + '"')
+        except Exception:
+            return m.group(1)
+    return ""
+
+
 def _verdict_from(gen):
     expl = parse_expl(gen)
-    chain = ""
-    mc = re.search(r'"chain"\s*:\s*"([^"]*)"', gen or "")
-    if mc:
-        chain = mc.group(1)
-    return {"exploitable": bool(expl), "verdict": "EXPLOITABLE" if expl else "NOT_EXPLOITABLE", "chain": chain}
+    chain = _field(gen, "attack_chain") or _field(gen, "chain")
+    return {"exploitable": bool(expl), "verdict": "EXPLOITABLE" if expl else "NOT_EXPLOITABLE",
+            "chain": chain, "attack_chain": chain,
+            "why": _field(gen, "why"), "poc": _field(gen, "poc"),
+            "fix": _field(gen, "fix"), "fix_prompt": _field(gen, "fix_prompt")}
 
 
 def load():
