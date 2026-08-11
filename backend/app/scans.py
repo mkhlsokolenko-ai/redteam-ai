@@ -322,6 +322,54 @@ def _render_pdf(scan: Scan) -> bytes:
     return bytes(pdf.output())
 
 
+def _report_html_print(scan: Scan) -> str:
+    """Печатная (light) версия отчёта для WeasyPrint → PDF: богатый брендинг, кириллица."""
+    rows = ""
+    for i, f in enumerate(scan.findings, 1):
+        fix = ""
+        if not f.paywalled and f.fixCode:
+            fix = f"<div class=cap>Фикс (diff)</div><pre class=add>{_e(f.fixCode)}</pre>"
+        conf = "✓ подтверждено" if f.confidence == "confirmed" else "⚠ требует проверки"
+        rows += (f"<div class=finding><div class=fh><span class='dot {_e(f.severity)}'></span>"
+                 f"<b>{i}. {_e(f.title)}</b><span class=conf>{conf}</span></div>"
+                 f"<div class=meta>{_e(f.file)}:{f.line} · severity {_e(f.severity)} · {' · '.join(_e(t) for t in (f.tags or []))}</div>"
+                 f"<div class=why>{_e(f.why or f.teaser)}</div>{fix}</div>")
+    dt = scan.finished_at.strftime("%d.%m.%Y %H:%M") if scan.finished_at else ""
+    return f"""<!DOCTYPE html><html lang=ru><head><meta charset=UTF-8><style>
+@page {{ size: A4; margin: 18mm 16mm; @bottom-center {{ content: "red-team.tech · стр. " counter(page) "/" counter(pages); font-size: 8pt; color: #9AA0A6; }} }}
+body{{font-family:'DejaVu Sans',sans-serif;color:#1A1D21;font-size:11pt;line-height:1.5}}
+.brandbar{{border-bottom:3px solid #EF1735;padding-bottom:8px;margin-bottom:16px}}
+.brand{{color:#EF1735;font-weight:700;font-size:15pt;font-family:'DejaVu Sans Mono',monospace}}
+h1{{font-size:20pt;margin:14px 0 2px}} .sub{{color:#6B7075;font-family:'DejaVu Sans Mono',monospace;font-size:10pt;margin-bottom:6px}}
+.grade{{display:inline-block;border:1.5px solid #F2994A;color:#C77620;border-radius:6px;padding:1px 12px;font-weight:700;font-size:15pt}}
+.finding{{border:1px solid #E3E6EA;border-radius:10px;padding:14px;margin:12px 0;background:#FBFCFD}}
+.fh{{font-size:12.5pt}} .conf{{float:right;color:#1E8A3C;font-size:9pt;font-family:'DejaVu Sans Mono',monospace}}
+.dot{{width:9px;height:9px;border-radius:9px;display:inline-block;margin-right:6px}}
+.critical{{background:#EB5757}}.high{{background:#F2994A}}.medium{{background:#D4B106}}.low{{background:#27A644}}
+.meta{{color:#6B7075;font-family:'DejaVu Sans Mono',monospace;font-size:9pt;margin:6px 0}} .why{{margin:6px 0}}
+.cap{{color:#6B7075;font-size:8.5pt;text-transform:uppercase;margin:10px 0 3px;font-family:'DejaVu Sans Mono',monospace}}
+pre{{background:#F4F6F8;border:1px solid #E3E6EA;border-radius:6px;padding:10px;font-size:9pt;white-space:pre-wrap;font-family:'DejaVu Sans Mono',monospace}} pre.add{{color:#1E7A34}}
+.ft{{color:#9AA0A6;font-size:8.5pt;border-top:1px solid #E3E6EA;margin-top:22px;padding-top:12px}}
+</style></head><body>
+<div class=brandbar><span class=brand>red-team<span style="color:#1A1D21">.tech</span></span></div>
+<h1>Отчёт о сканировании</h1><div class=sub>{_e(scan.repo_url)}</div>
+<div><span class=grade>{_e(scan.grade or '?')}</span> &nbsp; {len(scan.findings)} находок · ~{round((scan.loc or 0)/1000)}K строк · {dt}</div>
+<h2 style="font-size:14pt;margin-top:22px">Находки</h2>{rows or '<p>Находок не обнаружено.</p>'}
+<div class=ft>Сгенерировано red-team.tech — AI-native AppSec-сканер · Самозанятый Соколенко М.В., ИНН 772374232935.
+Секреты маскируются; отчёт носит информационно-аналитический характер.</div>
+</body></html>"""
+
+
+def _render_pdf_best(scan: Scan) -> bytes:
+    """WeasyPrint (богатый брендинг, BSD) → фолбэк fpdf2, если нативные библиотеки недоступны."""
+    try:
+        from weasyprint import HTML
+        return HTML(string=_report_html_print(scan)).write_pdf()
+    except Exception as e:
+        print(f"[weasyprint unavailable, fallback fpdf2] {e}")
+        return _render_pdf(scan)
+
+
 @router.get("/{scan_id}/report")
 def scan_report(scan_id: int, format: str = "html",
                 db: DbSession = Depends(get_db), user: User = Depends(current_user)):
@@ -329,7 +377,7 @@ def scan_report(scan_id: int, format: str = "html",
     if scan is None or scan.user_id != user.id:
         raise HTTPException(status_code=404, detail="Скан не найден")
     if format == "pdf":
-        return Response(_render_pdf(scan), media_type="application/pdf",
+        return Response(_render_pdf_best(scan), media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="red-team-report-{scan_id}.pdf"'})
     return Response(_render_report(scan), media_type="text/html; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="red-team-report-{scan_id}.html"'})

@@ -14,3 +14,4 @@ arq==0.26.3                   # async worker
 fpdf2==2.8.2                  # PDF-отчёт (кириллица через DejaVu)
 PyJWT[crypto]==2.13.0         # GitHub App: RS256 app-JWT (installation-token)
 natasha==1.6.0                # ПДн ML-слой: RU-NER имён/адресов (152-ФЗ), MIT
+weasyprint==63.1              # брендированный PDF из HTML/CSS (BSD; кириллица), фолбэк — fpdf2
