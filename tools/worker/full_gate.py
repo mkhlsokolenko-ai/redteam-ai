@@ -177,12 +177,23 @@ RECALL_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".sql", ".go", ".java
 RECALL_SKIP = ("node_modules", "/.git", "/dist", "/build", "/vendor", "/.venv", "/venv", "/__pycache__",
                ".min.js", "/test", "/tests", "/spec", "/migrations")
 CHUNK_LINES = int(os.environ.get("RECALL_CHUNK_LINES", "80"))
-MAX_CHUNKS = int(os.environ.get("RECALL_MAX_CHUNKS", "600"))
+MAX_CHUNKS = int(os.environ.get("RECALL_MAX_CHUNKS", "250"))   # bound под латентность Gemma-12B
+RECALL_TIMEOUT = int(os.environ.get("RECALL_TIMEOUT", "300"))
+# Пре-фильтр: в LLM-детекторы гоним ТОЛЬКО чанки с sink/source-паттернами (не весь boilerplate).
+# Режет нагрузку на Gemma в разы, recall по релевантному коду сохраняется.
+import re as _re
+_INTEREST = _re.compile(
+    r"\b(query|execute|exec|eval|system|spawn|subprocess|popen|fetch|axios|request|open|read|"
+    r"sequelize|knex|prisma|mongoose|db\.|sql|cursor|params|req\.|request\.|body|input|"
+    r"template|render|innerHTML|dangerouslySet|pickle|yaml\.load|deserialize|"
+    r"embed|embedding|vectorstore|vector_store|index\.add|retriev|rag|prompt|system_prompt|"
+    r"messages|llm|openai|anthropic|agent|tool|createClient|service_role|secret|token|api_?key)\b",
+    _re.I)
 
 
-def _post_json(url: str, payload: dict, timeout: int = 900) -> dict:
+def _post_json(url: str, payload: dict, timeout: int = None) -> dict:
     req = _urlreq.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
-    with _urlreq.urlopen(req, timeout=timeout) as r:
+    with _urlreq.urlopen(req, timeout=timeout or RECALL_TIMEOUT) as r:
         return json.load(r)
 
 
@@ -207,7 +218,7 @@ def _recall_llm(repo_dir: str) -> list[dict]:
                 continue
             for i in range(0, len(lines), CHUNK_LINES):
                 code = "".join(lines[i:i + CHUNK_LINES]).strip()
-                if len(code) < 40:            # пропускаем пустые/крошечные окна
+                if len(code) < 40 or not _INTEREST.search(code):   # только код с sink/source-паттернами
                     continue
                 chunks.append((rel, i + 1, code[:4000]))
                 if len(chunks) >= MAX_CHUNKS:
