@@ -250,6 +250,22 @@ M3 findings-DB (fingerprint + lifecycle) + локальный дашборд →
 - **Q1.** M6(B) control-plane: что именно в метаданных (класс+путь+статус) — согласовать «код не уходит».
 - **Q2.** Пакетирование/прайсинг (per-repo / per-dev / appliance-лицензия) — отдельный GTM-документ.
 
+## 13. B2C SaaS — РЕАЛИЗОВАНО (2026-08, прод red-team.tech)
+
+Развёрнут публичный SaaS: 2 сервера (app-tier Timeweb + GPU-бокс qudata через SSH-туннель). Инфра/env — `docs/DEPLOYMENT.md` §«B2C SaaS Production».
+
+**Воронка:** Landing (скан публичного репо без регистрации) → **TierChoice** (глубина + оценка цены) → ScanProgress → Results → Report (PDF/HTML/MD/SARIF/CSV, маскировка секретов). Вход: GitHub OAuth / magic-link / Яндекс ID. Навигация — **стек истории** (Назад = реальный предыдущий экран).
+
+**Скан-пайплайн в проде (не огрызок):** `serve_scan /scan` = **full_gate** (Semgrep-правила + **CodeQL**-taint + supply_gate + isolation_gate → Экзекьютер-Мистраль подтверждает эксплуатируемость) + **Секрет-вахта (gitleaks)**. CodeQL — на тире *thorough* (латентность DB-билда), *fast* = быстрые гейты. `GPU_WORKER_URL` пусто = mock; выставить → реальные сканы (после arq-очереди).
+
+**Фичи-модули (включаемые аддоны):** (1) 🛡 Карта ПДн 152-ФЗ (СНИЛС/ИНН/карта/паспорт/+7 с чек-суммами + маскировка + Natasha RU-NER); (2) 🚦 PR-гейт · 🔧 Авто-PR · 🔔 Мониторинг — через **GitHub App** (webhook→check_run/PR; App ID 4554883); (3) ↩ Регресс-сторож (fingerprint без line); (4) 🔑 Секрет-вахта (gitleaks); (5) 📄 Брендированный отчёт (WeasyPrint). Каждый аддон: описание + «Нужен GitHub App»-плашка; не показываем/не биллим нерабочее.
+
+**Поддержка:** ящик support@red-team.tech (Яндекс 360) + RAG-бот (Мистраль + эмбеддинги + 👍/👎-маховик + очередь). **Биллинг:** Robokassa (СБП/карты) + авточек НПД + возвраты (RefundOperation) + оферта §5. **Админка (2FA):** P&L, юзеры, затраты, новости, FAQ, возвраты. **GEO:** `bot.html` AI-краулерам + robots/sitemap/llms/FAQPage.
+
+**Бенчмарк (held-out n=226, ДВЕ ОСИ):** (A) многоклассовая детекция mF1 **0.402**, **LOAD 0.212 (лучший)**, exact 0.575 — precision-first, recall-провал на taint (a3/a5/b2/d2 закрывает CodeQL); (B) exploit-верификация Экзекьютера macro-F1 **0.81** (moat, на лендинг честно это).
+
+**Масштаб (TODO):** Экзекьютер serial → **vLLM** (10-30x); сканы синхронны → **arq-очередь** (в deps); app-tier 2 воркера (RAM с twenty CRM) → свой бокс.
+
 ---
 Связано: `docs/PRODUCT-PROPOSAL.md` (обоснование фич), `docs/DEPLOYMENT.md` + `docs/RUNBOOK.md`
 (развёртывание), `docs/DEVLOG.md` (движок/гейты), `docs/engagements/consent.md` (RoE).
