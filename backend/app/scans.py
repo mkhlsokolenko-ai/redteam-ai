@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from . import gpu_client, ledger
-from .auth import current_user
+from .auth import current_user, optional_user
 from .config import settings
 from .db import get_db
 from .models import Finding, Scan, User, utcnow
@@ -74,14 +74,14 @@ def demo_scan(body: ScanRequest, db: DbSession = Depends(get_db), user: User = D
         raise HTTPException(status_code=402, detail={
             "error": "demo_used",
             "message": "Бесплатный демо-скан уже использован. Пополните баланс — быстрый скан от 50 ₽."})
-    loc = gpu_client.estimate_loc(body.repo_url)
+    loc = gpu_client.estimate_loc(body.repo_url, user.github_token)
     if loc > settings.demo_max_loc:
         raise HTTPException(status_code=402, detail={
             "error": "too_big", "loc": loc, "limit_loc": settings.demo_max_loc,
             "message": f"Репозиторий большой (~{loc:,} строк, лимит бесплатного демо — {settings.demo_max_loc:,} строк). "
                        f"Для полного скана войдите и пополните баланс — от 50 ₽."})
     try:
-        result = gpu_client.run_scan(body.repo_url, "fast", loc)   # демо всегда быстрый тир
+        result = gpu_client.run_scan(body.repo_url, "fast", loc, user.github_token)   # демо всегда быстрый тир
     except gpu_client.ScanError as e:
         print(f"[demo scan failed] {body.repo_url}: {e}")
         raise HTTPException(status_code=502, detail={"error": "scan_failed", "message": e.user_message})
@@ -102,9 +102,11 @@ def demo_scan(body: ScanRequest, db: DbSession = Depends(get_db), user: User = D
 
 
 @router.post("/estimate-public")
-def estimate_public(body: ScanRequest):
-    """Публичная оценка объёма и цены (без auth) — для экрана выбора глубины на лендинге."""
-    loc = gpu_client.estimate_loc(body.repo_url)
+def estimate_public(body: ScanRequest, user: User | None = Depends(optional_user)):
+    """Оценка объёма и цены для экрана выбора глубины. Работает и анонимно (публичные репо),
+    и для залогиненных — тогда с их GitHub-токеном, чтобы верно посчитать приватные репо
+    (иначе оценка = случайный фолбэк ≠ реальному списанию → сюрприз-402)."""
+    loc = gpu_client.estimate_loc(body.repo_url, user.github_token if user else None)
     return {"repo_url": body.repo_url, "loc": loc,
             "cost_fast_kopecks": scan_cost_kopecks(loc, "fast"),
             "cost_thorough_kopecks": scan_cost_kopecks(loc, "thorough"),

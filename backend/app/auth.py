@@ -108,6 +108,20 @@ def current_user(
     return db.get(User, sess.user_id)
 
 
+def optional_user(
+    rt_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+    db: DbSession = Depends(get_db),
+) -> User | None:
+    """Как current_user, но без 401 — возвращает юзера, если сессия валидна, иначе None.
+    Для эндпоинтов, работающих и для анонимов, и для залогиненных (напр. оценка приватного репо по токену)."""
+    if not rt_session:
+        return None
+    sess = db.get(Session, rt_session)
+    if sess is None or sess.expires_at < utcnow():
+        return None
+    return db.get(User, sess.user_id)
+
+
 ADMIN_2FA_TTL_HOURS = 12
 
 
