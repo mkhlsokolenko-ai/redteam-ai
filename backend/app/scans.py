@@ -75,12 +75,11 @@ def demo_scan(body: ScanRequest, db: DbSession = Depends(get_db), user: User = D
             "error": "demo_used",
             "message": "Бесплатный демо-скан уже использован. Пополните баланс — быстрый скан от 50 ₽."})
     loc = gpu_client.estimate_loc(body.repo_url)
-    size_chars = loc * 40                       # estimate_loc = байты//40 → обратно к символам-байтам
-    if size_chars > settings.demo_max_chars:
+    if loc > settings.demo_max_loc:
         raise HTTPException(status_code=402, detail={
-            "error": "too_big", "size_chars": size_chars, "limit_chars": settings.demo_max_chars,
-            "message": f"Репозиторий большой (~{size_chars:,} символов, лимит демо — {settings.demo_max_chars:,}). "
-                       f"Бесплатное демо — для небольших репо; для полного скана пополните баланс."})
+            "error": "too_big", "loc": loc, "limit_loc": settings.demo_max_loc,
+            "message": f"Репозиторий большой (~{loc:,} строк, лимит бесплатного демо — {settings.demo_max_loc:,} строк). "
+                       f"Для полного скана войдите и пополните баланс — от 50 ₽."})
     try:
         result = gpu_client.run_scan(body.repo_url, "fast", loc)   # демо всегда быстрый тир
     except Exception as e:
