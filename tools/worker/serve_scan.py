@@ -85,39 +85,52 @@ def scan():
     if not re.match(r"^https?://", repo):
         return jsonify({"error": "repo_url http(s) required"}), 422
 
+    import time as _t
+    _ts = {}
+    _t0 = _t.time()
     tmp = tempfile.mkdtemp(prefix="rtscan_")
     try:
         cl = subprocess.run(["git", "clone", "--depth", "1", "--quiet", repo, tmp],
-                            capture_output=True, timeout=120)
+                            capture_output=True, timeout=300)
         if cl.returncode != 0:
             return jsonify({"error": "clone failed", "detail": cl.stderr.decode()[:300]}), 400
+        _ts["clone"] = round(_t.time() - _t0, 1); _m = _t.time()
         loc = _cloc(tmp)
         # ПОЛНЫЙ гейт (не огрызок): Semgrep+CodeQL+supply+isolation. CodeQL — только thorough (латентность).
         import full_gate as fg
         cands = fg.full_gate(tmp, codeql=(tier == "thorough"))
+        _ts["gates"] = round(_t.time() - _m, 1); _m = _t.time()
         # Экзекьютер (vLLM AWQ, 11.08) судит ВСЕ mapped-кандидаты одним батчем → continuous batching
         # (~49x vs bnb-серийно). Немапленные (нативный CWE) — без суда (scanner-confirmed).
         mapped_idx = [i for i, c in enumerate(cands) if c.get("mapped", True)]
         verdicts = _judge_batch([{"class": cands[i]["cls"], "code": cands[i].get("code", "")} for i in mapped_idx])
+        _ts["judge"] = round(_t.time() - _m, 1)
         vmap = dict(zip(mapped_idx, verdicts))
         findings = []
         for i, c in enumerate(cands):
+            rich = {}
             if c.get("mapped", True):                        # наш класс → вердикт Экзекьютера (из батча)
-                v = vmap.get(i) or {"exploitable": False, "chain": ""}
+                v = vmap.get(i) or {"exploitable": False}
                 conf = "confirmed" if v.get("exploitable") else "uncertain"
-                chain = v.get("chain", "")
+                chain = v.get("attack_chain") or v.get("chain", "")
+                rich = {"why": v.get("why", ""), "poc": v.get("poc", ""),
+                        "fix": v.get("fix", ""), "fix_prompt": v.get("fix_prompt", "")}
             else:                                            # нативный CWE (XSS/XXE/redirect…) — флагаем ВСЁ,
                 conf = "confirmed"                           # CodeQL-taint высокоточен → scanner-confirmed без Экзекьютера
                 chain = f"{c.get('gate','')}: {c.get('rule','')}"
             findings.append({"cls": c["cls"], "mapped": c.get("mapped", True), "rule": c.get("rule", ""),
                             "file": c.get("file", ""), "line": c.get("line", 0), "gate": c.get("gate", ""),
-                            "confidence": conf, "attack_chain": chain})
+                            "confidence": conf, "attack_chain": chain, **rich})
         # Секрет-вахта (gitleaks) — детерминированно, без Экзекьютера
+        _m = _t.time()
         for s in fg.secret_scan(tmp):
             findings.append({"cls": "secret_leak", "file": s.get("file", ""), "line": s.get("line", 0),
                             "gate": "gitleaks", "confidence": "confirmed",
                             "attack_chain": f"Секрет ({s.get('rule','')}) в {s.get('file','')}:{s.get('line',0)}"})
-        return jsonify({"loc": loc, "findings": findings, "n_candidates": len(cands)})
+        _ts["secrets"] = round(_t.time() - _m, 1)
+        _ts["total"] = round(_t.time() - _t0, 1)
+        return jsonify({"loc": loc, "findings": findings, "n_candidates": len(cands),
+                        "mapped_judged": len(mapped_idx), "timing": _ts})
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

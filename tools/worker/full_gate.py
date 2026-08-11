@@ -165,11 +165,89 @@ def secret_scan(repo_dir: str) -> list[dict]:
     return out
 
 
+# ── RECALL-ГЕЙТ (обученные LLM-детекторы): Гончая=ai-native, Gemma=классика ──
+# Роль детектора (не фильтра): проходим код файлами/чанками через Гончую+Gemma → класс-кандидаты.
+# Семгреп/CodeQL/isolation = дополняют/уточняют. RECALL_ENABLE=0 отключает (fallback на сканеры).
+import urllib.request as _urlreq
+
+HOUND_URL = os.environ.get("HOUND_URL", "http://127.0.0.1:8902")
+GEMMA_URL = os.environ.get("GEMMA_URL", "http://127.0.0.1:8903")
+RECALL_ENABLE = os.environ.get("RECALL_ENABLE", "1") == "1"
+RECALL_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".sql", ".go", ".java", ".rb", ".php", ".vue", ".svelte")
+RECALL_SKIP = ("node_modules", "/.git", "/dist", "/build", "/vendor", "/.venv", "/venv", "/__pycache__",
+               ".min.js", "/test", "/tests", "/spec", "/migrations")
+CHUNK_LINES = int(os.environ.get("RECALL_CHUNK_LINES", "80"))
+MAX_CHUNKS = int(os.environ.get("RECALL_MAX_CHUNKS", "600"))
+
+
+def _post_json(url: str, payload: dict, timeout: int = 900) -> dict:
+    req = _urlreq.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+    with _urlreq.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def _recall_llm(repo_dir: str) -> list[dict]:
+    """Гончая(ai-native)+Gemma(классика) как ДЕТЕКТОРЫ: чанки кода → класс-кандидаты."""
+    if not RECALL_ENABLE:
+        return []
+    chunks = []  # (file_rel, start_line, code)
+    for root, dirs, files in os.walk(repo_dir):
+        dirs[:] = [d for d in dirs if d not in ("node_modules", ".git", "dist", "build", "vendor", ".venv", "venv", "__pycache__")]
+        for fn in files:
+            if not fn.lower().endswith(RECALL_EXT):
+                continue
+            fp = os.path.join(root, fn)
+            rel = os.path.relpath(fp, repo_dir)
+            if any(s in ("/" + rel.replace("\\", "/")) for s in RECALL_SKIP):
+                continue
+            try:
+                with open(fp, "r", errors="ignore") as f:
+                    lines = f.readlines()
+            except Exception:
+                continue
+            for i in range(0, len(lines), CHUNK_LINES):
+                code = "".join(lines[i:i + CHUNK_LINES]).strip()
+                if len(code) < 40:            # пропускаем пустые/крошечные окна
+                    continue
+                chunks.append((rel, i + 1, code[:4000]))
+                if len(chunks) >= MAX_CHUNKS:
+                    break
+            if len(chunks) >= MAX_CHUNKS:
+                break
+        if len(chunks) >= MAX_CHUNKS:
+            break
+    if not chunks:
+        return []
+    items = [{"code": c[2]} for c in chunks]
+    out = []
+    # Гончая — ai-native классы
+    try:
+        res = _post_json(HOUND_URL + "/surface_batch", {"items": items}).get("results", [])
+        for (rel, ln, _code), r in zip(chunks, res):
+            for cls in r.get("classes", []):
+                if cls in CLASSES:
+                    out.append({"cls": cls, "file": rel, "line": ln, "code": _code, "gate": "hound", "mapped": True})
+    except Exception as e:
+        print(f"[recall hound FAIL] {e}", file=sys.stderr)
+    # Gemma — классика
+    try:
+        res = _post_json(GEMMA_URL + "/classic_batch", {"items": items}).get("results", [])
+        for (rel, ln, _code), r in zip(chunks, res):
+            for cls in r.get("classes", []):
+                cls = cls if cls in CLASSES else _cls_of(cls)
+                if cls:
+                    out.append({"cls": cls, "file": rel, "line": ln, "code": _code, "gate": "gemma", "mapped": True})
+    except Exception as e:
+        print(f"[recall gemma FAIL] {e}", file=sys.stderr)
+    return out
+
+
 def full_gate(repo_dir: str, codeql: bool | None = None) -> list[dict]:
-    """Все гейты → дедуп по (cls,file,line) → cap. Semgrep приоритетнее (есть код-сниппет).
+    """Полный пайп: RECALL-детекторы (Гончая+Gemma) + Semgrep + CodeQL + supply/isolation → дедуп → cap.
     codeql=None → по env CODEQL_ENABLE; False → без CodeQL (fast-тир, низкая латентность)."""
     do_codeql = CODEQL_ENABLE if codeql is None else codeql
-    cands = _semgrep(repo_dir) + (_codeql(repo_dir) if do_codeql else []) + _gates(repo_dir)
+    cands = (_recall_llm(repo_dir) + _semgrep(repo_dir)
+             + (_codeql(repo_dir) if do_codeql else []) + _gates(repo_dir))
     seen, dedup = set(), []
     for c in cands:
         key = (c["cls"], c["file"], c["line"])

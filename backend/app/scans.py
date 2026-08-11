@@ -442,14 +442,20 @@ def _report_html_print(scan: Scan, client_logo: str | None = None) -> str:
     client_logo — data:image/... URI клиента для co-branding в шапке (опционально)."""
     rows = ""
     for i, f in enumerate(scan.findings, 1):
-        fix = ""
-        if not f.paywalled and f.fixCode:
-            fix = f"<div class=cap>Фикс (diff)</div><pre class=add>{_e(f.fixCode)}</pre>"
+        vec = f"<div class=cap>Вектор атаки</div><div class=chain>{_e(f.attack_chain)}</div>" if f.attack_chain else ""
+        extra = ""
+        if not f.paywalled:
+            if f.poc:
+                extra += f"<div class=cap>Как эксплуатируется (PoC)</div><pre>{_e(f.poc)}</pre>"
+            if f.fixCode:
+                extra += f"<div class=cap>Фикс</div><pre class=add>{_e(f.fixCode)}</pre>"
+            if f.fixPrompt:
+                extra += f"<div class=cap>Промпт для Cursor/AI-IDE</div><pre>«{_e(f.fixPrompt)}»</pre>"
         conf = "✓ подтверждено" if f.confidence == "confirmed" else "⚠ требует проверки"
         rows += (f"<div class=finding><div class=fh><span class='dot {_e(f.severity)}'></span>"
                  f"<b>{i}. {_e(f.title)}</b><span class=conf>{conf}</span></div>"
                  f"<div class=meta>{_e(f.file)}:{f.line} · severity {_e(f.severity)} · {' · '.join(_e(t) for t in (f.tags or []))}</div>"
-                 f"<div class=why>{_e(f.why or f.teaser)}</div>{fix}</div>")
+                 f"<div class=why>{_e(f.why or f.teaser)}</div>{vec}{extra}</div>")
     dt = scan.finished_at.strftime("%d.%m.%Y %H:%M") if scan.finished_at else ""
     return f"""<!DOCTYPE html><html lang=ru><head><meta charset=UTF-8><style>
 @page {{ size: A4; margin: 18mm 16mm; @bottom-center {{ content: "red-team.tech · стр. " counter(page) "/" counter(pages); font-size: 8pt; color: #9AA0A6; }} }}
@@ -463,6 +469,7 @@ h1{{font-size:20pt;margin:14px 0 2px}} .sub{{color:#6B7075;font-family:'DejaVu S
 .dot{{width:9px;height:9px;border-radius:9px;display:inline-block;margin-right:6px}}
 .critical{{background:#EB5757}}.high{{background:#F2994A}}.medium{{background:#D4B106}}.low{{background:#27A644}}
 .meta{{color:#6B7075;font-family:'DejaVu Sans Mono',monospace;font-size:9pt;margin:6px 0}} .why{{margin:6px 0}}
+.chain{{font-family:'DejaVu Sans Mono',monospace;font-size:9.5pt;color:#B23A1E;background:#FCF3F0;border-left:3px solid #EF1735;padding:6px 10px;border-radius:4px}}
 .cap{{color:#6B7075;font-size:8.5pt;text-transform:uppercase;margin:10px 0 3px;font-family:'DejaVu Sans Mono',monospace}}
 pre{{background:#F4F6F8;border:1px solid #E3E6EA;border-radius:6px;padding:10px;font-size:9pt;white-space:pre-wrap;font-family:'DejaVu Sans Mono',monospace}} pre.add{{color:#1E7A34}}
 .ft{{color:#9AA0A6;font-size:8.5pt;border-top:1px solid #E3E6EA;margin-top:22px;padding-top:12px}}

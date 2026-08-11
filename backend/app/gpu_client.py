@@ -204,13 +204,20 @@ def _run_real(repo_url: str, tier: str, loc: int, github_token: str | None = Non
     for f in data.get("findings", []):
         cls = f["cls"]
         meta = _enrich(cls)
+        # ПРЕДПОЧИТАЕМ богатый вывод Экзекьютера (attack_chain/why/poc/fix_prompt) каталогу —
+        # каталог = фолбэк только для полей, что Экзекьютер не дал.
+        why = f.get("why") or meta["why"]
+        poc = f.get("poc") or meta["poc"]
+        fix_code = f.get("fix") or meta["fixCode"]
+        fix_prompt = f.get("fix_prompt") or meta["fixPrompt"]
+        teaser = (why[:160] if why else meta["teaser"])
         findings.append({
             "cls": cls, "group": meta["group"], "severity": meta["severity"],
             "confidence": f.get("confidence", "uncertain"), "title": meta["title"],
-            "tags": meta["tags"], "teaser": meta["teaser"], "file": f["file"], "line": f["line"],
+            "tags": meta["tags"], "teaser": teaser, "file": f["file"], "line": f["line"],
             "attack_chain": f.get("attack_chain", ""), "sink": "", "taint_path": "",
-            "why": meta["why"], "poc": meta["poc"], "fixCode": meta["fixCode"],
-            "fixPrompt": meta["fixPrompt"], "paywalled": True,
+            "why": why, "poc": poc, "fixCode": fix_code,
+            "fixPrompt": fix_prompt, "paywalled": True,
         })
     crit = sum(1 for f in findings if f["severity"] == "critical")
     grade = "F" if crit >= 2 else "D" if crit == 1 else "C" if len(findings) >= 4 else "B" if findings else "A"
