@@ -90,7 +90,11 @@ export default function Report({ scan, onBack, onPricing }) {
 
   return (
     <div>
-      <TopNav onHome={onBack} right={<Button size="sm" onClick={download}>Скачать · {FMT[fmt][0]}</Button>} />
+      <TopNav onHome={onBack} right={
+        <span style={{ display: "flex", gap: 8 }}>
+          <Button size="sm" variant="secondary" onClick={onBack}>← Назад</Button>
+          <Button size="sm" onClick={download}>↓ Скачать · {FMT[fmt][0]}</Button>
+        </span>} />
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 4 }}>
           <h2 style={{ font: "510 24px var(--font-ui)", margin: 0 }}>Отчёт</h2>
@@ -151,12 +155,16 @@ export default function Report({ scan, onBack, onPricing }) {
               <Caps style={{ flex: 1 }}>Превью · {FMT[fmt][0]}</Caps>
               {scan.grade ? <Grade grade={scan.grade} size={26} /> : null}
               <span style={{ font: "11.5px var(--font-mono)", color: "var(--text-3)" }}>{rows.length} нах.</span>
+              <Button size="sm" onClick={download}>↓ Скачать</Button>
             </div>
             <div style={{ padding: 20 }}>
               <pre style={{ margin: 0, background: "var(--bg-inset)", border: "1px solid var(--border-1)",
                 borderRadius: "var(--radius-m)", padding: "16px 18px", font: "12px/1.7 var(--font-mono)",
                 color: "var(--text-body)", whiteSpace: "pre-wrap", overflowX: "auto", maxHeight: 520 }}>
                 {rows.length ? preText : "Под текущий фильтр находок нет — измени охват."}</pre>
+            </div>
+            <div style={{ padding: "0 20px 20px" }}>
+              <Button onClick={download} style={{ width: "100%" }}>↓ Скачать отчёт · {FMT[fmt][0]}</Button>
             </div>
           </Card>
         </div>

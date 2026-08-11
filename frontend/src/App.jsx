@@ -112,7 +112,7 @@ export default function App() {
       onRepos={() => setScreen("repos")} onBilling={() => setScreen("billing")}
       onProfile={() => setScreen("profile")} onLedger={() => setScreen("ledger")}
       onBlackBox={() => setScreen("blackbox")}
-      onNewScan={(repo, tier) => { track("scan_started", { repo }); setCtx({ repo, tier, run: () => api.createScan(repo, tier) }); setScreen("progress"); }}
+      onNewScan={(repo) => { setCtx({ repo }); setScreen("tier"); }}
       onOpenScan={async id => { try { const r = await api.getScan(id); setCtx({ result: r }); setScreen("results"); } catch {} }} />;
   }
   if (screen === "billing" && user) {
@@ -133,7 +133,7 @@ export default function App() {
   }
   if (screen === "repos" && user) {
     return <Repos user={user} go={nav} onHome={() => setScreen("account")}
-      onScanRepo={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx({ repo: url, tier, run: () => api.createScan(url, tier) }); setScreen("progress"); }}
+      onScanRepo={(url) => { setCtx({ repo: url }); setScreen("tier"); }}
       onOpenRepo={r => { setCtx(c => ({ ...c, repoDetail: r })); setScreen("repodetail"); }}
       onBlackBox={() => setScreen("blackbox")} />;
   }
@@ -141,7 +141,7 @@ export default function App() {
     return <RepoDetail repo={ctx.repoDetail} user={user} go={nav} onBack={() => setScreen("repos")}
       onBilling={() => setScreen("billing")} onAccount={() => setScreen("account")}
       onMonitor={() => setScreen("monitor")}
-      onRescan={(url, tier = "thorough") => { track("scan_started", { repo: url }); setCtx(c => ({ ...c, repo: url, tier, run: () => api.createScan(url, tier) })); setScreen("progress"); }}
+      onRescan={(url) => { setCtx(c => ({ ...c, repo: url })); setScreen("tier"); }}
       onOpenFinding={(f, sid) => { setCtx(c => ({ ...c, finding: f, findingBack: "repodetail", findingScanId: sid })); setScreen("finding"); }}
       onOpenReport={r => { setCtx(c => ({ ...c, report: r })); setScreen("report"); }} />;
   }
@@ -165,7 +165,7 @@ export default function App() {
   return (
     <>
       {verifyErr ? <div style={{ textAlign: "center", padding: 12, background: "var(--accent-bg)", color: "var(--accent)", font: "13px var(--font-mono)" }}>{verifyErr}</div> : null}
-      <Landing onScan={r => { track("scan_started", { repo: r }); setCtx({ repo: r, tier: "fast", run: () => api.demoScan(r) }); setScreen("progress"); }}
+      <Landing onScan={r => { setCtx({ repo: r }); setScreen("tier"); }}
         onLogin={gotoAuth} onSupport={() => setScreen("support")} />
     </>
   );
