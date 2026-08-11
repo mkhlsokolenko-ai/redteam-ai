@@ -82,6 +82,9 @@ def demo_scan(body: ScanRequest, db: DbSession = Depends(get_db), user: User = D
                        f"Для полного скана войдите и пополните баланс — от 50 ₽."})
     try:
         result = gpu_client.run_scan(body.repo_url, "fast", loc)   # демо всегда быстрый тир
+    except gpu_client.ScanError as e:
+        print(f"[demo scan failed] {body.repo_url}: {e}")
+        raise HTTPException(status_code=502, detail={"error": "scan_failed", "message": e.user_message})
     except Exception as e:
         print(f"[demo scan failed] {body.repo_url}: {e}")
         raise HTTPException(status_code=502, detail={
@@ -111,7 +114,7 @@ def estimate_public(body: ScanRequest):
 @router.post("/estimate")
 def estimate(body: ScanRequest, user: User = Depends(current_user)):
     """Pre-scan квота (design S1): объём → стоимость → хватает ли баланса."""
-    loc = gpu_client.estimate_loc(body.repo_url)
+    loc = gpu_client.estimate_loc(body.repo_url, user.github_token)
     cost = scan_cost_kopecks(loc, body.tier)
     return {
         "repo_url": body.repo_url, "loc": loc, "tier": body.tier,
@@ -151,7 +154,7 @@ def _finding_public(f: Finding) -> dict:
 def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
                 user: User = Depends(current_user)):
     """Запустить скан: оценка → гейт баланса → списание → каскад → находки."""
-    loc = gpu_client.estimate_loc(body.repo_url)
+    loc = gpu_client.estimate_loc(body.repo_url, user.github_token)
     cost = scan_cost_kopecks(loc, body.tier)
 
     scan = Scan(user_id=user.id, repo_url=body.repo_url, loc=loc, tier=body.tier,
@@ -167,7 +170,16 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
             "error": "insufficient_funds", "cost_kopecks": cost,
             "balance_kopecks": e.have, "topup_needed_kopecks": e.need - e.have})
 
-    result = gpu_client.run_scan(body.repo_url, body.tier, loc)
+    try:
+        result = gpu_client.run_scan(body.repo_url, body.tier, loc, user.github_token)
+    except gpu_client.ScanError as e:
+        # скан не состоялся → ВЕРНУТЬ деньги (не берём за неудачу) + понятная ошибка вместо 500
+        ledger.apply(db, user, cost, reason="scan_refund", ref=str(scan.id))
+        scan.status = "failed"
+        scan.finished_at = utcnow()
+        db.commit()
+        raise HTTPException(status_code=502, detail={
+            "error": "scan_failed", "message": e.user_message, "refunded_kopecks": cost})
     for f in result["findings"]:
         # владелец оплатил тщательный скан → фиксы открыты; _fit — защита от переполнения колонок
         db.add(Finding(scan_id=scan.id, **{**_fit_finding(f), "paywalled": False}))

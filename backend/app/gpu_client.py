@@ -67,15 +67,19 @@ def _seed(repo_url: str) -> int:
     return int(hashlib.sha256(repo_url.encode()).hexdigest(), 16)
 
 
-def estimate_loc(repo_url: str) -> int:
+def estimate_loc(repo_url: str, github_token: str | None = None) -> int:
     """Пред-скан оценка объёма (design S1) ДО старта — реально, через GitHub API (без клонирования).
-    Считаем по байтам исходников (GET /repos/{o}/{r}/languages) ≈ 40 байт/строка. Фолбэк — детерминир. мок."""
+    Считаем по байтам исходников (GET /repos/{o}/{r}/languages) ≈ 40 байт/строка. Фолбэк — детерминир. мок.
+    Токен пользователя — чтобы посчитать и приватные репо (scope repo)."""
     m = re.match(r"https?://(?:www\.)?github\.com/([^/]+)/([^/#?]+)", repo_url.strip())
     if m:
         owner, repo = m.group(1), m.group(2).replace(".git", "")
         try:
+            h = {"Accept": "application/vnd.github+json"}
+            if github_token:
+                h["Authorization"] = f"Bearer {github_token}"
             r = httpx.get(f"https://api.github.com/repos/{owner}/{repo}/languages",
-                          headers={"Accept": "application/vnd.github+json"}, timeout=10)
+                          headers=h, timeout=10)
             if r.status_code == 200:
                 total_bytes = sum(int(v) for v in r.json().values())
                 if total_bytes:
@@ -85,10 +89,29 @@ def estimate_loc(repo_url: str) -> int:
     return _seed(repo_url) % 48000 + 2000       # фолбэк, если API недоступен
 
 
-def run_scan(repo_url: str, tier: str, loc: int) -> dict:
-    """Запустить каскад. Возвращает {grade, findings:[...]}."""
+class ScanError(Exception):
+    """Скан не удался. user_message — понятный текст для клиента (без внутренних деталей)."""
+    def __init__(self, message: str, user_message: str = "Не удалось просканировать репозиторий."):
+        super().__init__(message)
+        self.user_message = user_message
+
+
+def _auth_clone_url(repo_url: str, token: str | None) -> str:
+    """Для приватных github-репо подставляем токен пользователя в clone-URL (scope repo)."""
+    if token and re.match(r"^https://github\.com/", repo_url.strip()):
+        return repo_url.replace("https://", f"https://x-access-token:{token}@", 1)
+    return repo_url
+
+
+def _scrub(s: str) -> str:
+    """Вырезать креды из URL, чтобы токен не попал в логи/ответ."""
+    return re.sub(r"//[^@/\s]+@", "//***@", s or "")
+
+
+def run_scan(repo_url: str, tier: str, loc: int, github_token: str | None = None) -> dict:
+    """Запустить каскад. Возвращает {grade, findings:[...]}. Бросает ScanError при неудаче."""
     if settings.gpu_worker_url:
-        return _run_real(repo_url, tier, loc)
+        return _run_real(repo_url, tier, loc, github_token)
     return _run_mock(repo_url, tier, loc)
 
 
@@ -127,12 +150,33 @@ def _enrich(cls: str) -> dict:
             "why": "", "poc": "", "fixCode": "", "fixPrompt": ""}
 
 
-def _run_real(repo_url: str, tier: str, loc: int) -> dict:
-    """Фаза 2: GPU-воркер (клон → Semgrep-гейт → Экзекьютер) → находки; backend обогащает по каталогу."""
-    import httpx
-    r = httpx.post(f"{settings.gpu_worker_url}/scan",
-                   json={"repo_url": repo_url, "tier": tier}, timeout=600)
-    r.raise_for_status()
+def _run_real(repo_url: str, tier: str, loc: int, github_token: str | None = None) -> dict:
+    """Фаза 2: GPU-воркер (клон → Semgrep-гейт → Экзекьютер) → находки; backend обогащает по каталогу.
+    Приватные github-репо клонируем с токеном пользователя. Ошибки → ScanError (понятный текст + без 500/списания)."""
+    clone_url = _auth_clone_url(repo_url, github_token)
+    try:
+        r = httpx.post(f"{settings.gpu_worker_url}/scan",
+                       json={"repo_url": clone_url, "tier": tier}, timeout=600)
+    except httpx.TimeoutException as e:
+        raise ScanError(f"worker timeout: {e}",
+                        "Скан занял слишком долго (крупный репозиторий). Попробуйте быстрый скан или позже.")
+    except httpx.HTTPError as e:
+        raise ScanError(f"worker unreachable: {e}",
+                        "Сервис сканирования временно недоступен — попробуйте через минуту.")
+    if r.status_code == 400:
+        try: detail = _scrub(str(r.json().get("detail", "")))
+        except Exception: detail = ""
+        low = detail.lower()
+        if any(k in low for k in ("could not read username", "authentication failed", "repository not found",
+                                  "not found", "access denied", "permission")):
+            raise ScanError(f"clone failed: {detail}",
+                            "Не удалось клонировать репозиторий: он приватный, удалён или переименован. "
+                            "Для приватных репозиториев войдите через GitHub (доступ на чтение).")
+        raise ScanError(f"clone failed: {detail}",
+                        "Не удалось клонировать репозиторий. Проверьте ссылку и доступность.")
+    if r.status_code != 200:
+        raise ScanError(f"worker {r.status_code}: {_scrub(r.text[:200])}",
+                        "Сервис сканирования вернул ошибку — попробуйте позже.")
     data = r.json()
     findings = []
     for f in data.get("findings", []):
