@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     thorough_discount_threshold_loc: int = 100000     # порог дисконта — 100K строк
     min_scan_kopecks: int = 15000                     # тщательный мин 150₽
 
+    # Демо-скан: бесплатный, 1 раз на зарегистрированный аккаунт, только для небольших репо
+    demo_max_chars: int = 5000        # лимит объёма исходников для бесплатного демо (символов ≈ байт)
+
     # Поддержка: куда шлются письма из формы (до Яндекс 360 — на Gmail, потом support@red-team.tech)
     support_email: str = "support@red-team.tech"
 

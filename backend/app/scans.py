@@ -67,16 +67,34 @@ def _demo_finding(f: dict, free: bool = False) -> dict:
 
 
 @router.post("/demo")
-def demo_scan(body: ScanRequest):
-    """Анонимный бесплатный демо-скан (design-воронка S1→S2→S3→S4): без auth, без списания.
-    Первый фикс бесплатно, остальные под пейволом. Не персистится. Реальный каскад — мок в Фазе 0."""
+def demo_scan(body: ScanRequest, db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+    """Бесплатный демо-скан: ТОЛЬКО после регистрации и ОДИН раз на аккаунт (иначе перезаходят и
+    сканят бесплатно). Только небольшие репо (≤ demo_max_chars). Первый фикс открыт, остальные — пейвол."""
+    if user.demo_used:
+        raise HTTPException(status_code=402, detail={
+            "error": "demo_used",
+            "message": "Бесплатный демо-скан уже использован. Пополните баланс — быстрый скан от 50 ₽."})
     loc = gpu_client.estimate_loc(body.repo_url)
-    result = gpu_client.run_scan(body.repo_url, body.tier, loc)
+    size_chars = loc * 40                       # estimate_loc = байты//40 → обратно к символам-байтам
+    if size_chars > settings.demo_max_chars:
+        raise HTTPException(status_code=402, detail={
+            "error": "too_big", "size_chars": size_chars, "limit_chars": settings.demo_max_chars,
+            "message": f"Репозиторий большой (~{size_chars:,} символов, лимит демо — {settings.demo_max_chars:,}). "
+                       f"Бесплатное демо — для небольших репо; для полного скана пополните баланс."})
+    try:
+        result = gpu_client.run_scan(body.repo_url, "fast", loc)   # демо всегда быстрый тир
+    except Exception as e:
+        print(f"[demo scan failed] {body.repo_url}: {e}")
+        raise HTTPException(status_code=502, detail={
+            "error": "scan_failed",
+            "message": "Не удалось просканировать репозиторий. Проверьте, что это публичный GitHub-репозиторий."})
+    user.demo_used = True                        # фиксируем: бесплатное демо израсходовано
+    db.commit()
     findings = [_demo_finding(f, free=(i == 0)) for i, f in enumerate(result["findings"])]
     sev_count = {s: sum(1 for f in findings if f["severity"] == s) for s in ("critical", "high", "medium", "low")}
     conf_count = {c: sum(1 for f in findings if f["confidence"] == c) for c in ("confirmed", "uncertain")}
     return {
-        "repo_url": body.repo_url, "loc": loc, "tier": body.tier, "grade": result["grade"],
+        "repo_url": body.repo_url, "loc": loc, "tier": "fast", "grade": result["grade"],
         "findings": findings, "summary": {"severity": sev_count, "confidence": conf_count, "total": len(findings)},
     }
 

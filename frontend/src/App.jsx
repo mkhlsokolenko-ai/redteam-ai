@@ -51,7 +51,10 @@ export default function App() {
       let u = null;
       try { u = await api.me(); } catch {}
       setUser(u);
-      if (u && postAuth) setScreen(postAuth);    // вход/регистрация → сразу Мои репозитории
+      let pending = null;
+      try { pending = localStorage.getItem("rt_pending_repo"); } catch {}
+      if (u && pending) { try { localStorage.removeItem("rt_pending_repo"); } catch {} setCtx({ repo: pending }); setScreen("tier"); }  // после регистрации → демо-скан репо
+      else if (u && postAuth) setScreen(postAuth);    // вход/регистрация → сразу Мои репозитории
       else if (postAuth === "repos" && !u) setScreen("auth");   // verify не удался → на вход
       setLoading(false);
     })();
@@ -76,7 +79,8 @@ export default function App() {
       onLogin={gotoAuth}
       onPick={tier => {
         track("scan_started", { repo: ctx.repo });
-        const run = () => (user ? api.createScan(ctx.repo, tier) : api.demoScan(ctx.repo, tier));
+        const freeDemo = user && !user.demo_used;                    // бесплатное демо — 1 раз на аккаунт
+        const run = () => (freeDemo ? api.demoScan(ctx.repo) : api.createScan(ctx.repo, tier));
         setCtx(c => ({ ...c, tier, run })); setScreen("progress");   // flow-переход (не в историю)
       }} />;
   }
@@ -168,7 +172,10 @@ export default function App() {
   return (
     <>
       {verifyErr ? <div style={{ textAlign: "center", padding: 12, background: "var(--accent-bg)", color: "var(--accent)", font: "13px var(--font-mono)" }}>{verifyErr}</div> : null}
-      <Landing onScan={r => { setCtx({ repo: r }); setScreen("tier"); }}
+      <Landing onScan={r => {
+        if (user) { setCtx({ repo: r }); go("tier"); }
+        else { try { localStorage.setItem("rt_pending_repo", r); } catch {} go("auth"); }   // демо — после регистрации
+      }}
         onLogin={gotoAuth} onSupport={() => setScreen("support")} />
     </>
   );

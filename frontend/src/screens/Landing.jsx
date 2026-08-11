@@ -206,7 +206,7 @@ export default function Landing({ onScan, onLogin, onSupport }) {
         <div style={{ textAlign: "center", font: "12.5px var(--font-ui)",
           color: err ? "var(--sev-critical)" : "var(--text-3)", marginTop: 10 }}>
           {err || (mode === "repo"
-            ? "первый демо-скан бесплатно · дальше от 50 ₽ (1 ₽ за 100 строк)"
+            ? "первый скан после регистрации — бесплатно · дальше от 50 ₽ (1 ₽ за 100 строк)"
             : "для живого сайта нужен вход и подтверждение владения доменом")}</div>
         <div style={{ textAlign: "center", font: "12px var(--font-ui)", color: "var(--text-3)", marginTop: 6 }}>
           сканируй только своё — <a href="/terms" style={{ color: "var(--text-2)", textDecoration: "underline", textUnderlineOffset: 2 }}>правила и ответственность</a></div>

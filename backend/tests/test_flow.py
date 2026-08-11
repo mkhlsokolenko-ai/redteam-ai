@@ -252,14 +252,26 @@ def test_finding_status_actions(client):
     assert client.post(f"/scans/999/findings/{fid}/status", json={"action": "fixed"}).status_code == 404
 
 
-def test_demo_scan_anonymous(client):
-    # демо-скан без auth: находки есть, фикс-детали скрыты
-    r = client.post("/scans/demo", json={"repo_url": "https://github.com/acme/app"})
+def test_demo_scan(client, monkeypatch):
+    from app import gpu_client
+    # без регистрации → 401
+    assert client.post("/scans/demo", json={"repo_url": "https://github.com/acme/app"}).status_code == 401
+    _login(client, "demo@e.com")
+    # большой репо → 402 too_big (не даём бесплатно)
+    monkeypatch.setattr(gpu_client, "estimate_loc", lambda u: 10000)     # 10000 loc → 400K символов > лимита
+    rb = client.post("/scans/demo", json={"repo_url": "https://github.com/acme/big"})
+    assert rb.status_code == 402 and rb.json()["detail"]["error"] == "too_big"
+    # маленький репо → 200, демо израсходовано, первый фикс открыт
+    monkeypatch.setattr(gpu_client, "estimate_loc", lambda u: 100)       # 100 loc → 4000 символов ≤ 5000
+    r = client.post("/scans/demo", json={"repo_url": "https://github.com/acme/small"})
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["grade"] and len(d["findings"]) >= 3
-    f0 = d["findings"][0]                                       # первый фикс бесплатно
-    assert f0["title"] and f0["paywalled"] is False and f0.get("fixCode") and f0.get("why")
+    assert d["findings"][0]["paywalled"] is False and d["findings"][0].get("fixCode")
+    assert client.get("/auth/me").json()["demo_used"] is True
+    # второй демо на том же аккаунте → 402 demo_used
+    r2 = client.post("/scans/demo", json={"repo_url": "https://github.com/acme/small2"})
+    assert r2.status_code == 402 and r2.json()["detail"]["error"] == "demo_used"
     f1 = d["findings"][1]                                       # остальные — под пейволом
     # цепочка-улика (sink/taint/why) видна всем, но фикс (poc/diff) под пейволом
     assert f1["paywalled"] is True and "fixCode" not in f1 and "poc" not in f1

@@ -161,6 +161,7 @@ def me(rt_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
                      and is_admin_email(db, sess.admin_verified_email))
     return {"id": user.id, "email": user.email, "phone": user.phone,
             "balance_kopecks": user.balance_kopecks, "email_verified": user.email_verified,
+            "demo_used": user.demo_used,
             "github_login": user.github_login, "role": user.role,
             "is_admin": is_admin_email(db, user.email), "admin_2fa": admin_2fa,
             "pdn_consent_at": user.pdn_consent_at.isoformat() if user.pdn_consent_at else None,

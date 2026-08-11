@@ -11,8 +11,9 @@ export default function ScanProgress({ repo, run, onDone, onCancel, tier = "thor
 
   React.useEffect(() => {
     run().then(setResult).catch(e => {
-      if (e.status === 402) {
-        const d = e.data?.detail || {};
+      const d = e.data?.detail || {};
+      if (d.message) setErr(d.message);                          // demo_used / too_big / scan_failed — понятный текст
+      else if (e.status === 402) {
         setErr(`Не хватает средств: скан стоит ${((d.cost_kopecks || 0) / 100).toLocaleString("ru-RU")} ₽, пополни на ${((d.topup_needed_kopecks || 0) / 100).toLocaleString("ru-RU")} ₽.`);
       } else setErr(e.message || "Скан не удался");
     });
