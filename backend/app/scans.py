@@ -185,6 +185,30 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
             from . import emails
             try: emails.send_regress_alert(user.email, body.repo_url, reg["reintroduced"])
             except Exception: pass
+            try:
+                from . import telegram
+                repo_short = body.repo_url.replace("https://github.com/", "")
+                telegram.notify_user(user, f"⚠️ <b>Регресс в {repo_short}</b>\n"
+                                     f"Вернулись ранее закрытые уязвимости: {len(reg['reintroduced'])}. "
+                                     f"Открой отчёт на red-team.tech.")
+            except Exception: pass
+    except Exception:
+        pass
+
+    # Уведомление о завершении скана для отслеживаемого репо (канал telegram)
+    try:
+        from .models import Repo
+        from . import telegram
+        repo_short = body.repo_url.replace("https://github.com/", "").rstrip("/")
+        mon = db.scalar(select(Repo).where(Repo.user_id == user.id,
+                                           Repo.full_name == repo_short,
+                                           Repo.monitoring.is_(True),
+                                           Repo.notify_channel == "telegram"))
+        if mon and user.telegram_chat_id:
+            n = len(scan.findings)
+            telegram.notify_user(user, f"🔍 <b>Скан {repo_short} завершён</b>\n"
+                                 f"Оценка: {scan.grade or '—'} · находок: {n}. "
+                                 f"Детали — в кабинете red-team.tech.")
     except Exception:
         pass
 

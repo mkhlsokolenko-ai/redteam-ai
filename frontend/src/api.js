@@ -46,6 +46,9 @@ export const api = {
   logout: () => req("/auth/logout", { method: "POST" }),
   getReportLogo: () => req("/auth/report-logo"),
   setReportLogo: (logo) => req("/auth/report-logo", { method: "POST", body: JSON.stringify({ logo }) }),
+  tgStatus: () => req("/telegram/status"),
+  tgBindLink: () => req("/telegram/bind-link", { method: "POST" }),
+  tgUnbind: () => req("/telegram/unbind", { method: "POST" }),
   // billing
   balance: () => req("/billing/balance"),
   history: () => req("/billing/history"),

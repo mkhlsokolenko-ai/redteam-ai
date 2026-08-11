@@ -44,6 +44,15 @@ class Settings(BaseSettings):
     def email_enabled(self) -> bool:
         return bool(self.unione_api_key or self.smtp_host)
 
+    # Telegram-бот для уведомлений мониторинга (токен от @BotFather → .env; спящий, пока пуст)
+    telegram_bot_token: str = ""
+    telegram_bot_username: str = ""     # без @, напр. redteam_notify_bot — для deep-link t.me/<bot>?start=...
+    telegram_webhook_secret: str = ""   # X-Telegram-Bot-Api-Secret-Token для проверки вебхука
+
+    @property
+    def telegram_enabled(self) -> bool:
+        return bool(self.telegram_bot_token and self.telegram_bot_username)
+
     # ЮKassa (legacy — отключаем после запуска Robokassa)
     yookassa_shop_id: str = ""
     yookassa_secret_key: str = ""

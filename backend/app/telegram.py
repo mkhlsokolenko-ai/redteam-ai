@@ -1,0 +1,106 @@
+"""Telegram-уведомления мониторинга.
+
+Токен от @BotFather → settings.telegram_bot_token (.env). Пока пуст — модуль спит
+(все функции — no-op), фича «мониторинг в Telegram» неактивна.
+
+Привязка (боты не могут писать по @username — нужен chat_id):
+  1. Пользователь в кабинете жмёт «Подключить Telegram» → генерим одноразовый bind-token,
+     кладём в User.telegram_bind_token, отдаём deep-link t.me/<bot>?start=<token>.
+  2. Пользователь открывает ссылку и жмёт Start → Telegram шлёт «/start <token>» на вебхук.
+  3. Вебхук находит юзера по bind-token → сохраняет chat_id, гасит bind-token, отвечает «✅».
+
+Egress: Timeweb (RU-IP) часто блокирует api.telegram.org — при заданном прокси
+(unione_proxy, SOCKS сквозь не-RU бокс) идём через него, как и почта.
+"""
+import secrets
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.orm import Session as DbSession
+
+from .config import settings
+from .models import User
+
+API = "https://api.telegram.org"
+
+
+def _proxy():
+    # тот же не-RU SOCKS, что и для почты (api.telegram.org недоступен с RU-IP Timeweb)
+    return settings.unione_proxy or None
+
+
+def _api(method: str, payload: dict) -> dict | None:
+    if not settings.telegram_bot_token:
+        return None
+    try:
+        with httpx.Client(timeout=15, proxy=_proxy()) as c:
+            r = c.post(f"{API}/bot{settings.telegram_bot_token}/{method}", json=payload)
+            data = r.json()
+            if not data.get("ok"):
+                print(f"[telegram {method}] not ok: {str(data)[:200]}")
+            return data
+    except Exception as e:
+        print(f"[telegram {method}] error: {e}")
+        return None
+
+
+def send(chat_id: str, text: str) -> bool:
+    """Отправить сообщение в чат. HTML-разметка, без web-preview."""
+    if not (settings.telegram_enabled and chat_id):
+        return False
+    data = _api("sendMessage", {"chat_id": chat_id, "text": text,
+                                "parse_mode": "HTML", "disable_web_page_preview": True})
+    return bool(data and data.get("ok"))
+
+
+def notify_user(user: User, text: str) -> bool:
+    """Уведомить пользователя, если он привязал Telegram."""
+    if not (settings.telegram_enabled and user and user.telegram_chat_id):
+        return False
+    return send(user.telegram_chat_id, text)
+
+
+def make_bind_link(db: DbSession, user: User) -> str | None:
+    """Сгенерировать deep-link для привязки Telegram (одноразовый bind-token)."""
+    if not settings.telegram_enabled:
+        return None
+    token = secrets.token_urlsafe(18)
+    user.telegram_bind_token = token
+    db.commit()
+    return f"https://t.me/{settings.telegram_bot_username}?start={token}"
+
+
+def handle_update(db: DbSession, update: dict) -> None:
+    """Обработать webhook-апдейт: /start <bind-token> → привязать chat_id к юзеру."""
+    msg = update.get("message") or update.get("edited_message") or {}
+    text = (msg.get("text") or "").strip()
+    chat = msg.get("chat") or {}
+    chat_id = chat.get("id")
+    if not (text and chat_id):
+        return
+    if text.startswith("/start"):
+        parts = text.split(maxsplit=1)
+        token = parts[1].strip() if len(parts) > 1 else ""
+        if token:
+            user = db.scalar(select(User).where(User.telegram_bind_token == token))
+            if user:
+                user.telegram_chat_id = str(chat_id)
+                user.telegram_bind_token = None
+                db.commit()
+                send(str(chat_id), "✅ <b>Telegram подключён.</b> Сюда будут приходить уведомления мониторинга red-team.tech.")
+                return
+        send(str(chat_id), "Привет! Это бот уведомлений <b>red-team.tech</b>. "
+                           "Чтобы подключить аккаунт — откройте ссылку «Подключить Telegram» в кабинете сканера.")
+    else:
+        send(str(chat_id), "Я шлю уведомления мониторинга red-team.tech. Управление — в кабинете на red-team.tech.")
+
+
+def set_webhook() -> dict | None:
+    """Зарегистрировать вебхук в Telegram (вызывается разово при деплое с токеном)."""
+    if not settings.telegram_enabled:
+        return None
+    url = f"{settings.base_url.rstrip('/')}/telegram/webhook"
+    payload = {"url": url, "allowed_updates": ["message"]}
+    if settings.telegram_webhook_secret:
+        payload["secret_token"] = settings.telegram_webhook_secret
+    return _api("setWebhook", payload)

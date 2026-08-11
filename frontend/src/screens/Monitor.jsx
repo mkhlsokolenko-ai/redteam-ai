@@ -18,14 +18,36 @@ export default function Monitor({ repo, user, go, onBack, onBilling, onAccount }
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState("");
   const [err, setErr] = React.useState("");
+  const [tg, setTg] = React.useState({ enabled: false, connected: false });
+  const [tgBusy, setTgBusy] = React.useState(false);
 
   const placeholder = CHANNELS.find(c => c[0] === channel)?.[2];
 
+  const loadTg = () => api.tgStatus().then(setTg).catch(() => {});
+  React.useEffect(() => { loadTg(); }, []);
+
+  const connectTg = async () => {
+    setTgBusy(true); setErr("");
+    try {
+      const r = await api.tgBindLink();
+      if (r.link) { window.open(r.link, "_blank", "noopener"); UI.toast("Откройте бота и нажмите Start", "info"); }
+      // подождём привязки и обновим статус
+      setTimeout(loadTg, 4000); setTimeout(loadTg, 10000);
+    } catch (e) {
+      setErr(e.status === 503 ? "Telegram-бот скоро подключим — пока выберите почту" : (e.message || "Ошибка"));
+    } finally { setTgBusy(false); }
+  };
+  const unbindTg = async () => { setTgBusy(true); try { await api.tgUnbind(); setTg(t => ({ ...t, connected: false })); UI.toast("Telegram отвязан"); } catch {} finally { setTgBusy(false); } };
+
+  const isTg = channel === "telegram";
   const save = async () => {
     setErr(""); setMsg(""); setBusy(true);
+    // для telegram контакт задаётся привязкой chat_id; в поле кладём метку, чтобы пройти валидацию
+    const eff = isTg ? (tg.connected ? "telegram" : "") : contact.trim();
+    if (enabled && isTg && !tg.connected) { setErr("Сначала подключите Telegram кнопкой ниже"); setBusy(false); return; }
     try {
-      await api.setMonitoring(repo.id, { enabled, channel, contact: contact.trim(), trigger });
-      setMsg(enabled ? "Мониторинг включён — сообщим на " + contact.trim() : "Мониторинг выключен");
+      await api.setMonitoring(repo.id, { enabled, channel, contact: eff, trigger });
+      setMsg(enabled ? (isTg ? "Мониторинг включён — уведомления в Telegram" : "Мониторинг включён — сообщим на " + eff) : "Мониторинг выключен");
     } catch (e) {
       setErr(e.status === 422 ? (e.message || "Проверьте контакт") : (e.message || "Ошибка"));
     } finally { setBusy(false); }
@@ -75,10 +97,29 @@ export default function Monitor({ repo, user, go, onBack, onBilling, onAccount }
               {CHANNELS.map(([k, l]) => <Chip key={k} active={channel === k}
                 onClick={() => { setChannel(k); if (k === "email" && !contact) setContact(user?.email || ""); }}>{l}</Chip>)}
             </div>
-            <input value={contact} onChange={e => { setContact(e.target.value); setErr(""); }} placeholder={placeholder}
-              style={{ width: "100%", boxSizing: "border-box", background: "var(--bg-inset)", border: "1px solid var(--border-2)",
-                borderRadius: "var(--radius-m)", padding: "0 14px", height: 42, color: "var(--text-1)",
-                font: "13.5px var(--font-mono)", outline: "none" }} />
+            {isTg ? (
+              tg.connected ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: "var(--radius-m)",
+                  background: "var(--confirm-bg)", border: "1px solid var(--border-1)" }}>
+                  <span style={{ color: "var(--confirm)", font: "510 13px var(--font-ui)", flex: 1 }}>✓ Telegram подключён — уведомления придут в бота</span>
+                  <Button variant="ghost" size="sm" disabled={tgBusy} onClick={unbindTg}>Отвязать</Button>
+                </div>
+              ) : (
+                <div style={{ padding: "12px 14px", borderRadius: "var(--radius-m)", background: "var(--bg-2)", border: "1px solid var(--border-1)" }}>
+                  <div style={{ font: "12.5px/1.6 var(--font-ui)", color: "var(--text-2)", marginBottom: 10 }}>
+                    {tg.enabled
+                      ? "Нажмите кнопку — откроется наш бот в Telegram. Нажмите в нём Start, и аккаунт привяжется (бот не может писать первым, поэтому нужен ваш «Start»)."
+                      : "Telegram-бот скоро подключим. Пока выберите уведомления на почту — они уже работают."}</div>
+                  <Button variant="secondary" size="sm" disabled={tgBusy || !tg.enabled} onClick={connectTg}>
+                    {tgBusy ? "…" : "Подключить Telegram"}</Button>
+                </div>
+              )
+            ) : (
+              <input value={contact} onChange={e => { setContact(e.target.value); setErr(""); }} placeholder={placeholder}
+                style={{ width: "100%", boxSizing: "border-box", background: "var(--bg-inset)", border: "1px solid var(--border-2)",
+                  borderRadius: "var(--radius-m)", padding: "0 14px", height: 42, color: "var(--text-1)",
+                  font: "13.5px var(--font-mono)", outline: "none" }} />
+            )}
           </Card>
         </div>
 

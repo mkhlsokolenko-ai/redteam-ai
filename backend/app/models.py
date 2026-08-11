@@ -28,6 +28,8 @@ class User(Base):
     balance_kopecks: Mapped[int] = mapped_column(BigInteger, default=0)    # денормализ. кэш леджера
     demo_used: Mapped[bool] = mapped_column(Boolean, default=False)        # бесплатный демо-скан (1 на аккаунт)
     report_logo: Mapped[str | None] = mapped_column(Text, nullable=True)   # co-branding: data:image/... URI для шапки PDF
+    telegram_chat_id: Mapped[str | None] = mapped_column(String(32), nullable=True)    # привязан после /start бота
+    telegram_bind_token: Mapped[str | None] = mapped_column(String(48), nullable=True, index=True)  # одноразовый для deep-link
     github_login: Mapped[str | None] = mapped_column(String(64), nullable=True)
     github_token: Mapped[str | None] = mapped_column(String(255), nullable=True)   # TODO шифровать
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
