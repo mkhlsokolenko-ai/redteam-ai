@@ -15,4 +15,5 @@ RUN python -c "from natasha import NewsEmbedding, NewsNERTagger; NewsNERTagger(N
 COPY app ./app
 
 EXPOSE 8080
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
+# 2 воркера — компромисс под RAM бокса (делится с twenty CRM; Natasha грузит ~0.4ГБ/воркер при ПДн-ML)
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "2"]
