@@ -28,7 +28,7 @@ export default function Auth({ onBack }) {
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <Card raised pad={30} style={{ width: 400, animation: "rt-up 0.4s ease-out" }}>
+      <Card raised pad={30} style={{ width: "min(400px, 92vw)", boxSizing: "border-box", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ textAlign: "center", marginBottom: 20 }}><Wordmark size={17} /></div>
         <h2 style={{ font: "510 17px var(--font-ui)", color: "var(--text-1)", margin: "0 0 6px", textAlign: "center" }}>
           Войти в red-team.tech</h2>

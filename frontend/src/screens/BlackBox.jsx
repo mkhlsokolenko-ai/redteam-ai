@@ -47,6 +47,7 @@ const Row = ({ k, v, mono = true, copy }) => (
 
 export default function BlackBox({ onHome, onBilling, user, go }) {
   const { AuthNav, Card, Button, Caps } = UI;
+  const mob = UI.useIsMobile(680);
   const [step, setStep] = React.useState("domain");
   const [val, setVal] = React.useState("");
   const [method, setMethod] = React.useState("dns-txt");
@@ -197,7 +198,7 @@ export default function BlackBox({ onHome, onBilling, user, go }) {
             </Card>
             <Card pad={20} style={{ marginTop: 14 }}>
               <Caps style={{ marginBottom: 12 }}>Что проверим снаружи</Caps>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 20px",
+              <div style={{ display: "grid", gridTemplateColumns: mob ? "1fr" : "1fr 1fr", gap: "10px 20px",
                 font: "13px/1.5 var(--font-ui)", color: "var(--text-2)" }}>
                 {["Эндпоинты без авторизации", "Забытые админки и dev-роуты", "IDOR перебором id",
                   "Утечки в ответах и заголовках", "Открытые бакеты и файлы", "Prompt injection в публичном чате",

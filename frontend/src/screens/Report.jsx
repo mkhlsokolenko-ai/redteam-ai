@@ -24,6 +24,7 @@ function mask(s, redact) {
 
 export default function Report({ scan, onBack, onPricing }) {
   const { TopNav, Card, Button, Caps, Chip, Toggle, Grade } = UI;
+  const mob = UI.useIsMobile(820);
   const [fmt, setFmt] = React.useState(scan.id ? "pdf" : "md");
   const [scope, setScope] = React.useState("Только подтверждённые");
   const [redact, setRedact] = React.useState(true);
@@ -103,7 +104,7 @@ export default function Report({ scan, onBack, onPricing }) {
         <p style={{ font: "13px var(--font-ui)", color: "var(--text-2)", margin: "0 0 22px" }}>
           Секреты и телефоны маскируются по умолчанию — можно делиться с командой.</p>
 
-        <div style={{ display: "grid", gridTemplateColumns: "320px 1fr", gap: 20, alignItems: "start" }}>
+        <div style={{ display: "grid", gridTemplateColumns: mob ? "1fr" : "320px 1fr", gap: 20, alignItems: "start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <Card pad={20}>
               <Caps style={{ marginBottom: 12 }}>Формат</Caps>

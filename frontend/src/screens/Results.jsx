@@ -4,6 +4,7 @@ import { UI } from "../ui.jsx";
 
 export default function Results({ result, onNewScan, onAuth, onOpenFinding, onReport }) {
   const { TopNav, Button, Card, Chip, SevDot, SevPill, Conf, Tag, Grade, Caps } = UI;
+  const mob = UI.useIsMobile(680);
   const [filter, setFilter] = React.useState("Все");
   const findings = result.findings || [];
   const groups = ["Все", ...Array.from(new Set(findings.map(f => f.group).filter(Boolean)))];
@@ -34,12 +35,14 @@ export default function Results({ result, onNewScan, onAuth, onOpenFinding, onRe
         </div>
 
         <Card pad={0} style={{ marginBottom: 18 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)" }}>
+          <div style={{ display: "grid", gridTemplateColumns: mob ? "1fr 1fr" : "repeat(4, 1fr)" }}>
             {[["Подтверждено", stats.confirmed, "var(--sev-critical)", "цепочка построена целиком"],
               ["Нужна проверка", stats.review, "var(--uncertain)", "судьи разошлись"],
               ["Скорее ложное", stats.likely_fp, "var(--text-3)", "второй судья опроверг"],
               ["AI-native", stats.ai, "var(--tag-violet, #B48CFF)", "не видят обычные сканеры"]].map(([l, v, c, n], i) => (
-              <div key={l} style={{ padding: "18px 20px", borderLeft: i ? "1px solid var(--border-1)" : "none" }}>
+              <div key={l} style={{ padding: "18px 20px",
+                borderLeft: (mob ? i % 2 !== 0 : i !== 0) ? "1px solid var(--border-1)" : "none",
+                borderTop: (mob && i >= 2) ? "1px solid var(--border-1)" : "none" }}>
                 <Caps>{l}</Caps>
                 <div style={{ font: "400 30px/1.15 var(--font-mono)", letterSpacing: "-0.03em", color: c, margin: "10px 0 6px" }}>{v}</div>
                 <div style={{ font: "11.5px var(--font-ui)", color: "var(--text-3)" }}>{n}</div>

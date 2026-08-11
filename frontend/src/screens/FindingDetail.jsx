@@ -124,7 +124,7 @@ export default function FindingDetail({ finding: x, scanId, onBack, onUnlock }) 
           {/* Судьи */}
           <Card pad={20}>
             <Caps style={{ marginBottom: 14 }}>Насколько мы уверены</Caps>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14 }}>
               {[["Экзекьютер", "строит цепочку и решает эксплуатируемость", "EXPLOITABLE", "var(--confirm)"],
                 ["Второй судья", "независимая перепроверка другой моделью",
                   x.confidence === "confirmed" ? "ПОДТВЕРЖДЕНО" : x.confidence === "likely_fp" ? "СКОРЕЕ ЛОЖНОЕ" : "НУЖНА ПРОВЕРКА",

@@ -8,6 +8,7 @@ const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
 
 export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlackBox }) {
   const { AuthNav, Card, Button, Caps, Grade } = UI;
+  const mob = UI.useIsMobile(760);
   const [connected, setConnected] = React.useState([]);
   const [ghRepos, setGhRepos] = React.useState(null);   // null=не грузили
   const [ghErr, setGhErr] = React.useState("");
@@ -156,7 +157,7 @@ export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlac
             <Button style={{ marginTop: 16 }} onClick={() => setPanel(true)}>Подключить репозиторий</Button>
           </Card>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: mob ? "1fr" : "repeat(auto-fill, minmax(240px, 1fr))", gap: 14 }}>
             {connected.map(r => {
               const sc = scanMap[r.full_name] || {};
               const open = sc.open || 0;

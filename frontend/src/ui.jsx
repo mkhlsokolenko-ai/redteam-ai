@@ -235,13 +235,17 @@ UI.AccountChip = ({ user, onAccount, onBilling }) =>
       style={{ color: "var(--text-1)" }} title="Пополнить баланс">{((user?.balance_kopecks || 0) / 100).toLocaleString("ru-RU")} ₽</a>
   </span>;
 
-UI.TopNav = ({ onHome, right }) =>
-  <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "0 32px", height: 56,
-    borderBottom: "1px solid var(--border-1)", background: "rgba(11,15,20,0.85)", backdropFilter: "blur(12px)",
-    position: "sticky", top: 0, zIndex: 10 }}>
-    <UI.Wordmark onClick={onHome} />
-    <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>{right}</div>
-  </div>;
+UI.TopNav = ({ onHome, right }) => {
+  const mob = UI.useIsMobile(680);
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: mob ? 8 : 16, padding: mob ? "0 14px" : "0 32px", height: 56,
+      borderBottom: "1px solid var(--border-1)", background: "rgba(11,15,20,0.85)", backdropFilter: "blur(12px)",
+      position: "sticky", top: 0, zIndex: 10 }}>
+      <UI.Wordmark onClick={onHome} />
+      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>{right}</div>
+    </div>
+  );
+};
 
 // ── Тосты: лёгкая шина событий + хост. Вызов из любого места: UI.toast("Скопировано") ──
 const _toastBus = [];                                  // подписчики (обычно один хост)

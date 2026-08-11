@@ -23,7 +23,7 @@ export default function Support({ onBack, user }) {
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <Card raised pad={30} style={{ width: 440, animation: "rt-up 0.4s ease-out" }}>
+      <Card raised pad={30} style={{ width: "min(440px, 92vw)", boxSizing: "border-box", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ textAlign: "center", marginBottom: 18 }}><Wordmark size={17} /></div>
         <h2 style={{ font: "510 18px var(--font-ui)", margin: "0 0 6px", textAlign: "center" }}>Поддержка</h2>
         <p style={{ font: "12.5px/1.5 var(--font-ui)", color: "var(--text-2)", textAlign: "center", margin: "0 0 18px" }}>

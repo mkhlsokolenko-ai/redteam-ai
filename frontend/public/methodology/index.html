@@ -60,6 +60,35 @@
     .win { color: var(--sev-low); } .bad { color: var(--sev-critical); }
     .note { color: var(--text-2); font-size: 13.5px; }
     footer { border-top: 1px solid var(--border-1); padding: 24px 32px; text-align: center; color: var(--text-3); font-size: 12px; }
+    /* Интерактивный каскад */
+    .casc { margin: 18px 0 8px; }
+    .casc-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .casc-stage { flex: 1; min-width: 132px; text-align: left; cursor: pointer; padding: 14px 16px; border-radius: 12px;
+      border: 1px solid var(--border-1); background: var(--bg-1); color: var(--text-2); transition: all .15s ease;
+      font-family: var(--font-ui); position: relative; }
+    .casc-stage:hover { border-color: var(--border-2); color: var(--text-1); }
+    .casc-stage.on { border-color: var(--accent); background: var(--accent-bg); color: var(--text-1); }
+    .casc-stage .st-i { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); }
+    .casc-stage .st-n { font-weight: 510; font-size: 14.5px; margin-top: 4px; }
+    .casc-stage .st-bar { height: 4px; border-radius: 99px; margin-top: 10px; background: var(--border-2); overflow: hidden; }
+    .casc-stage .st-bar > i { display: block; height: 100%; background: var(--accent); }
+    .casc-detail { margin-top: 14px; padding: 18px 20px; border-radius: 12px; border: 1px solid var(--border-1); background: var(--bg-2); }
+    .casc-detail .d-role { font-family: var(--font-mono); font-size: 11.5px; text-transform: uppercase; letter-spacing: -0.02em; color: var(--accent); }
+    .casc-detail .d-t { font: 510 17px var(--font-ui); color: var(--text-1); margin: 8px 0 6px; }
+    .casc-detail .d-d { font-size: 14.5px; color: var(--text-2); line-height: 1.6; }
+    .casc-detail .d-k { margin-top: 12px; font-family: var(--font-mono); font-size: 12.5px; color: var(--text-3); }
+    .casc-detail .d-k b { color: var(--text-1); font-weight: 510; }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    @media (max-width: 680px) {
+      header { padding: 0 16px; gap: 12px; }
+      nav { display: none; }
+      main { padding: 32px 18px 56px; }
+      h1 { font-size: 30px; }
+      h2 { font-size: 21px; margin-top: 32px; }
+      .lead { font-size: 16px; }
+      table { font-size: 12px; }
+      th, td { padding: 7px 8px; }
+    }
   </style>
 </head>
 <body>
@@ -84,8 +113,22 @@
       <li><strong>LOAD</strong> — число ложных срабатываний на один пример (шум, который читает человек).</li>
     </ul>
 
+    <h2>Как устроен каскад</h2>
+    <p>Наш детектор — не одна модель, а конвейер специализированных этапов: широкая сеть на входе, precision-очистка на выходе. Нажмите на этап, чтобы увидеть его роль.</p>
+    <div class="casc">
+      <div class="casc-row" id="cascRow">
+        <button class="casc-stage on" data-i="0"><div class="st-i">этап 1</div><div class="st-n">🐕 Гончая</div><div class="st-bar"><i style="width:100%"></i></div></button>
+        <button class="casc-stage" data-i="1"><div class="st-i">этап 2</div><div class="st-n">🧩 Контекст</div><div class="st-bar"><i style="width:62%"></i></div></button>
+        <button class="casc-stage" data-i="2"><div class="st-i">этап 3</div><div class="st-n">♟ Стратег</div><div class="st-bar"><i style="width:34%"></i></div></button>
+        <button class="casc-stage" data-i="3"><div class="st-i">этап 4</div><div class="st-n">⚔ Экзекьютер</div><div class="st-bar"><i style="width:18%"></i></div></button>
+      </div>
+      <div class="casc-detail" id="cascDetail"></div>
+    </div>
+    <p class="note">Ширина полоски под этапом — сколько кандидатов доходит до этого шага: воронка сужает «весь код» до горстки доказанных находок. Поэтому precision на выходе высокий (0.91), а человек читает не шум, а результат.</p>
+
     <h2>Результаты: наш каскад vs фронтир vs SAST</h2>
     <p>Сравнение честное: наш продукт (полный THOROUGH-конвейер) против фронтир-моделей zero-shot одним проходом, на одном held-out, одинаковое macro-усреднение по 17 классам.</p>
+    <div class="table-wrap">
     <table>
       <thead><tr><th>Система</th><th>precision</th><th>recall</th><th>F1</th><th>F1 AI-native</th></tr></thead>
       <tbody>
@@ -99,6 +142,7 @@
         <tr><td>Semgrep <span class="note">(SAST)</span></td><td>0.10</td><td class="bad">0.06</td><td>0.06</td><td class="bad">0.00</td></tr>
       </tbody>
     </table>
+    </div>
     <p class="note">Held-out n=226 (145 pos / 81 neg), macro-усреднение по 17 классам. Наш каскад локальный; фронтир — облачные модели с egress кода. Классика у нас — pending CodeQL-taint (recall ещё вырастет).</p>
 
     <h2>Как это читать</h2>
@@ -127,6 +171,38 @@
     <p>Да — датасет и скрипты оценки открыты на Hugging Face (ссылка выше).</p>
   </main>
   <footer>© 2026 red-team.tech · Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935</footer>
+  <script>
+    (function () {
+      var STAGES = [
+        { role: "широкая сеть", t: "🐕 Гончая — детектор поверхности",
+          d: "Быстрая специализированная модель проходит весь код и помечает подозрительные места: точки ввода, опасные sink'и, вызовы без проверки прав. Цель — не пропустить (высокий recall), поэтому кандидатов много.",
+          k: "вход: <b>весь репозиторий</b> · выход: <b>кандидаты</b> · оптимизирует recall" },
+        { role: "сбор окружения", t: "🧩 Контекст — окружение кандидата",
+          d: "Для каждого кандидата собираем путь данных: откуда приходит значение, через какие функции проходит, какие guard'ы (авторизация, валидация, санитайзинг) есть по дороге. Без этого нельзя отличить реальную дыру от защищённого кода.",
+          k: "вход: <b>кандидаты</b> · выход: <b>кандидат + taint-путь и guard'ы</b>" },
+        { role: "рассуждение", t: "♟ Стратег — строится ли атака",
+          d: "Модель-рассуждение решает, складывается ли из источника, sink'а и отсутствующего guard'а реальная цепочка атаки. Здесь отсекается основная масса ложных срабатываний — то, что синтаксически похоже на дыру, но не эксплуатируется.",
+          k: "вход: <b>кандидат + контекст</b> · выход: <b>отфильтрованные находки</b> · поднимает precision" },
+        { role: "доказательство", t: "⚔ Экзекьютер — доказательство эксплойтом",
+          d: "Финальный этап в рамке «построй атаку», а не «уязвимо ли?». Локальная специализированная модель строит PoC — цепочку источник→sink→отсутствующий guard. Если эксплойт собрался, находка подтверждена (severity отделён от confidence). Guardrails фронтир-API здесь не мешают — модель локальная.",
+          k: "вход: <b>находки</b> · выход: <b>подтверждённые уязвимости + PoC</b>" }
+      ];
+      var row = document.getElementById("cascRow");
+      var box = document.getElementById("cascDetail");
+      function render(i) {
+        var s = STAGES[i];
+        box.innerHTML = '<div class="d-role">' + s.role + '</div><div class="d-t">' + s.t + '</div>'
+          + '<div class="d-d">' + s.d + '</div><div class="d-k">' + s.k + '</div>';
+        var btns = row.querySelectorAll(".casc-stage");
+        for (var j = 0; j < btns.length; j++) btns[j].classList.toggle("on", j === i);
+      }
+      row.addEventListener("click", function (e) {
+        var b = e.target.closest(".casc-stage");
+        if (b) render(parseInt(b.getAttribute("data-i"), 10));
+      });
+      render(0);
+    })();
+  </script>
 <a href="mailto:support@red-team.tech" title="Поддержка" aria-label="Поддержка" style="position:fixed;right:20px;bottom:20px;width:56px;height:56px;border-radius:50%;background:#08090A;border:2px solid #EF1735;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(239,23,53,.35);z-index:9998;text-decoration:none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#EF1735" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M12 8V4.5"/><circle cx="12" cy="3" r="1.25" fill="#EF1735" stroke="none"/><circle cx="9" cy="13" r="1.35" fill="#EF1735" stroke="none"/><circle cx="15" cy="13" r="1.35" fill="#EF1735" stroke="none"/><path d="M9.5 16.4h5"/><path d="M2 12v3"/><path d="M22 12v3"/></svg></a>
 </body>
 </html>
