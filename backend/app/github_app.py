@@ -32,10 +32,26 @@ def verify_signature(body: bytes, sig: str | None) -> bool:
     return hmac.compare_digest("sha256=" + mac, sig)
 
 
+def _pem() -> str:
+    """PEM приватного ключа: принимаем и сырой PEM (с \\n или реальными переносами), и base64
+    (одной строкой в .env — без проблем с многострочностью)."""
+    raw = settings.github_app_private_key
+    if "BEGIN" in raw:
+        return raw.replace("\\n", "\n")
+    try:
+        import base64
+        dec = base64.b64decode(raw).decode("utf-8", "ignore")
+        if "BEGIN" in dec:
+            return dec
+    except Exception:
+        pass
+    return raw
+
+
 def _app_jwt() -> str:
     now = int(time.time())
     return jwt.encode({"iat": now - 60, "exp": now + 540, "iss": settings.github_app_id},
-                      settings.github_app_private_key, algorithm="RS256")
+                      _pem(), algorithm="RS256")
 
 
 def _installation_token(installation_id: int) -> str:
