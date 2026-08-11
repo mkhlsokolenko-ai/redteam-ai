@@ -97,11 +97,16 @@ def scan():
         cands = fg.full_gate(tmp, codeql=(tier == "thorough"))
         findings = []
         for c in cands:
-            verdict = _judge(c["cls"], c.get("code", ""))    # Экзекьютер подтверждает эксплуатируемость
-            findings.append({"cls": c["cls"], "file": c.get("file", ""), "line": c.get("line", 0),
-                            "gate": c.get("gate", ""),
-                            "confidence": "confirmed" if verdict["exploitable"] else "uncertain",
-                            "attack_chain": verdict.get("chain", "")})
+            if c.get("mapped", True):                        # наш класс → Экзекьютер строит цепочку атаки
+                verdict = _judge(c["cls"], c.get("code", ""))
+                conf = "confirmed" if verdict["exploitable"] else "uncertain"
+                chain = verdict.get("chain", "")
+            else:                                            # нативный CWE (XSS/XXE/redirect…) — флагаем ВСЁ,
+                conf = "confirmed"                           # CodeQL-taint высокоточен → scanner-confirmed без Экзекьютера
+                chain = f"{c.get('gate','')}: {c.get('rule','')}"
+            findings.append({"cls": c["cls"], "mapped": c.get("mapped", True), "rule": c.get("rule", ""),
+                            "file": c.get("file", ""), "line": c.get("line", 0), "gate": c.get("gate", ""),
+                            "confidence": conf, "attack_chain": chain})
         # Секрет-вахта (gitleaks) — детерминированно, без Экзекьютера
         for s in fg.secret_scan(tmp):
             findings.append({"cls": "secret_leak", "file": s.get("file", ""), "line": s.get("line", 0),

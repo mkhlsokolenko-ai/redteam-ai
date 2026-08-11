@@ -66,7 +66,8 @@ def _semgrep(repo_dir: str) -> list[dict]:
         cls = _cls_of(r.get("check_id", ""))
         if not cls:
             continue
-        out.append({"cls": cls, "file": os.path.relpath(r["path"], repo_dir),
+        out.append({"cls": cls, "mapped": True, "rule": r.get("check_id", ""),
+                    "file": os.path.relpath(r["path"], repo_dir),
                     "line": r.get("start", {}).get("line", 0),
                     "code": (r.get("extra", {}).get("lines", "") or "")[:4000], "gate": "semgrep"})
     return out
@@ -95,7 +96,8 @@ def _codeql(repo_dir: str) -> list[dict]:
     except Exception as e:
         print(f"[codeql import FAIL] {e}", file=sys.stderr)
         return []
-    out = []
+    from collections import Counter
+    out, per_rule = [], Counter()
     for lang in _detect_langs(repo_dir):
         try:
             cands = codeql_gate.codeql_scan(repo_dir, lang=lang)
@@ -104,12 +106,18 @@ def _codeql(repo_dir: str) -> list[dict]:
             continue
         for c in cands:
             cls = c.get("cls")
-            if cls not in CLASSES:              # оставляем только маппированные в наши 17
-                continue
+            rid = c.get("ruleId") or cls
+            mapped = cls in CLASSES            # наш класс → Экзекьютер; иначе нативный CWE (флагаем всё)
+            if not mapped:
+                per_rule[rid] += 1
+                if per_rule[rid] > 5:          # кап на шумное правило (напр. missing-rate-limiting), не флудим
+                    continue
+                cls = rid                      # родное имя правила CodeQL как класс
             path = c.get("path", "")
             abspath = path if os.path.isabs(path) else os.path.join(repo_dir, path)
             line = c.get("line", 0)
-            out.append({"cls": cls, "file": os.path.relpath(abspath, repo_dir) if os.path.exists(abspath) else path,
+            out.append({"cls": cls, "mapped": mapped, "rule": rid,
+                        "file": os.path.relpath(abspath, repo_dir) if os.path.exists(abspath) else path,
                         "line": line, "code": _read_snippet(abspath, line) or (c.get("taint_path") or ""),
                         "gate": "codeql"})
     return out
@@ -128,7 +136,7 @@ def _gates(repo_dir: str) -> list[dict]:
         cls = c.get("cls")
         if cls not in CLASSES:
             continue
-        out.append({"cls": cls, "file": c.get("file", ""), "line": c.get("line", 0),
+        out.append({"cls": cls, "mapped": True, "file": c.get("file", ""), "line": c.get("line", 0),
                     "code": (c.get("triage") or c.get("why") or "")[:4000], "gate": c.get("gate", "gate")})
     return out
 
