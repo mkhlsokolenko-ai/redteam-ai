@@ -186,7 +186,7 @@ class FindingHistory(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     repo_url: Mapped[str] = mapped_column(String(512), index=True)
     fingerprint: Mapped[str] = mapped_column(String(64), index=True)
-    cls: Mapped[str] = mapped_column(String(32))
+    cls: Mapped[str] = mapped_column(String(128))
     title: Mapped[str | None] = mapped_column(String(256), nullable=True)
     file: Mapped[str | None] = mapped_column(String(512), nullable=True)
     status: Mapped[str] = mapped_column(String(12), default="open")        # open | closed
@@ -280,7 +280,7 @@ class Finding(Base):
     __tablename__ = "findings"
     id: Mapped[int] = mapped_column(primary_key=True)
     scan_id: Mapped[int] = mapped_column(ForeignKey("scans.id"), index=True)
-    cls: Mapped[str] = mapped_column(String(32))                          # a3/b2/d2/... (17 классов)
+    cls: Mapped[str] = mapped_column(String(128))                         # a3/b2/... (17 классов) ИЛИ нативный rule-id (флагаем всё)
     group: Mapped[str | None] = mapped_column(String(24), nullable=True)  # Access/Egress/Config/LLM-Agent
     severity: Mapped[str] = mapped_column(String(8))                     # low|med|high|crit
     confidence: Mapped[str] = mapped_column(String(16))                  # отдельная ось (design G2)

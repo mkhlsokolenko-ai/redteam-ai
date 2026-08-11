@@ -121,6 +121,20 @@ def estimate(body: ScanRequest, user: User = Depends(current_user)):
     }
 
 
+# Ограничения длины строковых колонок Finding — режем на входе, чтобы «флагаем всё»
+# (нативные rule-id CodeQL/семгреп как класс) никогда не ронял вставку в БД (был баг 500 на thorough).
+_FINDING_FIELD_MAX = {"cls": 128, "group": 24, "severity": 8, "confidence": 16, "title": 256, "file": 512}
+
+
+def _fit_finding(f: dict) -> dict:
+    out = dict(f)
+    for k, mx in _FINDING_FIELD_MAX.items():
+        v = out.get(k)
+        if isinstance(v, str) and len(v) > mx:
+            out[k] = v[:mx]
+    return out
+
+
 def _finding_public(f: Finding) -> dict:
     """Находка для списка. Цепочка-улика (attack_chain/sink/taint_path/why) — всегда (наживка);
     фикс (poc/diff/промпт) — только когда находка открыта (не за пейволом)."""
@@ -155,8 +169,8 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
 
     result = gpu_client.run_scan(body.repo_url, body.tier, loc)
     for f in result["findings"]:
-        # владелец оплатил тщательный скан → фиксы открыты
-        db.add(Finding(scan_id=scan.id, **{**f, "paywalled": False}))
+        # владелец оплатил тщательный скан → фиксы открыты; _fit — защита от переполнения колонок
+        db.add(Finding(scan_id=scan.id, **{**_fit_finding(f), "paywalled": False}))
     scan.status = "done"
     scan.grade = result["grade"]
     scan.finished_at = utcnow()
