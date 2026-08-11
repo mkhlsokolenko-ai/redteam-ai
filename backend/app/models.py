@@ -265,6 +265,7 @@ class Scan(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     repo_url: Mapped[str] = mapped_column(String(512))
+    commit_sha: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)  # для кеша: рескан того же коммита → мгновенно
     loc: Mapped[int] = mapped_column(Integer, default=0)
     tier: Mapped[str] = mapped_column(String(16), default="fast")         # fast | thorough
     cost_kopecks: Mapped[int] = mapped_column(BigInteger, default=0)

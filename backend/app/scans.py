@@ -155,11 +155,24 @@ def _finding_public(f: Finding) -> dict:
 @router.post("")
 def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
                 user: User = Depends(current_user)):
-    """Запустить скан: оценка → гейт баланса → списание → каскад → находки."""
+    """Запустить скан: кеш по коммиту → оценка → гейт баланса → списание → каскад → находки."""
+    # КЕШ: тот же репо+тир+коммит уже сканировали → отдаём мгновенно, без GPU и без списания.
+    sha = gpu_client.resolve_commit_sha(body.repo_url, user.github_token)
+    if sha:
+        cached = db.scalar(select(Scan).where(
+            Scan.user_id == user.id, Scan.repo_url == body.repo_url,
+            Scan.tier == body.tier, Scan.commit_sha == sha, Scan.status == "done"
+        ).order_by(Scan.id.desc()))
+        if cached is not None:
+            return {"id": cached.id, "status": "done", "grade": cached.grade,
+                    "loc": cached.loc, "tier": cached.tier, "cost_kopecks": 0, "cached": True,
+                    "balance_kopecks": user.balance_kopecks,
+                    "findings": [_finding_public(f) for f in cached.findings]}
+
     loc = gpu_client.estimate_loc(body.repo_url, user.github_token)
     cost = scan_cost_kopecks(loc, body.tier)
 
-    scan = Scan(user_id=user.id, repo_url=body.repo_url, loc=loc, tier=body.tier,
+    scan = Scan(user_id=user.id, repo_url=body.repo_url, commit_sha=sha, loc=loc, tier=body.tier,
                 cost_kopecks=cost, status="running", started_at=utcnow())
     db.add(scan)
     db.flush()

@@ -108,6 +108,27 @@ def _scrub(s: str) -> str:
     return re.sub(r"//[^@/\s]+@", "//***@", s or "")
 
 
+def resolve_commit_sha(repo_url: str, github_token: str | None = None) -> str | None:
+    """SHA последнего коммита дефолтной ветки (для кеша скана). None, если не github/недоступно."""
+    m = re.match(r"https?://(?:www\.)?github\.com/([^/]+)/([^/#?]+)", repo_url.strip())
+    if not m:
+        return None
+    owner, repo = m.group(1), m.group(2).replace(".git", "")
+    try:
+        h = {"Accept": "application/vnd.github+json"}
+        if github_token:
+            h["Authorization"] = f"Bearer {github_token}"
+        r = httpx.get(f"https://api.github.com/repos/{owner}/{repo}/commits?per_page=1",
+                      headers=h, timeout=10)
+        if r.status_code == 200:
+            arr = r.json()
+            if arr and isinstance(arr, list):
+                return arr[0].get("sha")
+    except Exception:
+        pass
+    return None
+
+
 def run_scan(repo_url: str, tier: str, loc: int, github_token: str | None = None) -> dict:
     """Запустить каскад. Возвращает {grade, findings:[...]}. Бросает ScanError при неудаче."""
     if settings.gpu_worker_url:
