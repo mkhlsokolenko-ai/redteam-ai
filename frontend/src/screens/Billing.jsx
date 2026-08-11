@@ -18,8 +18,8 @@ export default function Billing({ onHome, user, go }) {
 
   const topup = async () => {
     setErr("");
-    try { const r = await api.topup(amount); window.location = r.confirmation_url; }
-    catch (e) { setErr(e.status === 503 ? "Оплата подключается — скоро" : (e.message || "Ошибка оплаты")); }
+    try { const r = await api.topup(amount); UI.toast("Переходим к оплате…", "info"); window.location = r.confirmation_url; }
+    catch (e) { const m = e.status === 503 ? "Оплата подключается — скоро" : (e.message || "Ошибка оплаты"); setErr(m); UI.toast(m, "err"); }
   };
   const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
   const dt = s => { try { return new Date(s).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };

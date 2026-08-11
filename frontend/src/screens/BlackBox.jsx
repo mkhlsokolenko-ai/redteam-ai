@@ -39,7 +39,7 @@ const Row = ({ k, v, mono = true, copy }) => (
       color: "var(--text-3)", width: 90, flex: "none" }}>{k}</span>
     <span style={{ font: (mono ? "13px var(--font-mono)" : "13px var(--font-ui)"), color: "var(--text-1)",
       flex: 1, wordBreak: "break-all" }}>{v}</span>
-    {copy ? <button onClick={() => navigator.clipboard?.writeText(copy)}
+    {copy ? <button onClick={() => { navigator.clipboard?.writeText(copy); UI.toast("Скопировано"); }}
       style={{ background: "transparent", border: "1px solid var(--border-1)", borderRadius: "var(--radius-s)",
         color: "var(--text-2)", font: "11px var(--font-mono)", padding: "2px 8px", cursor: "pointer", flex: "none" }}>копировать</button> : null}
   </div>

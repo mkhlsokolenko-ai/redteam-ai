@@ -77,10 +77,10 @@ export default function App() {
   if (screen === "tier" && ctx.repo) {
     return <TierChoice repo={ctx.repo} user={user} onBack={back}
       onLogin={gotoAuth}
-      onPick={tier => {
-        track("scan_started", { repo: ctx.repo });
-        const freeDemo = user && !user.demo_used;                    // бесплатное демо — 1 раз на аккаунт
-        const run = () => (freeDemo ? api.demoScan(ctx.repo) : api.createScan(ctx.repo, tier));
+      onBilling={() => go("billing")}
+      onPick={(tier, mode) => {                                       // mode: "demo" (бесплатно 1 раз) | "paid" (списание с баланса)
+        track("scan_started", { repo: ctx.repo, mode });
+        const run = () => (mode === "demo" ? api.demoScan(ctx.repo) : api.createScan(ctx.repo, tier));
         setCtx(c => ({ ...c, tier, run })); setScreen("progress");   // flow-переход (не в историю)
       }} />;
   }

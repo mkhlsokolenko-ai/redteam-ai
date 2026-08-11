@@ -5,7 +5,7 @@ import { UI } from "../ui.jsx";
 import { api } from "../api.js";
 
 // Счётчики: репозитории / файлы / подтверждённые дыры — РЕАЛЬНЫЕ данные из /stats (растут от прод-сканов).
-function Counters() {
+function Counters({ mob }) {
   const { Card, Caps } = UI;
   const [target, setTarget] = React.useState(null);
   const [v, setV] = React.useState({ repos: 0, files: 0, vulns: 0 });
@@ -22,14 +22,14 @@ function Counters() {
     return () => cancelAnimationFrame(raf);
   }, [target]);
   const Item = ({ n, l, i }) => (
-    <div style={{ padding: "18px 24px", borderLeft: i ? "1px solid var(--border-1)" : "none" }}>
-      <Caps>{l}</Caps>
-      <div style={{ font: "400 32px/1.15 var(--font-mono)", letterSpacing: "-0.03em", color: "var(--text-1)",
-        marginTop: 10, fontVariantNumeric: "tabular-nums" }}>{n.toLocaleString("ru-RU")}</div>
+    <div style={{ padding: mob ? "12px 12px" : "18px 24px", borderLeft: i ? "1px solid var(--border-1)" : "none" }}>
+      <Caps style={mob ? { fontSize: 10 } : undefined}>{l}</Caps>
+      <div style={{ font: (mob ? "400 20px/1.15" : "400 32px/1.15") + " var(--font-mono)", letterSpacing: "-0.03em", color: "var(--text-1)",
+        marginTop: mob ? 6 : 10, fontVariantNumeric: "tabular-nums" }}>{n.toLocaleString("ru-RU")}</div>
     </div>
   );
   return (
-    <Card pad={0} style={{ margin: "48px auto 20px", maxWidth: 640 }}>
+    <Card pad={0} style={{ margin: mob ? "32px auto 16px" : "48px auto 20px", maxWidth: 640 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)" }}>
         <Item n={v.repos} l="репозиториев проверено" i={0} />
         <Item n={v.files} l="файлов проанализировано" i={1} />
@@ -119,6 +119,7 @@ function NewsBlock() {
 
 export default function Landing({ onScan, onLogin, onSupport }) {
   const { Button, Wordmark } = UI;
+  const mob = UI.useIsMobile(680);
   const [mode, setMode] = React.useState("repo");
   const [url, setUrl] = React.useState("");
   const [err, setErr] = React.useState("");
@@ -147,12 +148,12 @@ export default function Landing({ onScan, onLogin, onSupport }) {
   return (
     <div>
       {wide ? <VulnFeed fixed /> : null}
-      <div style={{ display: "flex", alignItems: "center", gap: 20, padding: "0 32px", height: 60,
+      <div style={{ display: "flex", alignItems: "center", gap: 20, padding: mob ? "0 18px" : "0 32px", height: 60,
         borderBottom: "1px solid var(--border-1)", position: "sticky", top: 0, zIndex: 20,
         background: "rgba(8,9,10,0.86)", backdropFilter: "blur(12px)" }}>
         <Wordmark />
         <div style={{ marginLeft: "auto", display: "flex", gap: 4, alignItems: "center" }}>
-          {[["Цены", "/pricing"], ["Методология", "/methodology"], ["О нас", "/about"], ["Правила", "/terms"]].map(([l, h]) => (
+          {!mob && [["Цены", "/pricing"], ["Методология", "/methodology"], ["О нас", "/about"], ["Правила", "/terms"]].map(([l, h]) => (
             <a key={h} href={h} style={{ padding: "7px 12px", borderRadius: "var(--radius-m)",
               color: "var(--text-2)", font: "400 13.5px var(--font-ui)" }}>{l}</a>
           ))}
@@ -160,17 +161,17 @@ export default function Landing({ onScan, onLogin, onSupport }) {
         </div>
       </div>
 
-      <div style={{ maxWidth: 900, margin: "0 auto", padding: "80px 24px 64px", animation: "rt-up 0.5s ease-out" }}>
+      <div style={{ maxWidth: 900, margin: "0 auto", padding: mob ? "40px 18px 48px" : "80px 24px 64px", animation: "rt-up 0.5s ease-out" }}>
         <div style={{ textAlign: "center" }}>
-          <h1 style={{ font: "590 56px/1.05 var(--font-ui)", letterSpacing: "-0.022em", margin: 0,
+          <h1 style={{ font: (mob ? "590 34px/1.08" : "590 56px/1.05") + " var(--font-ui)", letterSpacing: "-0.022em", margin: 0,
             color: "var(--text-1)", textWrap: "balance" }}>
             Находим дыры, которые <b style={{ fontWeight: 590, color: "var(--accent)" }}>прячет</b> AI-код</h1>
-          <p style={{ font: "400 17px/1.5 var(--font-ui)", letterSpacing: "-0.011em", color: "var(--text-2)",
+          <p style={{ font: (mob ? "400 15px/1.5" : "400 17px/1.5") + " var(--font-ui)", letterSpacing: "-0.011em", color: "var(--text-2)",
             margin: "20px auto 0", maxWidth: 620, textWrap: "pretty" }}>
             Не «модель считает подозрительным», а цепочка от точки ввода до PoC — с готовым фиксом.</p>
         </div>
 
-        <Counters />
+        <Counters mob={mob} />
         {!wide ? <VulnFeed /> : null}
 
         <div style={{ display: "flex", gap: 10, maxWidth: 640, margin: "0 auto 12px" }}>
@@ -211,7 +212,7 @@ export default function Landing({ onScan, onLogin, onSupport }) {
         <div style={{ textAlign: "center", font: "12px var(--font-ui)", color: "var(--text-3)", marginTop: 6 }}>
           сканируй только своё — <a href="/terms" style={{ color: "var(--text-2)", textDecoration: "underline", textUnderlineOffset: 2 }}>правила и ответственность</a></div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14, marginTop: 64 }}>
+        <div style={{ display: "grid", gridTemplateColumns: mob ? "1fr" : "repeat(3, 1fr)", gap: 14, marginTop: mob ? 40 : 64 }}>
           {[["Цепочка, а не флаг", "Каждая находка — путь от точки ввода до отсутствующего guard и PoC. Понятно, почему это дыра."],
             ["Честная уверенность", "Второй независимый судья перепроверяет вывод. Спорное помечаем «нужна проверка», а не выдаём за факт."],
             ["Платишь за строки", "Цена считается от объёма кода, который мы реально прочитали. Никакой подписки за доступ."]].map(([t, d]) => (

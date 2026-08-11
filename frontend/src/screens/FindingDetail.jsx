@@ -42,6 +42,7 @@ function buildChain(x) {
 
 export default function FindingDetail({ finding: x, scanId, onBack, onUnlock }) {
   const { TopNav, Button, Card, SevDot, Conf, Tag, Caps } = UI;
+  const isMobile = UI.useIsMobile(820);
   const open = !x.paywalled;
   const [copied, setCopied] = React.useState(false);
   const [status, setStatus] = React.useState(x.status || "open");
@@ -73,7 +74,8 @@ export default function FindingDetail({ finding: x, scanId, onBack, onUnlock }) 
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 320px", gap: 20, padding: "20px 32px 56px",
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 320px", gap: 20,
+        padding: isMobile ? "18px 18px 48px" : "20px 32px 56px",
         alignItems: "start", maxWidth: 1240, margin: "0 auto", animation: "rt-up 0.4s ease-out" }}>
 
         {/* Левая колонка */}
@@ -203,7 +205,7 @@ export default function FindingDetail({ finding: x, scanId, onBack, onUnlock }) 
             </Locked>
             {open && x.fixPrompt ? (
               <Button variant="secondary" size="sm" style={{ marginTop: 10 }}
-                onClick={() => { navigator.clipboard?.writeText(x.fixPrompt); setCopied(true); setTimeout(() => setCopied(false), 1600); }}>
+                onClick={() => { navigator.clipboard?.writeText(x.fixPrompt); setCopied(true); UI.toast("Промпт скопирован"); setTimeout(() => setCopied(false), 1600); }}>
                 {copied ? "✓ Скопировано" : "Скопировать промпт"}</Button>
             ) : null}
           </Card>

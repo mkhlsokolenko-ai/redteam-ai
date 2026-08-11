@@ -104,7 +104,8 @@ def estimate_public(body: ScanRequest):
     loc = gpu_client.estimate_loc(body.repo_url)
     return {"repo_url": body.repo_url, "loc": loc,
             "cost_fast_kopecks": scan_cost_kopecks(loc, "fast"),
-            "cost_thorough_kopecks": scan_cost_kopecks(loc, "thorough")}
+            "cost_thorough_kopecks": scan_cost_kopecks(loc, "thorough"),
+            "demo_eligible": loc <= settings.demo_max_loc, "demo_max_loc": settings.demo_max_loc}
 
 
 @router.post("/estimate")

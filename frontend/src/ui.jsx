@@ -3,6 +3,22 @@ import React from "react";
 
 export const UI = {};
 
+// Реактивный брейкпоинт: true на телефонах (≤ breakpoint px). Для inline-стилей (медиа-запросы их не берут).
+UI.useIsMobile = (breakpoint = 640) => {
+  const q = "(max-width: " + breakpoint + "px)";
+  const get = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(q).matches : false);
+  const [m, setM] = React.useState(get);
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia(q);
+    const on = () => setM(mq.matches);
+    on();
+    mq.addEventListener ? mq.addEventListener("change", on) : mq.addListener(on);
+    return () => { mq.removeEventListener ? mq.removeEventListener("change", on) : mq.removeListener(on); };
+  }, [q]);
+  return m;
+};
+
 UI.Button = function Button({ variant = "primary", size = "md", block, disabled, style, children, ...rest }) {
   const S = { sm: [28, 12, 12.5], md: [36, 16, 14], lg: [44, 20, 15] }[size] || [36, 16, 14];
   const V = {
@@ -146,15 +162,17 @@ UI.LocMeter = ({ lines, files, label = "строк кода в репозито�
 
 // Навигация авторизованной зоны (как parts.jsx Nav): разделы + баланс + Новый скан.
 UI.AuthNav = ({ go, active, user }) => {
+  const mob = UI.useIsMobile(760);
   const items = [["repos", "Мои репозитории"], ["blackbox", "Black-box"], ["ledger", "Расходы"], ["profile", "Профиль"]];
   if (user?.is_admin) items.push(["admin", "Админ"]);
   const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 18, padding: "0 32px", height: 60,
+    <div style={{ display: "flex", alignItems: "center", gap: mob ? 10 : 18, padding: mob ? "0 14px" : "0 32px", height: 60,
       borderBottom: "1px solid var(--border-1)", background: "rgba(8,9,10,0.86)", backdropFilter: "blur(12px)",
       position: "sticky", top: 0, zIndex: 20 }}>
       <UI.Wordmark onClick={() => go("repos")} size={15} />
-      <div style={{ display: "flex", gap: 2 }}>
+      <div style={{ display: "flex", gap: 2, overflowX: mob ? "auto" : "visible", minWidth: 0,
+        scrollbarWidth: "none", msOverflowStyle: "none" }}>
         {items.map(([k, label]) => {
           const on = active === k;
           return (
@@ -165,12 +183,12 @@ UI.AuthNav = ({ go, active, user }) => {
           );
         })}
       </div>
-      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
+      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: mob ? 8 : 12, flex: "none" }}>
         <button onClick={() => go("billing")}
           style={{ background: "transparent", border: "none", cursor: "pointer", padding: 0,
             font: "12.5px var(--font-mono)", color: "var(--text-2)", whiteSpace: "nowrap" }}>
-          баланс <span style={{ color: "var(--text-1)" }}>{rub(user?.balance_kopecks || 0)}</span></button>
-        <UI.Button variant="secondary" size="sm" onClick={() => go("account")}>Новый скан</UI.Button>
+          {mob ? "" : "баланс "}<span style={{ color: "var(--text-1)" }}>{rub(user?.balance_kopecks || 0)}</span></button>
+        {!mob ? <UI.Button variant="secondary" size="sm" onClick={() => go("account")}>Новый скан</UI.Button> : null}
         <UI.Button size="sm" onClick={() => go("logout")}
           style={{ background: "var(--accent)", color: "#fff", border: "1px solid transparent" }}>Выйти</UI.Button>
       </div>
@@ -202,3 +220,40 @@ UI.TopNav = ({ onHome, right }) =>
     <UI.Wordmark onClick={onHome} />
     <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>{right}</div>
   </div>;
+
+// ── Тосты: лёгкая шина событий + хост. Вызов из любого места: UI.toast("Скопировано") ──
+const _toastBus = [];                                  // подписчики (обычно один хост)
+let _toastSeq = 0;
+UI.toast = (message, kind = "ok") => {                 // kind: "ok" | "err" | "info"
+  const t = { id: ++_toastSeq, message, kind };
+  _toastBus.forEach(fn => fn(t));
+  return t.id;
+};
+UI.ToastHost = () => {
+  const [items, setItems] = React.useState([]);
+  React.useEffect(() => {
+    const push = t => {
+      setItems(list => [...list, t]);
+      setTimeout(() => setItems(list => list.filter(x => x.id !== t.id)), t.kind === "err" ? 5200 : 3400);
+    };
+    _toastBus.push(push);
+    return () => { const i = _toastBus.indexOf(push); if (i >= 0) _toastBus.splice(i, 1); };
+  }, []);
+  const C = { ok: "var(--confirm)", err: "var(--sev-critical)", info: "var(--text-1)" };
+  const ICON = { ok: "✓", err: "✕", info: "→" };
+  return (
+    <div style={{ position: "fixed", left: "50%", bottom: 24, transform: "translateX(-50%)", zIndex: 9999,
+      display: "flex", flexDirection: "column", gap: 8, alignItems: "center", pointerEvents: "none", width: "min(92vw, 420px)" }}>
+      {items.map(t => (
+        <div key={t.id} onClick={() => setItems(list => list.filter(x => x.id !== t.id))}
+          style={{ pointerEvents: "auto", cursor: "pointer", display: "flex", alignItems: "center", gap: 10,
+            padding: "11px 16px", borderRadius: "var(--radius-m)", maxWidth: "100%",
+            background: "var(--bg-2)", border: "1px solid var(--border-2)", boxShadow: "0 12px 32px rgba(0,0,0,0.44)",
+            font: "13px/1.4 var(--font-ui)", color: "var(--text-1)", animation: "rt-up 0.24s ease-out" }}>
+          <span style={{ color: C[t.kind] || C.info, fontWeight: 600, flex: "none" }}>{ICON[t.kind] || ICON.info}</span>
+          <span>{t.message}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
