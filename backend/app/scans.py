@@ -19,6 +19,10 @@ from .models import Finding, Scan, User, utcnow
 
 router = APIRouter(prefix="/scans", tags=["scans"])
 
+# Версия боевого пайплайна. Бампать при изменении детекторов/судьи → кеш не отдаёт старые результаты.
+# v3 = Гончая(ai-native)+Gemma(классика) детекторы + богатый Экзекьютер (вектор+PoC+fix-промпт), 11.08.
+PIPELINE_VERSION = "v3-cascade"
+
 
 def scan_cost_kopecks(loc: int, tier: str = "thorough") -> int:
     """Тариф по объёму и тиру.
@@ -239,15 +243,17 @@ def _run_scan_job(scan_id: int, repo_url: str, tier: str, loc: int, github_token
 def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
                 user: User = Depends(current_user)):
     """Поставить скан в очередь: кеш по коммиту → гейт баланса → фон. Возвращает scan_id (poll статуса)."""
-    # КЕШ: тот же репо+тир+коммит уже сканировали → отдаём мгновенно, без GPU и без списания.
+    # КЕШ: тот же репо+тир+коммит+ВЕРСИЯ ПАЙПЛАЙНА уже сканировали → мгновенно, без GPU и списания.
+    # pipeline_version гейт: результаты старого пайплайна (мусор) НЕ отдаём — рескан пойдёт заново.
     sha = gpu_client.resolve_commit_sha(body.repo_url, user.github_token)
     if sha:
         cached = db.scalar(select(Scan).where(
             Scan.user_id == user.id, Scan.repo_url == body.repo_url,
-            Scan.tier == body.tier, Scan.commit_sha == sha, Scan.status == "done"
+            Scan.tier == body.tier, Scan.commit_sha == sha, Scan.status == "done",
+            Scan.pipeline_version == PIPELINE_VERSION
         ).order_by(Scan.id.desc()))
         if cached is not None:
-            return {"id": cached.id, "status": "done", "grade": cached.grade,
+            return {"id": cached.id, "repo_url": cached.repo_url, "status": "done", "grade": cached.grade,
                     "loc": cached.loc, "tier": cached.tier, "cost_kopecks": 0, "cached": True,
                     "balance_kopecks": user.balance_kopecks,
                     "findings": [_finding_public(f) for f in cached.findings]}
@@ -260,8 +266,8 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
             "error": "insufficient_funds", "cost_kopecks": cost,
             "balance_kopecks": user.balance_kopecks, "topup_needed_kopecks": cost - user.balance_kopecks})
 
-    scan = Scan(user_id=user.id, repo_url=body.repo_url, commit_sha=sha, loc=loc, tier=body.tier,
-                cost_kopecks=cost, status="running", started_at=utcnow())
+    scan = Scan(user_id=user.id, repo_url=body.repo_url, commit_sha=sha, pipeline_version=PIPELINE_VERSION,
+                loc=loc, tier=body.tier, cost_kopecks=cost, status="running", started_at=utcnow())
     db.add(scan)
     db.commit()
     db.refresh(scan)
@@ -269,7 +275,7 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
     _scan_pool.submit(_run_scan_job, scan.id, body.repo_url, body.tier, loc, user.github_token)
 
     # сразу возвращаем «running» — фронт поллит GET /scans/{id}
-    return {"id": scan.id, "status": "running", "grade": None,
+    return {"id": scan.id, "repo_url": scan.repo_url, "status": "running", "grade": None,
             "loc": scan.loc, "tier": scan.tier, "cost_kopecks": cost,
             "balance_kopecks": user.balance_kopecks, "findings": []}
 

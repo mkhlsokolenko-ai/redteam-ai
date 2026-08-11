@@ -27,7 +27,7 @@ export default function Results({ result, onNewScan, onAuth, onOpenFinding, onRe
         <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ font: "510 20px var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {result.repo_url.replace(/^https?:\/\//, "")}</div>
+              {(result.repo_url || "").replace(/^https?:\/\//, "")}</div>
             <div style={{ font: "13px var(--font-ui)", color: "var(--text-2)", marginTop: 2 }}>
               {findings.length} находок · ~{Math.round(result.loc / 1000)}K строк · {result.cached
                 ? <span style={{ color: "var(--confirm)" }}>из кеша — репозиторий не менялся, не списали</span>

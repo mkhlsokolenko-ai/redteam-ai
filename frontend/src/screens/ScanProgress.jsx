@@ -54,7 +54,7 @@ export default function ScanProgress({ repo, run, onDone, onCancel, tier = "thor
   }, [t, result]);
 
   const thorough = (result?.tier || tier) === "thorough";
-  const found = result ? result.findings.length : null;
+  const found = result ? (result.findings || []).length : null;
   const target = repo.replace(/^https?:\/\//, "");
 
   const stages = [
