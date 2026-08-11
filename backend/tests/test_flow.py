@@ -176,6 +176,21 @@ def test_pdn_detector(client):
     assert "1111" in pdn.mask_text("карта 4111111111111111") and "4111111111111111" not in pdn.mask_text("карта 4111111111111111")
 
 
+def test_github_app_webhook(client):
+    import hashlib, hmac
+    from app import github_app
+    from app.config import settings
+    # не настроен → 503, прод не затронут
+    assert client.post("/github/webhook", json={}).status_code == 503
+    # проверка подписи HMAC-SHA256
+    settings.github_app_webhook_secret = "s3cr3t"
+    body = b'{"zen":"ok"}'
+    good = "sha256=" + hmac.new(b"s3cr3t", body, hashlib.sha256).hexdigest()
+    assert github_app.verify_signature(body, good) is True
+    assert github_app.verify_signature(body, "sha256=deadbeef") is False
+    settings.github_app_webhook_secret = ""
+
+
 def test_public_stats_no_auth(client):
     s = client.get("/stats").json()
     assert s["repos"] >= 1240 and s["files"] >= 343000 and s["vulns"] >= 512   # baseline + live

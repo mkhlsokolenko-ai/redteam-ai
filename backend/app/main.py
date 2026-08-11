@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from .config import settings
 from .db import init_db
-from . import auth, billing, robokassa, scans, domains, github, yandex, repos, stats, admin, support, support_chat
+from . import auth, billing, robokassa, scans, domains, github, yandex, repos, stats, admin, support, support_chat, github_app
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -55,6 +55,7 @@ app.include_router(admin.gate)
 app.include_router(admin.public)
 app.include_router(support.router)
 app.include_router(support_chat.router)
+app.include_router(github_app.router)
 
 
 @app.get("/health")
