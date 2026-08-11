@@ -40,7 +40,7 @@ UI.Caps = ({ children, style }) =>
 UI.Wordmark = ({ onClick, size = 15 }) =>
   <span onClick={onClick} style={{ display: "inline-flex", alignItems: "center", gap: 8, fontFamily: "var(--font-mono)", fontWeight: 510, fontSize: size, cursor: onClick ? "pointer" : "default", color: "#EF1735" }}>
     <img src="/assets/logo-a-blindspot.svg" style={{ width: size * 1.35, height: size * 1.35 }} alt="" />
-    red-team<span style={{ color: "var(--text-2)" }}>.tech</span></span>;
+    <span>red-team<span style={{ color: "var(--text-2)" }}>.tech</span></span></span>;
 
 UI.SevDot = ({ level, style }) =>
   <span style={{ width: 8, height: 8, borderRadius: 99, background: "var(--sev-" + level + ")", display: "inline-block", flex: "none", ...style }} />;

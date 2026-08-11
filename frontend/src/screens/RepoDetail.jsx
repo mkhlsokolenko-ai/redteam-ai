@@ -224,7 +224,7 @@ export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFin
             <Card pad={18}>
               <Caps style={{ marginBottom: 12 }}>Полный пересчёт</Caps>
               <div style={{ font: "13px/1.6 var(--font-ui)", color: "var(--text-body)" }}>
-                Тщательный скан всего репозитория — 3 ₽ за 100 строк (дисконт выше 100K).</div>
+                Тщательный скан всего репозитория — 3 ₽ за 500 строк (дисконт выше 100K).</div>
               <Button block style={{ marginTop: 12 }} onClick={() => onRescan("https://github.com/" + short, "thorough")}>Тщательный скан ▶</Button>
               {last?.id ? (
                 <Button block variant="secondary" size="sm" style={{ marginTop: 10 }} onClick={() => onOpenReport && onOpenReport(last)}>Отчёт по последнему скану →</Button>

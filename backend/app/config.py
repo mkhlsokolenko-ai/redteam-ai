@@ -12,10 +12,10 @@ class Settings(BaseSettings):
     base_url: str = "http://localhost:8080"
 
     # Тариф по тиру (все сканы платные)
-    price_kopecks_per_100loc_fast: int = 100          # быстрый: 1₽ за 100 строк
+    price_kopecks_per_500loc_fast: int = 100          # быстрый: 1₽ за 500 строк
     min_fast_kopecks: int = 5000                      # быстрый мин 50₽ (дешёвый тизер)
-    price_kopecks_per_100loc_thorough: int = 300      # тщательный: 3₽ за 100 строк
-    price_kopecks_per_100loc_thorough_hi: int = 150   # тщательный выше порога: 1.5₽ (объёмный дисконт)
+    price_kopecks_per_500loc_thorough: int = 300      # тщательный: 3₽ за 500 строк
+    price_kopecks_per_500loc_thorough_hi: int = 150   # тщательный выше порога: 1.5₽ (объёмный дисконт)
     thorough_discount_threshold_loc: int = 100000     # порог дисконта — 100K строк
     min_scan_kopecks: int = 15000                     # тщательный мин 150₽
 

@@ -28,8 +28,8 @@ export default function TierChoice({ repo, user, onPick, onBack, onLogin }) {
   // цена в LocMeter: для анонима быстрый = демо бесплатно
   const price = sel === "fast" ? (anon ? 0 : costFast) : costThorough;
   const priceNote = sel === "fast"
-    ? (anon ? "демо-скан бесплатно" : "1 ₽ за 100 строк, минимум 50 ₽")
-    : "3 ₽ за 100 строк, минимум 150 ₽";
+    ? (anon ? "демо-скан бесплатно" : "1 ₽ за 500 строк, минимум 50 ₽")
+    : "3 ₽ за 500 строк, минимум 150 ₽";
 
   const go = () => {
     if (sel === "thorough" && anon) return onLogin();

@@ -47,7 +47,7 @@ export default function Monitor({ repo, user, go, onBack, onBilling, onAccount }
             <div style={{ flex: 1 }}>
               <div style={{ font: "510 14px var(--font-ui)", color: "var(--text-1)" }}>Мониторинг репозитория</div>
               <div style={{ font: "12.5px var(--font-ui)", color: "var(--text-3)", marginTop: 3 }}>
-                Тариф — 1 ₽ за 100 изменённых строк. Нет коммитов — нет списаний.</div>
+                Тариф — 1 ₽ за 500 изменённых строк. Нет коммитов — нет списаний.</div>
             </div>
             <Toggle on={enabled} onClick={() => setEnabled(v => !v)} />
           </div>
