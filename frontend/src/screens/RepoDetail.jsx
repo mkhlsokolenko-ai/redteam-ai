@@ -6,7 +6,8 @@ import { api } from "../api.js";
 const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
 
 export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFinding, onOpenReport, onBilling, onAccount, onMonitor }) {
-  const { AuthNav, Card, Button, Caps, Chip, Toggle, Grade, SevDot } = UI;
+  const { AuthNav, Card, Button, Caps, Chip, Toggle, Grade, SevDot, Sparkline } = UI;
+  const isMobile = UI.useIsMobile(820);
   const [addons, setAddons] = React.useState([]);           // каталог функций
   const [active, setActive] = React.useState(new Set(repo.addons || []));
   const [scans, setScans] = React.useState([]);             // сканы этого репо
@@ -31,6 +32,11 @@ export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFin
   }, [short]);
 
   const monthly = addons.filter(a => a.period === "mo" && active.has(a.id)).reduce((s, a) => s + a.price, 0);
+  // Тренд находок: сканы приходят новыми-первыми → разворачиваем в хронологию (старые→новые).
+  const trend = scans.slice().reverse()
+    .map(s => (typeof s.findings_count === "number" ? s.findings_count : null))
+    .filter(x => x !== null);
+  const trendDelta = trend.length >= 2 ? trend[trend.length - 1] - trend[trend.length - 2] : 0;
   const findings = last?.findings || [];
   const byClass = Object.entries(findings.reduce((acc, f) => { acc[f.cls] = (acc[f.cls] || 0) + 1; return acc; }, {}))
     .sort((a, b) => b[1] - a[1]);
@@ -76,7 +82,7 @@ export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFin
           <Button variant="secondary" size="sm" onClick={() => onRescan("https://github.com/" + short, "thorough")}>Пересканировать</Button>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: 20, alignItems: "start" }}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 340px", gap: 20, alignItems: "start" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
             <Card pad={0}>
               <div style={{ display: "flex" }}>
@@ -91,7 +97,26 @@ export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFin
               </div>
             </Card>
 
-            <div style={{ display: "flex", gap: 8 }}>
+            {trend.length >= 2 ? (
+              <Card pad={0}>
+                <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "16px 20px" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <Caps>Динамика находок</Caps>
+                    <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
+                      <span style={{ font: "400 24px var(--font-mono)", letterSpacing: "-0.03em", color: "var(--text-1)" }}>{trend[trend.length - 1]}</span>
+                      <span style={{ font: "12px var(--font-mono)",
+                        color: trendDelta > 0 ? "var(--sev-critical)" : trendDelta < 0 ? "var(--confirm)" : "var(--text-3)" }}>
+                        {trendDelta > 0 ? "▲ +" + trendDelta : trendDelta < 0 ? "▼ " + trendDelta : "без изменений"}
+                        <span style={{ color: "var(--text-3)" }}> за {trend.length} скан.</span></span>
+                    </div>
+                  </div>
+                  <Sparkline values={trend} width={isMobile ? 120 : 160} height={38}
+                    color={trendDelta > 0 ? "var(--sev-critical)" : trendDelta < 0 ? "var(--confirm)" : "var(--text-3)"} />
+                </div>
+              </Card>
+            ) : null}
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {[["findings", "Находки"], ["classes", "По классам"], ["spend", "Расходы по репо"]].map(([k, l]) =>
                 <Chip key={k} active={tab === k} onClick={() => setTab(k)}>{l}</Chip>)}
             </div>

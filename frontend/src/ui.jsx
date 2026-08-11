@@ -196,6 +196,28 @@ UI.AuthNav = ({ go, active, user }) => {
   );
 };
 
+// Спарклайн: компактный SVG-тренд по массиву чисел (напр. находки за сканы во времени).
+// values[0] — самое старое. Точки + линия + заливка; последняя точка выделена.
+UI.Sparkline = ({ values = [], width = 132, height = 34, color = "var(--accent)", strokeWidth = 1.6 }) => {
+  const v = values.filter(x => typeof x === "number" && isFinite(x));
+  if (v.length < 2) return null;
+  const pad = 3, w = width - pad * 2, h = height - pad * 2;
+  const max = Math.max(...v), min = Math.min(...v), span = max - min || 1;
+  const x = i => pad + (v.length === 1 ? w / 2 : (i / (v.length - 1)) * w);
+  const y = val => pad + h - ((val - min) / span) * h;
+  const pts = v.map((val, i) => [x(i), y(val)]);
+  const line = pts.map(([px, py]) => px.toFixed(1) + "," + py.toFixed(1)).join(" ");
+  const area = `${pad},${pad + h} ${line} ${(pad + w).toFixed(1)},${pad + h}`;
+  const [lx, ly] = pts[pts.length - 1];
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: "block", overflow: "visible" }}>
+      <polygon points={area} fill={color} opacity="0.10" />
+      <polyline points={line} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinejoin="round" strokeLinecap="round" opacity="0.85" />
+      <circle cx={lx} cy={ly} r={2.6} fill={color} />
+    </svg>
+  );
+};
+
 UI.Live = ({ label = "live" }) =>
   <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 9px", borderRadius: 999,
     background: "var(--sev-critical-bg, rgba(235,87,87,0.12))", color: "var(--accent)",
