@@ -96,8 +96,41 @@ def mask_text(text: str) -> str:
     return s
 
 
-def summary(text: str) -> dict:
-    """Карта ПДн: сколько и каких типов ПДн в тексте (для дашборда 152-ФЗ)."""
+# ── ML-слой: RU-NER имён/адресов (Natasha, MIT). Опциональный — грузится лениво ──────
+_ner_cache: dict = {}
+
+
+def _ner():
+    if "tagger" not in _ner_cache:
+        from natasha import Doc, NewsEmbedding, NewsNERTagger, Segmenter
+        emb = NewsEmbedding()
+        _ner_cache.update(seg=Segmenter(), tagger=NewsNERTagger(emb), Doc=Doc)
+    return _ner_cache
+
+
+def scan_names_ml(text: str) -> list[dict]:
+    """Имена (PER) и локации (LOC) как ПДн через Natasha RU-NER. [] если natasha не установлен."""
+    try:
+        c = _ner()
+    except Exception:
+        return []
+    doc = c["Doc"](text or "")
+    doc.segment(c["seg"])
+    doc.tag_ner(c["tagger"])
+    out = []
+    for s in doc.spans:
+        if s.type in ("PER", "LOC"):
+            out.append({"type": "name" if s.type == "PER" else "location",
+                        "masked": (s.text[:1] + "***") if s.text else "***",
+                        "start": s.start, "end": s.stop})
+    return out
+
+
+def summary(text: str, ml: bool = False) -> dict:
+    """Карта ПДн: сколько и каких типов ПДн в тексте (для дашборда 152-ФЗ).
+    ml=True добавляет RU-NER имена/адреса (если Natasha установлена)."""
     from collections import Counter
     hits = scan_text(text)
+    if ml:
+        hits = hits + scan_names_ml(text)
     return {"total": len(hits), "by_type": dict(Counter(h["type"] for h in hits))}
