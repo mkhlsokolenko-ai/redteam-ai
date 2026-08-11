@@ -148,6 +148,54 @@ def _gen(prompt, sample=False, temp=0.7):
     return _tok.decode(g[0][ids.input_ids.shape[1]:], skip_special_tokens=True)
 
 
+def _gen_batch(prompts, max_new=MAXNEW):
+    """Батч-генерация: N промптов за один форвард (параллельный декод) — ускоряет суд большого репо.
+    Левый паддинг (выставлен в load) → срез генерации одинаков для всех. Greedy."""
+    ids = _tok(prompts, return_tensors="pt", truncation=True, max_length=4096, padding=True).to(_model.device)
+    with torch.no_grad():
+        g = _model.generate(**ids, max_new_tokens=max_new, do_sample=False, pad_token_id=_tok.pad_token_id)
+    plen = ids.input_ids.shape[1]
+    return [_tok.decode(g[i][plen:], skip_special_tokens=True) for i in range(len(prompts))]
+
+
+def _verdict_from(gen):
+    expl = parse_expl(gen)
+    chain = ""
+    mc = re.search(r'"chain"\s*:\s*"([^"]*)"', gen or "")
+    if mc:
+        chain = mc.group(1)
+    return {"exploitable": bool(expl), "verdict": "EXPLOITABLE" if expl else "NOT_EXPLOITABLE", "chain": chain}
+
+
+@app.post("/executor_batch")
+def executor_batch():
+    """Пакетный суд: {items:[{code,class}...]} → {results:[{exploitable,chain}...]} (в порядке входа).
+    Батчим greedy-путь (prod-дефолт). SELFCONS>1/SELFCRIT → серийно (корректность важнее)."""
+    d = request.get_json(force=True) or {}
+    items = d.get("items") or []
+    if not items:
+        return jsonify({"results": []})
+    results = []
+    if SELFCONS > 1 or SELFCRIT:                      # редкие режимы → серийный путь через /executor-логику
+        for it in items:
+            prompt = _build(SYS_EXEC.format(cls=it.get("class", "?")), (it.get("code") or "")[:11000])
+            gen = _gen(prompt, sample=False)
+            results.append(_verdict_from(gen))
+        return jsonify({"results": results})
+    BATCH = max(1, int(os.environ.get("EXECUTOR_BATCH", "6")))
+    prompts = [_build(SYS_EXEC.format(cls=it.get("class", "?")), (it.get("code") or "")[:11000]) for it in items]
+    gens = []
+    for i in range(0, len(prompts), BATCH):
+        chunk = prompts[i:i + BATCH]
+        try:
+            gens.extend(_gen_batch(chunk))
+        except torch.cuda.OutOfMemoryError:           # OOM → чистим и падаем в серийный для чанка (не роняем сервер)
+            torch.cuda.empty_cache()
+            gens.extend(_gen(p, sample=False) for p in chunk)
+    results = [_verdict_from(g) for g in gens]
+    return jsonify({"results": results})
+
+
 @app.post("/executor")
 def executor():
     d = request.get_json(force=True) or {}

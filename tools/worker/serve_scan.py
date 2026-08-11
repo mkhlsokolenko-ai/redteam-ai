@@ -95,12 +95,17 @@ def scan():
         # ПОЛНЫЙ гейт (не огрызок): Semgrep+CodeQL+supply+isolation. CodeQL — только thorough (латентность).
         import full_gate as fg
         cands = fg.full_gate(tmp, codeql=(tier == "thorough"))
+        # Экзекьютер (vLLM AWQ, 11.08) судит ВСЕ mapped-кандидаты одним батчем → continuous batching
+        # (~49x vs bnb-серийно). Немапленные (нативный CWE) — без суда (scanner-confirmed).
+        mapped_idx = [i for i, c in enumerate(cands) if c.get("mapped", True)]
+        verdicts = _judge_batch([{"class": cands[i]["cls"], "code": cands[i].get("code", "")} for i in mapped_idx])
+        vmap = dict(zip(mapped_idx, verdicts))
         findings = []
-        for c in cands:
-            if c.get("mapped", True):                        # наш класс → Экзекьютер строит цепочку атаки
-                verdict = _judge(c["cls"], c.get("code", ""))
-                conf = "confirmed" if verdict["exploitable"] else "uncertain"
-                chain = verdict.get("chain", "")
+        for i, c in enumerate(cands):
+            if c.get("mapped", True):                        # наш класс → вердикт Экзекьютера (из батча)
+                v = vmap.get(i) or {"exploitable": False, "chain": ""}
+                conf = "confirmed" if v.get("exploitable") else "uncertain"
+                chain = v.get("chain", "")
             else:                                            # нативный CWE (XSS/XXE/redirect…) — флагаем ВСЁ,
                 conf = "confirmed"                           # CodeQL-taint высокоточен → scanner-confirmed без Экзекьютера
                 chain = f"{c.get('gate','')}: {c.get('rule','')}"
@@ -123,6 +128,22 @@ def _judge(cls: str, code: str) -> dict:
         return r.json()
     except Exception:
         return {"exploitable": False, "chain": ""}
+
+
+def _judge_batch(items: list) -> list:
+    """Пакетный суд всех mapped-кандидатов за один вызов /executor_batch (батч-форвард на GPU).
+    Фолбэк на серийный /executor, если батч-эндпоинт недоступен/ошибся."""
+    if not items:
+        return []
+    try:
+        r = httpx.post(f"{EXECUTOR_URL}/executor_batch", json={"items": items}, timeout=1200)
+        r.raise_for_status()
+        res = r.json().get("results", [])
+        if len(res) == len(items):
+            return res
+    except Exception:
+        pass
+    return [_judge(it["class"], it["code"]) for it in items]   # фолбэк: по одному
 
 
 def _cloc(path: str) -> int:
