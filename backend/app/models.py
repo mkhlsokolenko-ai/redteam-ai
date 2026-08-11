@@ -270,6 +270,7 @@ class Scan(Base):
     tier: Mapped[str] = mapped_column(String(16), default="fast")         # fast | thorough
     cost_kopecks: Mapped[int] = mapped_column(BigInteger, default=0)
     status: Mapped[str] = mapped_column(String(16), default="queued")     # queued|running|done|failed
+    error: Mapped[str | None] = mapped_column(String(512), nullable=True)  # понятный текст при status=failed
     grade: Mapped[str | None] = mapped_column(String(2), nullable=True)   # A..F
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

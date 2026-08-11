@@ -2,6 +2,7 @@
 
 Фаза 0: каскад = мок (gpu_client). Очередь Redis/worker — Фаза 1; сейчас синхронно.
 """
+import concurrent.futures
 import html as _html
 import math
 
@@ -152,10 +153,92 @@ def _finding_public(f: Finding) -> dict:
     return d
 
 
+# Фоновая обработка сканов: крупные репо (60-130K строк) считаются минуты — держать HTTP нельзя
+# (таймаут → 502). Запрос ставит скан в очередь и сразу возвращает id; фронт поллит статус.
+# Списание — ТОЛЬКО при успехе (в джобе), на входе лишь гейтим баланс.
+_scan_pool = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="scan")
+
+
+def _notify_after_scan(db: DbSession, user: User, repo_url: str, scan: Scan, findings_raw: list):
+    """Регресс-сторож + Telegram/почта после успешного скана (best-effort)."""
+    try:
+        from . import regress
+        reg = regress.reconcile(db, user.id, repo_url, findings_raw)
+        if reg["reintroduced"]:
+            from . import emails, telegram
+            try: emails.send_regress_alert(user.email, repo_url, reg["reintroduced"])
+            except Exception: pass
+            try:
+                repo_short = repo_url.replace("https://github.com/", "")
+                telegram.notify_user(user, f"⚠️ <b>Регресс в {repo_short}</b>\n"
+                                     f"Вернулись ранее закрытые уязвимости: {len(reg['reintroduced'])}. "
+                                     f"Открой отчёт на red-team.tech.")
+            except Exception: pass
+    except Exception:
+        pass
+    try:
+        from .models import Repo
+        from . import telegram
+        repo_short = repo_url.replace("https://github.com/", "").rstrip("/")
+        mon = db.scalar(select(Repo).where(Repo.user_id == user.id, Repo.full_name == repo_short,
+                                           Repo.monitoring.is_(True), Repo.notify_channel == "telegram"))
+        if mon and user.telegram_chat_id:
+            telegram.notify_user(user, f"🔍 <b>Скан {repo_short} завершён</b>\n"
+                                 f"Оценка: {scan.grade or '—'} · находок: {len(scan.findings)}. "
+                                 f"Детали — в кабинете red-team.tech.")
+    except Exception:
+        pass
+
+
+def _run_scan_job(scan_id: int, repo_url: str, tier: str, loc: int, github_token: str | None):
+    """Фоновая задача: каскад → находки → списание при успехе. Своя DB-сессия (другой поток)."""
+    from .db import SessionLocal
+    db = SessionLocal()
+    try:
+        scan = db.get(Scan, scan_id)
+        if scan is None:
+            return
+        user = db.get(User, scan.user_id)
+        try:
+            result = gpu_client.run_scan(repo_url, tier, loc, github_token)
+        except gpu_client.ScanError as e:
+            scan.status = "failed"; scan.error = e.user_message; scan.finished_at = utcnow()
+            db.commit()
+            return
+        # успех → списываем (гейт баланса уже был на входе; при гонке — редкий фейл)
+        try:
+            ledger.apply(db, user, -scan.cost_kopecks, reason="scan", ref=str(scan.id))
+        except ledger.InsufficientFunds:
+            scan.status = "failed"; scan.error = "Недостаточно средств на момент завершения — пополните баланс."
+            scan.finished_at = utcnow(); db.commit()
+            return
+        for f in result["findings"]:
+            db.add(Finding(scan_id=scan.id, **{**_fit_finding(f), "paywalled": False}))
+        scan.status = "done"; scan.grade = result["grade"]; scan.finished_at = utcnow()
+        db.commit(); db.refresh(scan)
+        _notify_after_scan(db, user, repo_url, scan, result["findings"])
+        if user.balance_kopecks < settings.min_scan_kopecks:
+            from . import emails
+            try: emails.send_low_balance(user.email, user.balance_kopecks)
+            except Exception: pass
+    except Exception as e:
+        print(f"[scan job {scan_id}] unexpected: {e}")
+        try:
+            db.rollback()
+            scan = db.get(Scan, scan_id)
+            if scan and scan.status == "running":
+                scan.status = "failed"; scan.error = "Внутренняя ошибка скана — попробуйте позже."
+                scan.finished_at = utcnow(); db.commit()
+        except Exception:
+            pass
+    finally:
+        db.close()
+
+
 @router.post("")
 def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
                 user: User = Depends(current_user)):
-    """Запустить скан: кеш по коммиту → оценка → гейт баланса → списание → каскад → находки."""
+    """Поставить скан в очередь: кеш по коммиту → гейт баланса → фон. Возвращает scan_id (poll статуса)."""
     # КЕШ: тот же репо+тир+коммит уже сканировали → отдаём мгновенно, без GPU и без списания.
     sha = gpu_client.resolve_commit_sha(body.repo_url, user.github_token)
     if sha:
@@ -171,84 +254,24 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
 
     loc = gpu_client.estimate_loc(body.repo_url, user.github_token)
     cost = scan_cost_kopecks(loc, body.tier)
+    # Гейт баланса на входе (без списания — спишем при успехе в джобе)
+    if user.balance_kopecks < cost:
+        raise HTTPException(status_code=402, detail={
+            "error": "insufficient_funds", "cost_kopecks": cost,
+            "balance_kopecks": user.balance_kopecks, "topup_needed_kopecks": cost - user.balance_kopecks})
 
     scan = Scan(user_id=user.id, repo_url=body.repo_url, commit_sha=sha, loc=loc, tier=body.tier,
                 cost_kopecks=cost, status="running", started_at=utcnow())
     db.add(scan)
-    db.flush()
-
-    try:
-        ledger.apply(db, user, -cost, reason="scan", ref=str(scan.id))
-    except ledger.InsufficientFunds as e:
-        db.rollback()
-        raise HTTPException(status_code=402, detail={
-            "error": "insufficient_funds", "cost_kopecks": cost,
-            "balance_kopecks": e.have, "topup_needed_kopecks": e.need - e.have})
-
-    try:
-        result = gpu_client.run_scan(body.repo_url, body.tier, loc, user.github_token)
-    except gpu_client.ScanError as e:
-        # скан не состоялся → ВЕРНУТЬ деньги (не берём за неудачу) + понятная ошибка вместо 500
-        ledger.apply(db, user, cost, reason="scan_refund", ref=str(scan.id))
-        scan.status = "failed"
-        scan.finished_at = utcnow()
-        db.commit()
-        raise HTTPException(status_code=502, detail={
-            "error": "scan_failed", "message": e.user_message, "refunded_kopecks": cost})
-    for f in result["findings"]:
-        # владелец оплатил тщательный скан → фиксы открыты; _fit — защита от переполнения колонок
-        db.add(Finding(scan_id=scan.id, **{**_fit_finding(f), "paywalled": False}))
-    scan.status = "done"
-    scan.grade = result["grade"]
-    scan.finished_at = utcnow()
     db.commit()
     db.refresh(scan)
 
-    # Регресс-сторож (модуль): сверка находок с историей репо → тревога при возврате дыры
-    try:
-        from . import regress
-        reg = regress.reconcile(db, user.id, body.repo_url, result["findings"])
-        if reg["reintroduced"]:
-            from . import emails
-            try: emails.send_regress_alert(user.email, body.repo_url, reg["reintroduced"])
-            except Exception: pass
-            try:
-                from . import telegram
-                repo_short = body.repo_url.replace("https://github.com/", "")
-                telegram.notify_user(user, f"⚠️ <b>Регресс в {repo_short}</b>\n"
-                                     f"Вернулись ранее закрытые уязвимости: {len(reg['reintroduced'])}. "
-                                     f"Открой отчёт на red-team.tech.")
-            except Exception: pass
-    except Exception:
-        pass
+    _scan_pool.submit(_run_scan_job, scan.id, body.repo_url, body.tier, loc, user.github_token)
 
-    # Уведомление о завершении скана для отслеживаемого репо (канал telegram)
-    try:
-        from .models import Repo
-        from . import telegram
-        repo_short = body.repo_url.replace("https://github.com/", "").rstrip("/")
-        mon = db.scalar(select(Repo).where(Repo.user_id == user.id,
-                                           Repo.full_name == repo_short,
-                                           Repo.monitoring.is_(True),
-                                           Repo.notify_channel == "telegram"))
-        if mon and user.telegram_chat_id:
-            n = len(scan.findings)
-            telegram.notify_user(user, f"🔍 <b>Скан {repo_short} завершён</b>\n"
-                                 f"Оценка: {scan.grade or '—'} · находок: {n}. "
-                                 f"Детали — в кабинете red-team.tech.")
-    except Exception:
-        pass
-
-    # предупреждение о низком балансе (< минимума на скан)
-    if user.balance_kopecks < settings.min_scan_kopecks:
-        from . import emails
-        try: emails.send_low_balance(user.email, user.balance_kopecks)
-        except Exception: pass
-
-    return {"id": scan.id, "status": scan.status, "grade": scan.grade,
-            "loc": scan.loc, "tier": scan.tier, "cost_kopecks": scan.cost_kopecks,
-            "balance_kopecks": user.balance_kopecks,
-            "findings": [_finding_public(f) for f in scan.findings]}
+    # сразу возвращаем «running» — фронт поллит GET /scans/{id}
+    return {"id": scan.id, "status": "running", "grade": None,
+            "loc": scan.loc, "tier": scan.tier, "cost_kopecks": cost,
+            "balance_kopecks": user.balance_kopecks, "findings": []}
 
 
 @router.get("")
@@ -264,8 +287,9 @@ def get_scan(scan_id: int, db: DbSession = Depends(get_db), user: User = Depends
     scan = db.get(Scan, scan_id)
     if scan is None or scan.user_id != user.id:
         raise HTTPException(status_code=404, detail="Скан не найден")
-    return {"id": scan.id, "repo_url": scan.repo_url, "status": scan.status,
+    return {"id": scan.id, "repo_url": scan.repo_url, "status": scan.status, "error": scan.error,
             "grade": scan.grade, "loc": scan.loc, "tier": scan.tier, "cost_kopecks": scan.cost_kopecks,
+            "balance_kopecks": user.balance_kopecks,
             "findings": [_finding_public(f) for f in scan.findings]}
 
 

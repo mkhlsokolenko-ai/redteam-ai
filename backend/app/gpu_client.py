@@ -176,8 +176,9 @@ def _run_real(repo_url: str, tier: str, loc: int, github_token: str | None = Non
     Приватные github-репо клонируем с токеном пользователя. Ошибки → ScanError (понятный текст + без 500/списания)."""
     clone_url = _auth_clone_url(repo_url, github_token)
     try:
+        # скан идёт в фоне (не держит HTTP юзера) → таймаут щедрый под крупные репо (60-130K строк)
         r = httpx.post(f"{settings.gpu_worker_url}/scan",
-                       json={"repo_url": clone_url, "tier": tier}, timeout=600)
+                       json={"repo_url": clone_url, "tier": tier}, timeout=1500)
     except httpx.TimeoutException as e:
         raise ScanError(f"worker timeout: {e}",
                         "Скан занял слишком долго (крупный репозиторий). Попробуйте быстрый скан или позже.")
