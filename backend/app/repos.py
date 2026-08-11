@@ -19,12 +19,20 @@ router = APIRouter(prefix="/repos", tags=["repos"])
 
 # каталог функций (цена в копейках); period: mo (помесячно за репо) | event (за событие)
 ADDONS = {
-    "pdn":     {"name": "Карта ПДн и обезличка · 152-ФЗ", "price": 30000, "period": "mo", "icon": "🛡"},
-    "gate":    {"name": "Блокирующий гейт в PR",           "price": 15000, "period": "mo", "icon": "🚦"},
-    "regress": {"name": "Регресс-сторож",                  "price": 9000,  "period": "mo", "icon": "↩"},
-    "secrets": {"name": "Секрет-вахта",                    "price": 12000, "period": "mo", "icon": "🔑"},
-    "autopr":  {"name": "Авто-PR с фиксом",                "price": 4000,  "period": "event", "icon": "🔧"},
-    "brand":   {"name": "Отчёт под клиента",               "price": 20000, "period": "event", "icon": "📄"},
+    "pdn":     {"name": "Карта ПДн и обезличка · 152-ФЗ", "price": 30000, "period": "mo", "icon": "🛡",
+                "note": "Находит и маскирует персональные данные (СНИЛС/ИНН/паспорт/карты + имена и адреса) в коде и данных."},
+    "gate":    {"name": "Блокирующий гейт в PR",           "price": 15000, "period": "mo", "icon": "🚦",
+                "requires": "github_app",
+                "note": "Красный статус блокирует мёрж PR с критичными находками. Требует установки GitHub App «red-team.tech» на репозиторий (права Checks + Pull requests)."},
+    "regress": {"name": "Регресс-сторож",                  "price": 9000,  "period": "mo", "icon": "↩",
+                "note": "Помнит закрытые находки и поднимает тревогу, если та же уязвимость вернулась после рефакторинга."},
+    "secrets": {"name": "Секрет-вахта",                    "price": 12000, "period": "mo", "icon": "🔑",
+                "note": "Ищет ключи и секреты в коде и во всей истории git, подсказывает порядок ротации."},
+    "autopr":  {"name": "Авто-PR с фиксом",                "price": 4000,  "period": "event", "icon": "🔧",
+                "requires": "github_app",
+                "note": "Сканер сам открывает pull request с патчем и тестом. Требует GitHub App «red-team.tech» (права Contents + Pull requests)."},
+    "brand":   {"name": "Отчёт под клиента",               "price": 20000, "period": "event", "icon": "📄",
+                "note": "PDF с вашим логотипом, подписью и датой — отдать заказчику. Секреты замаскированы."},
 }
 
 

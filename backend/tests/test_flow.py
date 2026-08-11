@@ -191,6 +191,33 @@ def test_github_app_webhook(client):
     settings.github_app_webhook_secret = ""
 
 
+def test_repo_data_and_relations(client):
+    """Проверка: данные уходят в БД и формируются связи (User→Repo→RepoAddon, monitoring)."""
+    _login(client, "repo@e.com")
+    rid = client.post("/repos/connect", json={"full_name": "owner/repo"}).json()["id"]
+    # toggle event-аддона (без списания) → RepoAddon
+    assert client.post(f"/repos/{rid}/addons/brand", json={"enable": True}).status_code == 200
+    # связь Repo→addons видна в connected
+    conn = client.get("/repos/connected").json()
+    assert "brand" in next(x for x in conn if x["id"] == rid)["addons"]
+    # мониторинг с телеграм-ником → в БД
+    assert client.post(f"/repos/{rid}/monitoring",
+                       json={"enabled": True, "channel": "telegram", "contact": "@myuser", "trigger": "pr"}).status_code == 200
+    # прямая проверка БД + связей
+    from app.db import SessionLocal
+    from app.models import Repo, RepoAddon, User
+    db = SessionLocal()
+    try:
+        repo = db.get(Repo, rid)
+        assert repo.user_id and db.get(User, repo.user_id).email == "repo@e.com"   # User→Repo
+        assert len(repo.addons) >= 1 and repo.addons[0].addon_id == "brand"        # Repo→RepoAddon (relation)
+        ra = db.query(RepoAddon).filter(RepoAddon.repo_id == rid, RepoAddon.active.is_(True)).first()
+        assert ra is not None
+        assert repo.monitoring is True and repo.notify_contact == "@myuser" and repo.scan_trigger == "pr"
+    finally:
+        db.close()
+
+
 def test_public_stats_no_auth(client):
     s = client.get("/stats").json()
     assert s["repos"] >= 1240 and s["files"] >= 343000 and s["vulns"] >= 512   # baseline + live

@@ -13,6 +13,7 @@ export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFin
   const [last, setLast] = React.useState(null);             // последний скан с находками
   const [tab, setTab] = React.useState("findings");
   const [note, setNote] = React.useState("");
+  const [appNote, setAppNote] = React.useState("");        // плашка-объяснение для GitHub-App-фич
   const [busyAddon, setBusyAddon] = React.useState("");
 
   const short = repo.full_name;
@@ -38,11 +39,15 @@ export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFin
 
   const toggle = async (a) => {
     const enable = !active.has(a.id);
-    setBusyAddon(a.id); setNote("");
+    setBusyAddon(a.id); setNote(""); setAppNote("");
     try {
       await api.toggleAddon(repo.id, a.id, enable);
       setActive(s => { const n = new Set(s); enable ? n.add(a.id) : n.delete(a.id); return n; });
       setNote((enable ? "Подключено: " : "Отключено: ") + a.name);
+      if (enable && a.requires === "github_app") {
+        setAppNote("Чтобы «" + a.name + "» заработала, установите GitHub App «red-team.tech» на этот репозиторий: "
+          + "github.com/apps/red-team-tech → Install → выберите репозиторий. Без установки функция не активна (списание вернём).");
+      }
     } catch (e) {
       if (e.status === 402) { setNote("Недостаточно средств — пополни баланс"); onBilling && onBilling(); }
       else setNote(e.message || "Ошибка");
@@ -176,7 +181,11 @@ export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFin
                         <div style={{ display: "flex", alignItems: "baseline", gap: 7, flexWrap: "wrap" }}>
                           <span style={{ fontSize: 12 }}>{a.icon}</span>
                           <span style={{ font: "510 13px var(--font-ui)", color: on ? "var(--text-1)" : "var(--text-2)" }}>{a.name}</span>
+                          {a.requires === "github_app" ? (
+                            <span style={{ font: "10px var(--font-mono)", color: "var(--accent)", border: "1px solid var(--accent)",
+                              borderRadius: 4, padding: "1px 5px" }}>GitHub App</span>) : null}
                         </div>
+                        {a.note ? <div style={{ font: "11.5px/1.5 var(--font-ui)", color: "var(--text-3)", marginTop: 4 }}>{a.note}</div> : null}
                         <div style={{ font: "11.5px var(--font-mono)", color: "var(--text-3)", marginTop: 4 }}>
                           {rub(a.price)} {a.period === "mo" ? "/ мес" : "/ событие"}</div>
                       </div>
@@ -187,6 +196,14 @@ export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFin
               {note ? (
                 <div style={{ marginTop: 14, padding: "9px 12px", borderRadius: "var(--radius-s)",
                   background: "var(--confirm-bg)", color: "var(--confirm)", font: "11.5px var(--font-mono)" }}>✓ {note}</div>
+              ) : null}
+              {appNote ? (
+                <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: "var(--radius-s)",
+                  background: "var(--accent-bg)", border: "1px solid var(--accent)", color: "var(--text-2)",
+                  font: "11.5px/1.55 var(--font-ui)" }}>
+                  <b style={{ color: "var(--accent)" }}>Нужен GitHub App.</b> {appNote}{" "}
+                  <a href="https://github.com/apps/red-team-tech" target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>Установить →</a>
+                </div>
               ) : null}
             </Card>
 
