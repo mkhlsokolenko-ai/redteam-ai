@@ -18,7 +18,7 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 
 BASE = os.environ.get("GEMMA_BASE", "yuxinlu1/gemma-4-12B-coder-fable5-composer2.5-v1")
 BITS = int(os.environ.get("GEMMA_BITS", "4"))
-MAXNEW = int(os.environ.get("GEMMA_MAXNEW", "64"))
+MAXNEW = int(os.environ.get("GEMMA_MAXNEW", "24"))
 # Классические классы (ветки A/C) — то, что ловит Gemma. AI-native (B/D) — за Гончей.
 CLASSIC = "a3_sqli, a3_secret_leak, a5_cmdi, a5_ssrf, b2_idor, b2_broken_authz, c1_missing_authz, c5_path_traversal"
 SYS = ("Ты — детектор КЛАССИЧЕСКИХ уязвимостей (AppSec) в коде. По фрагменту определи, какие классы "

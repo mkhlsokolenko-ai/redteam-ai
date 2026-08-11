@@ -177,7 +177,7 @@ RECALL_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".sql", ".go", ".java
 RECALL_SKIP = ("node_modules", "/.git", "/dist", "/build", "/vendor", "/.venv", "/venv", "/__pycache__",
                ".min.js", "/test", "/tests", "/spec", "/migrations")
 CHUNK_LINES = int(os.environ.get("RECALL_CHUNK_LINES", "80"))
-MAX_CHUNKS = int(os.environ.get("RECALL_MAX_CHUNKS", "250"))   # bound под латентность Gemma-12B
+MAX_CHUNKS = int(os.environ.get("RECALL_MAX_CHUNKS", "500"))   # покрытие важнее скорости (очередь не даёт зависнуть)
 RECALL_TIMEOUT = int(os.environ.get("RECALL_TIMEOUT", "300"))
 # Пре-фильтр: в LLM-детекторы гоним ТОЛЬКО чанки с sink/source-паттернами (не весь boilerplate).
 # Режет нагрузку на Gemma в разы, recall по релевантному коду сохраняется.
@@ -230,26 +230,31 @@ def _recall_llm(repo_dir: str) -> list[dict]:
     if not chunks:
         return []
     items = [{"code": c[2]} for c in chunks]
+
+    def _call(url, path):
+        try:
+            return _post_json(url + path, {"items": items}).get("results", [])
+        except Exception as e:
+            print(f"[recall {path} FAIL] {e}", file=sys.stderr)
+            return []
+
+    # Гончая (ai-native) ‖ Gemma (классика) ПАРАЛЛЕЛЬНО → время = max, не сумма
+    import concurrent.futures as _cf
+    with _cf.ThreadPoolExecutor(max_workers=2) as ex:
+        fh = ex.submit(_call, HOUND_URL, "/surface_batch")
+        fg = ex.submit(_call, GEMMA_URL, "/classic_batch")
+        hres, gres = fh.result(), fg.result()
+
     out = []
-    # Гончая — ai-native классы
-    try:
-        res = _post_json(HOUND_URL + "/surface_batch", {"items": items}).get("results", [])
-        for (rel, ln, _code), r in zip(chunks, res):
-            for cls in r.get("classes", []):
-                if cls in CLASSES:
-                    out.append({"cls": cls, "file": rel, "line": ln, "code": _code, "gate": "hound", "mapped": True})
-    except Exception as e:
-        print(f"[recall hound FAIL] {e}", file=sys.stderr)
-    # Gemma — классика
-    try:
-        res = _post_json(GEMMA_URL + "/classic_batch", {"items": items}).get("results", [])
-        for (rel, ln, _code), r in zip(chunks, res):
-            for cls in r.get("classes", []):
-                cls = cls if cls in CLASSES else _cls_of(cls)
-                if cls:
-                    out.append({"cls": cls, "file": rel, "line": ln, "code": _code, "gate": "gemma", "mapped": True})
-    except Exception as e:
-        print(f"[recall gemma FAIL] {e}", file=sys.stderr)
+    for (rel, ln, _code), r in zip(chunks, hres):
+        for cls in r.get("classes", []):
+            if cls in CLASSES:
+                out.append({"cls": cls, "file": rel, "line": ln, "code": _code, "gate": "hound", "mapped": True})
+    for (rel, ln, _code), r in zip(chunks, gres):
+        for cls in r.get("classes", []):
+            cls = cls if cls in CLASSES else _cls_of(cls)
+            if cls:
+                out.append({"cls": cls, "file": rel, "line": ln, "code": _code, "gate": "gemma", "mapped": True})
     return out
 
 
