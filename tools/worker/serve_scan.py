@@ -92,28 +92,22 @@ def scan():
         if cl.returncode != 0:
             return jsonify({"error": "clone failed", "detail": cl.stderr.decode()[:300]}), 400
         loc = _cloc(tmp)
-        # Semgrep-гейт
-        sg = subprocess.run([SEMGREP, "--config", RULES_DIR, "--json", "--quiet",
-                            "--timeout", "60", "--max-target-bytes", "1000000", tmp],
-                            capture_output=True, timeout=600)
-        results = json.loads(sg.stdout or "{}").get("results", [])
-        findings, seen = [], set()
-        for r in results[:60]:
-            cls = _cls_of(r.get("check_id", ""))
-            if not cls:
-                continue
-            path = os.path.relpath(r["path"], tmp)
-            line = r.get("start", {}).get("line", 0)
-            key = (cls, path, line)
-            if key in seen:
-                continue
-            seen.add(key)
-            code = r.get("extra", {}).get("lines", "")[:4000]
-            verdict = _judge(cls, code)                      # Экзекьютер
-            findings.append({"cls": cls, "file": path, "line": line,
+        # ПОЛНЫЙ гейт (не огрызок): Semgrep+CodeQL+supply+isolation. CodeQL — только thorough (латентность).
+        import full_gate as fg
+        cands = fg.full_gate(tmp, codeql=(tier == "thorough"))
+        findings = []
+        for c in cands:
+            verdict = _judge(c["cls"], c.get("code", ""))    # Экзекьютер подтверждает эксплуатируемость
+            findings.append({"cls": c["cls"], "file": c.get("file", ""), "line": c.get("line", 0),
+                            "gate": c.get("gate", ""),
                             "confidence": "confirmed" if verdict["exploitable"] else "uncertain",
                             "attack_chain": verdict.get("chain", "")})
-        return jsonify({"loc": loc, "findings": findings, "n_candidates": len(results)})
+        # Секрет-вахта (gitleaks) — детерминированно, без Экзекьютера
+        for s in fg.secret_scan(tmp):
+            findings.append({"cls": "secret_leak", "file": s.get("file", ""), "line": s.get("line", 0),
+                            "gate": "gitleaks", "confidence": "confirmed",
+                            "attack_chain": f"Секрет ({s.get('rule','')}) в {s.get('file','')}:{s.get('line',0)}"})
+        return jsonify({"loc": loc, "findings": findings, "n_candidates": len(cands)})
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

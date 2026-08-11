@@ -133,9 +133,35 @@ def _gates(repo_dir: str) -> list[dict]:
     return out
 
 
-def full_gate(repo_dir: str) -> list[dict]:
-    """Все гейты → дедуп по (cls,file,line) → cap. Semgrep приоритетнее (есть код-сниппет)."""
-    cands = _semgrep(repo_dir) + _codeql(repo_dir) + _gates(repo_dir)
+def secret_scan(repo_dir: str) -> list[dict]:
+    """Секрет-вахта (gitleaks, MIT): секреты в коде + git-истории. Детерминированно (без Экзекьютера)."""
+    GITLEAKS = os.environ.get("GITLEAKS_BIN", "gitleaks")
+    import tempfile
+    rep = os.path.join(tempfile.gettempdir(), f"gl_{os.getpid()}_{abs(hash(repo_dir)) % 99999}.json")
+    out = []
+    try:
+        subprocess.run([GITLEAKS, "detect", "--source", repo_dir, "--report-format", "json",
+                        "--report-path", rep, "--exit-code", "0", "--no-banner"],
+                       capture_output=True, timeout=300)
+        if os.path.exists(rep):
+            for s in (json.load(open(rep)) or [])[:50]:
+                out.append({"cls": "secret_leak", "file": s.get("File", ""), "line": s.get("StartLine", 0),
+                            "rule": s.get("RuleID", ""), "gate": "gitleaks", "secret": True})
+    except Exception as e:
+        print(f"[gitleaks FAIL] {e}", file=sys.stderr)
+    finally:
+        try:
+            os.remove(rep)
+        except Exception:
+            pass
+    return out
+
+
+def full_gate(repo_dir: str, codeql: bool | None = None) -> list[dict]:
+    """Все гейты → дедуп по (cls,file,line) → cap. Semgrep приоритетнее (есть код-сниппет).
+    codeql=None → по env CODEQL_ENABLE; False → без CodeQL (fast-тир, низкая латентность)."""
+    do_codeql = CODEQL_ENABLE if codeql is None else codeql
+    cands = _semgrep(repo_dir) + (_codeql(repo_dir) if do_codeql else []) + _gates(repo_dir)
     seen, dedup = set(), []
     for c in cands:
         key = (c["cls"], c["file"], c["line"])
