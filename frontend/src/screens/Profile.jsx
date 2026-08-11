@@ -52,7 +52,7 @@ export default function Profile({ user, go, onHome, onLogout, onBilling }) {
           <div style={{ font: "13px/1.6 var(--font-ui)", color: "var(--text-2)" }}>
             По 152-ФЗ можно запросить выгрузку или удаление своих данных. Мы удалим аккаунт, историю сканов
             и остаток баланса вернём тем же способом оплаты.</div>
-          <a href="mailto:mkhlsokolenko@gmail.com?subject=Удаление%20данных%20red-team.tech"
+          <a href="mailto:support@red-team.tech?subject=Удаление%20данных%20red-team.tech"
             style={{ display: "inline-block", marginTop: 12, font: "13px var(--font-ui)", color: "var(--accent)" }}>
             Запросить удаление данных →</a>
         </Card>

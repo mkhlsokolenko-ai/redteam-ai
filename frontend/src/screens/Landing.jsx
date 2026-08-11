@@ -229,7 +229,7 @@ export default function Landing({ onScan, onLogin, onSupport }) {
         font: "12px/1.7 var(--font-ui)", color: "var(--text-3)" }}>
         <div>© 2026 red-team.tech — AI-native AppSec-сканер</div>
         <div style={{ marginTop: 4 }}>
-          Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935 · <a href="mailto:mkhlsokolenko@gmail.com" style={{ color: "var(--text-3)" }}>mkhlsokolenko@gmail.com</a></div>
+          Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935 · <a href="mailto:support@red-team.tech" style={{ color: "var(--text-3)" }}>support@red-team.tech</a></div>
         <div style={{ marginTop: 6 }}>
           <a href="/pricing" style={{ color: "var(--text-3)" }}>Цены</a> · <a href="/terms" style={{ color: "var(--text-3)" }}>Оферта</a> · <a href="/privacy" style={{ color: "var(--text-3)" }}>Политика данных</a> · <a href="#" onClick={e => { e.preventDefault(); onSupport && onSupport(); }} style={{ color: "var(--text-3)" }}>Поддержка</a></div>
         <div style={{ marginTop: 6 }}>

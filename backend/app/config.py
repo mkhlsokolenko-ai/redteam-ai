@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     min_scan_kopecks: int = 15000                     # тщательный мин 150₽
 
     # Поддержка: куда шлются письма из формы (до Яндекс 360 — на Gmail, потом support@red-team.tech)
-    support_email: str = "mkhlsokolenko@gmail.com"
+    support_email: str = "support@red-team.tech"
 
     # Auth / почта
     smtp_host: str = ""
