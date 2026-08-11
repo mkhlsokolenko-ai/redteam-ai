@@ -57,9 +57,12 @@ export default function App() {
     })();
   }, []);
 
-  const logout = async () => { try { await api.logout(); } catch {} setUser(null); setScreen("landing"); };
-  const nav = (s) => (s === "logout" ? logout() : setScreen(s));   // AuthNav-навигация + выход
-  const gotoAuth = () => setScreen(user ? "account" : "auth");
+  const [hist, setHist] = React.useState([]);                      // стек истории навигации
+  const logout = async () => { try { await api.logout(); } catch {} setUser(null); setHist([]); setScreen("landing"); };
+  // go — навигация вперёд (пушит текущий экран в историю); back — возврат на РЕАЛЬНЫЙ предыдущий экран
+  const go = (s) => { if (s === "logout") return logout(); if (s === screen) return; setHist(h => [...h, screen]); setScreen(s); };
+  const back = () => setHist(h => { const nh = h.slice(); const prev = nh.pop(); setScreen(prev ?? (user ? "account" : "landing")); return nh; });
+  const gotoAuth = () => go(user ? "account" : "auth");
 
   // SPA-хиты аналитики на каждом экране воронки
   React.useEffect(() => { pageview("/" + screen); }, [screen]);
@@ -69,84 +72,84 @@ export default function App() {
   }
 
   if (screen === "tier" && ctx.repo) {
-    return <TierChoice repo={ctx.repo} user={user} onBack={() => setScreen(user ? "account" : "landing")}
+    return <TierChoice repo={ctx.repo} user={user} onBack={back}
       onLogin={gotoAuth}
       onPick={tier => {
         track("scan_started", { repo: ctx.repo });
         const run = () => (user ? api.createScan(ctx.repo, tier) : api.demoScan(ctx.repo, tier));
-        setCtx(c => ({ ...c, tier, run })); setScreen("progress");
+        setCtx(c => ({ ...c, tier, run })); setScreen("progress");   // flow-переход (не в историю)
       }} />;
   }
   if (screen === "progress") {
     return <ScanProgress repo={ctx.repo} run={ctx.run} tier={ctx.tier || "fast"}
-      onCancel={() => setScreen(user ? "account" : "landing")}
-      onDone={res => { setCtx(c => ({ ...c, result: res })); setScreen("results"); }} />;
+      onCancel={back}
+      onDone={res => { setCtx(c => ({ ...c, result: res })); setScreen("results"); }} />;   // flow (не в историю → «назад» из результатов = инициатор скана)
   }
   if (screen === "results" && ctx.result) {
-    return <Results result={ctx.result} onAuth={gotoAuth}
-      onNewScan={() => setScreen(user ? "account" : "landing")}
-      onReport={r => { setCtx(c => ({ ...c, report: r })); setScreen("report"); }}
-      onOpenFinding={f => { setCtx(c => ({ ...c, finding: f, findingBack: "results", findingScanId: ctx.result?.id })); setScreen("finding"); }} />;
+    return <Results result={ctx.result} onAuth={gotoAuth} onBack={back}
+      onNewScan={() => go(user ? "account" : "landing")}
+      onReport={r => { setCtx(c => ({ ...c, report: r })); go("report"); }}
+      onOpenFinding={f => { setCtx(c => ({ ...c, finding: f, findingScanId: ctx.result?.id })); go("finding"); }} />;
   }
   if (screen === "report" && ctx.report) {
-    return <Report scan={ctx.report} onBack={() => setScreen("results")}
+    return <Report scan={ctx.report} onBack={back}
       onPricing={() => { window.location = "/pricing"; }} />;
   }
   if (screen === "finding" && ctx.finding) {
     return <FindingDetail finding={ctx.finding} scanId={ctx.findingScanId}
-      onBack={() => setScreen(ctx.findingBack || "results")} onUnlock={gotoAuth} />;
+      onBack={back} onUnlock={gotoAuth} />;
   }
   if (screen === "support") {
-    return <Support user={user} onBack={() => setScreen(user ? "account" : "landing")} />;
+    return <Support user={user} onBack={back} />;
   }
   if (screen === "auth") {
     return (
       <>
         {verifyErr ? <div style={{ textAlign: "center", padding: 12, background: "var(--accent-bg)", color: "var(--accent)", font: "13px var(--font-mono)" }}>{verifyErr}</div> : null}
-        <Auth onBack={() => setScreen("landing")} />
+        <Auth onBack={back} />
       </>
     );
   }
   if (screen === "account" && user) {
-    return <Cabinet user={user} go={nav} onLogout={logout} onHome={() => setScreen("landing")}
-      onRepos={() => setScreen("repos")} onBilling={() => setScreen("billing")}
-      onProfile={() => setScreen("profile")} onLedger={() => setScreen("ledger")}
-      onBlackBox={() => setScreen("blackbox")}
-      onNewScan={(repo) => { setCtx({ repo }); setScreen("tier"); }}
-      onOpenScan={async id => { try { const r = await api.getScan(id); setCtx({ result: r }); setScreen("results"); } catch {} }} />;
+    return <Cabinet user={user} go={go} onLogout={logout} onHome={() => go("landing")}
+      onRepos={() => go("repos")} onBilling={() => go("billing")}
+      onProfile={() => go("profile")} onLedger={() => go("ledger")}
+      onBlackBox={() => go("blackbox")}
+      onNewScan={(repo) => { setCtx({ repo }); go("tier"); }}
+      onOpenScan={async id => { try { const r = await api.getScan(id); setCtx({ result: r }); go("results"); } catch {} }} />;
   }
   if (screen === "billing" && user) {
-    return <Billing user={user} go={nav} onHome={() => setScreen("account")} />;
+    return <Billing user={user} go={go} onHome={back} />;
   }
   if (screen === "profile" && user) {
-    return <Profile user={user} go={nav} onHome={() => setScreen("account")} onLogout={logout} onBilling={() => setScreen("billing")} />;
+    return <Profile user={user} go={go} onHome={back} onLogout={logout} onBilling={() => go("billing")} />;
   }
   if (screen === "ledger" && user) {
-    return <Ledger user={user} go={nav} onHome={() => setScreen("account")} onBilling={() => setScreen("billing")} />;
+    return <Ledger user={user} go={go} onHome={back} onBilling={() => go("billing")} />;
   }
   if (screen === "admin" && user && user.is_admin) {
-    return <Admin user={user} go={nav} />;
+    return <Admin user={user} go={go} />;
   }
   if (screen === "monitor" && user && ctx.repoDetail) {
-    return <Monitor repo={ctx.repoDetail} user={user} go={nav} onBilling={() => setScreen("billing")}
-      onAccount={() => setScreen("account")} onBack={() => setScreen("repodetail")} />;
+    return <Monitor repo={ctx.repoDetail} user={user} go={go} onBilling={() => go("billing")}
+      onAccount={() => go("account")} onBack={back} />;
   }
   if (screen === "repos" && user) {
-    return <Repos user={user} go={nav} onHome={() => setScreen("account")}
-      onScanRepo={(url) => { setCtx({ repo: url }); setScreen("tier"); }}
-      onOpenRepo={r => { setCtx(c => ({ ...c, repoDetail: r })); setScreen("repodetail"); }}
-      onBlackBox={() => setScreen("blackbox")} />;
+    return <Repos user={user} go={go} onHome={back}
+      onScanRepo={(url) => { setCtx({ repo: url }); go("tier"); }}
+      onOpenRepo={r => { setCtx(c => ({ ...c, repoDetail: r })); go("repodetail"); }}
+      onBlackBox={() => go("blackbox")} />;
   }
   if (screen === "repodetail" && user && ctx.repoDetail) {
-    return <RepoDetail repo={ctx.repoDetail} user={user} go={nav} onBack={() => setScreen("repos")}
-      onBilling={() => setScreen("billing")} onAccount={() => setScreen("account")}
-      onMonitor={() => setScreen("monitor")}
-      onRescan={(url) => { setCtx(c => ({ ...c, repo: url })); setScreen("tier"); }}
-      onOpenFinding={(f, sid) => { setCtx(c => ({ ...c, finding: f, findingBack: "repodetail", findingScanId: sid })); setScreen("finding"); }}
-      onOpenReport={r => { setCtx(c => ({ ...c, report: r })); setScreen("report"); }} />;
+    return <RepoDetail repo={ctx.repoDetail} user={user} go={go} onBack={back}
+      onBilling={() => go("billing")} onAccount={() => go("account")}
+      onMonitor={() => go("monitor")}
+      onRescan={(url) => { setCtx(c => ({ ...c, repo: url })); go("tier"); }}
+      onOpenFinding={(f, sid) => { setCtx(c => ({ ...c, finding: f, findingScanId: sid })); go("finding"); }}
+      onOpenReport={r => { setCtx(c => ({ ...c, report: r })); go("report"); }} />;
   }
   if (screen === "blackbox" && user) {
-    return <BlackBox user={user} go={nav} onHome={() => setScreen("account")} onBilling={() => setScreen("billing")} />;
+    return <BlackBox user={user} go={go} onHome={() => go("account")} onBilling={() => go("billing")} />;
   }
 
   // гард истёкшей сессии: экран из авторизованной зоны, а user пропал → на вход с пояснением (не молча на Landing)
