@@ -44,6 +44,8 @@ export const api = {
   authVerify: (token) => req(`/auth/verify?token=${encodeURIComponent(token)}`),
   me: () => req("/auth/me"),
   logout: () => req("/auth/logout", { method: "POST" }),
+  getReportLogo: () => req("/auth/report-logo"),
+  setReportLogo: (logo) => req("/auth/report-logo", { method: "POST", body: JSON.stringify({ logo }) }),
   // billing
   balance: () => req("/billing/balance"),
   history: () => req("/billing/history"),

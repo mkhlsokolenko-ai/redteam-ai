@@ -162,7 +162,36 @@ def me(rt_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
     return {"id": user.id, "email": user.email, "phone": user.phone,
             "balance_kopecks": user.balance_kopecks, "email_verified": user.email_verified,
             "demo_used": user.demo_used,
+            "has_report_logo": bool(user.report_logo),
             "github_login": user.github_login, "role": user.role,
             "is_admin": is_admin_email(db, user.email), "admin_2fa": admin_2fa,
             "pdn_consent_at": user.pdn_consent_at.isoformat() if user.pdn_consent_at else None,
             "created_at": user.created_at.isoformat() if user.created_at else None}
+
+
+# ── Co-branding: логотип клиента в шапке PDF-отчёта (data:image/... URI, хранится в БД) ──
+REPORT_LOGO_MAX = 400_000  # ~300 КБ картинки в base64; хватает для логотипа, не раздувает БД
+
+
+class ReportLogoIn(BaseModel):
+    logo: str | None = None   # data:image/png|jpeg|svg+xml;base64,... или null для сброса
+
+
+@router.get("/report-logo")
+def get_report_logo(user: User = Depends(current_user)):
+    return {"logo": user.report_logo}
+
+
+@router.post("/report-logo")
+def set_report_logo(body: ReportLogoIn, user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    logo = (body.logo or "").strip()
+    if not logo:
+        user.report_logo = None                       # сброс к дефолтному брендингу
+    else:
+        if not logo.startswith("data:image/"):
+            raise HTTPException(status_code=400, detail="Ожидается data:image/... (PNG, JPEG или SVG)")
+        if len(logo) > REPORT_LOGO_MAX:
+            raise HTTPException(status_code=400, detail="Логотип слишком большой — до 300 КБ")
+        user.report_logo = logo
+    db.commit()
+    return {"ok": True, "has_report_logo": bool(user.report_logo)}

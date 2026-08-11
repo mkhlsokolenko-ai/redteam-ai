@@ -27,6 +27,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(16), default="user")          # user | admin
     balance_kopecks: Mapped[int] = mapped_column(BigInteger, default=0)    # денормализ. кэш леджера
     demo_used: Mapped[bool] = mapped_column(Boolean, default=False)        # бесплатный демо-скан (1 на аккаунт)
+    report_logo: Mapped[str | None] = mapped_column(Text, nullable=True)   # co-branding: data:image/... URI для шапки PDF
     github_login: Mapped[str | None] = mapped_column(String(64), nullable=True)
     github_token: Mapped[str | None] = mapped_column(String(255), nullable=True)   # TODO шифровать
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

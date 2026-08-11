@@ -340,8 +340,17 @@ def _render_pdf(scan: Scan) -> bytes:
     return bytes(pdf.output())
 
 
-def _report_html_print(scan: Scan) -> str:
-    """Печатная (light) версия отчёта для WeasyPrint → PDF: богатый брендинг, кириллица."""
+def _brand_head(client_logo: str | None) -> str:
+    """Шапка отчёта: наш бренд, либо co-branding «логотип клиента × red-team.tech»."""
+    brand = "<span class=brand>red-team<span style=\"color:#1A1D21\">.tech</span></span>"
+    if client_logo and client_logo.startswith("data:image/"):
+        return f'<img class=clogo src="{client_logo}" alt=""><span class=cx>×</span>{brand}'
+    return brand
+
+
+def _report_html_print(scan: Scan, client_logo: str | None = None) -> str:
+    """Печатная (light) версия отчёта для WeasyPrint → PDF: богатый брендинг, кириллица.
+    client_logo — data:image/... URI клиента для co-branding в шапке (опционально)."""
     rows = ""
     for i, f in enumerate(scan.findings, 1):
         fix = ""
@@ -368,8 +377,11 @@ h1{{font-size:20pt;margin:14px 0 2px}} .sub{{color:#6B7075;font-family:'DejaVu S
 .cap{{color:#6B7075;font-size:8.5pt;text-transform:uppercase;margin:10px 0 3px;font-family:'DejaVu Sans Mono',monospace}}
 pre{{background:#F4F6F8;border:1px solid #E3E6EA;border-radius:6px;padding:10px;font-size:9pt;white-space:pre-wrap;font-family:'DejaVu Sans Mono',monospace}} pre.add{{color:#1E7A34}}
 .ft{{color:#9AA0A6;font-size:8.5pt;border-top:1px solid #E3E6EA;margin-top:22px;padding-top:12px}}
+.brandbar{{display:flex;align-items:center;gap:12px}}
+.clogo{{max-height:34px;max-width:180px;vertical-align:middle}}
+.cx{{color:#C2C7CC;font-size:13pt;font-weight:400}}
 </style></head><body>
-<div class=brandbar><span class=brand>red-team<span style="color:#1A1D21">.tech</span></span></div>
+<div class=brandbar>{_brand_head(client_logo)}</div>
 <h1>Отчёт о сканировании</h1><div class=sub>{_e(scan.repo_url)}</div>
 <div><span class=grade>{_e(scan.grade or '?')}</span> &nbsp; {len(scan.findings)} находок · ~{round((scan.loc or 0)/1000)}K строк · {dt}</div>
 <h2 style="font-size:14pt;margin-top:22px">Находки</h2>{rows or '<p>Находок не обнаружено.</p>'}
@@ -378,11 +390,11 @@ pre{{background:#F4F6F8;border:1px solid #E3E6EA;border-radius:6px;padding:10px;
 </body></html>"""
 
 
-def _render_pdf_best(scan: Scan) -> bytes:
+def _render_pdf_best(scan: Scan, client_logo: str | None = None) -> bytes:
     """WeasyPrint (богатый брендинг, BSD) → фолбэк fpdf2, если нативные библиотеки недоступны."""
     try:
         from weasyprint import HTML
-        return HTML(string=_report_html_print(scan)).write_pdf()
+        return HTML(string=_report_html_print(scan, client_logo)).write_pdf()
     except Exception as e:
         print(f"[weasyprint unavailable, fallback fpdf2] {e}")
         return _render_pdf(scan)
@@ -395,7 +407,7 @@ def scan_report(scan_id: int, format: str = "html",
     if scan is None or scan.user_id != user.id:
         raise HTTPException(status_code=404, detail="Скан не найден")
     if format == "pdf":
-        return Response(_render_pdf_best(scan), media_type="application/pdf",
+        return Response(_render_pdf_best(scan, user.report_logo), media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="red-team-report-{scan_id}.pdf"'})
     return Response(_render_report(scan), media_type="text/html; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="red-team-report-{scan_id}.html"'})
