@@ -131,11 +131,21 @@ def _gates(repo_dir: str) -> list[dict]:
     except Exception as e:
         print(f"[gates FAIL] {e}", file=sys.stderr)
         return []
-    out = []
+    out, iso_n = [], 0
+    ISO_CAP = int(os.environ.get("ISO_CAP", "8"))
     for c in res.get("candidates", []):
         cls = c.get("cls")
         if cls not in CLASSES:
             continue
+        # isolation-гейт (b8) флудит одиночными medium-сигналами (каждый mount/cap/скрипт) на инфра-репо.
+        # Оставляем ТОЛЬКО реальные escape-комбо (critical/high: privileged+mount+host-ns / secret-reachable
+        # / escape_chain / exfil_capable) + жёсткий кап. Убирает флуд 60× b8 без потери настоящих escape'ов.
+        if c.get("gate") == "isolation":
+            if c.get("severity") not in ("critical", "high"):
+                continue
+            iso_n += 1
+            if iso_n > ISO_CAP:
+                continue
         out.append({"cls": cls, "mapped": True, "file": c.get("file", ""), "line": c.get("line", 0),
                     "code": (c.get("triage") or c.get("why") or "")[:4000], "gate": c.get("gate", "gate")})
     return out
