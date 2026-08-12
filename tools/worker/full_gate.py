@@ -199,6 +199,16 @@ _INTEREST = _re.compile(
     r"embed|embedding|vectorstore|vector_store|index\.add|retriev|rag|prompt|system_prompt|"
     r"messages|llm|openai|anthropic|agent|tool|createClient|service_role|secret|token|api_?key)\b",
     _re.I)
+# Классик-only пре-фильтр (#6): Гемма — КЛАССИК-детектор, ей ни к чему ai-native чанки (embed/prompt/llm/rag).
+# Гоним в неё ТОЛЬКО чанки с классик-sink (SQLi/cmdi/ssrf/idor/authz/path/cloud) → кратно меньше вызовов.
+# Taint-классику (a3/a5/d2) всё равно дублирует CodeQL/Semgrep в репо — Гемма фокусируется на своём.
+_CLASSIC_INTEREST = _re.compile(
+    r"\b(query|execute|exec|eval|system|spawn|subprocess|popen|child_process|os\.|fetch|axios|"
+    r"request|urllib|requests\.|http|open|read|readfile|fs\.|path\.|sequelize|knex|prisma|mongoose|"
+    r"db\.|sql|cursor|params|req\.|request\.|body|input|where|select|insert|update|delete|"
+    r"authorize|authz|role|permission|policy|rls|session|user_id|owner|tenant|"
+    r"service_role|createClient|bucket|s3|public|acl|mount|secret|token|api_?key|password)\b",
+    _re.I)
 
 
 def _post_json(url: str, payload: dict, timeout: int = None) -> dict:
@@ -240,19 +250,24 @@ def _recall_llm(repo_dir: str) -> list[dict]:
     if not chunks:
         return []
     items = [{"code": c[2]} for c in chunks]
+    # #6: Гончая видит ВСЕ чанки (ai-native), Гемме — только классик-подмножество (меньше вызовов Геммы = быстрее).
+    gemma_idx = [i for i, c in enumerate(chunks) if _CLASSIC_INTEREST.search(c[2])]
+    gitems = [items[i] for i in gemma_idx]
 
-    def _call(url, path):
+    def _call(url, path, payload):
+        if not payload:
+            return []
         try:
-            return _post_json(url + path, {"items": items}).get("results", [])
+            return _post_json(url + path, {"items": payload}).get("results", [])
         except Exception as e:
             print(f"[recall {path} FAIL] {e}", file=sys.stderr)
             return []
 
-    # Гончая (ai-native) ‖ Gemma (классика) ПАРАЛЛЕЛЬНО → время = max, не сумма
+    # Гончая (ai-native, все чанки) ‖ Gemma (классика, подмножество) ПАРАЛЛЕЛЬНО → время = max, не сумма
     import concurrent.futures as _cf
     with _cf.ThreadPoolExecutor(max_workers=2) as ex:
-        fh = ex.submit(_call, HOUND_URL, "/surface_batch")
-        fg = ex.submit(_call, GEMMA_URL, "/classic_batch")
+        fh = ex.submit(_call, HOUND_URL, "/surface_batch", items)
+        fg = ex.submit(_call, GEMMA_URL, "/classic_batch", gitems)
         hres, gres = fh.result(), fg.result()
 
     out = []
@@ -260,7 +275,8 @@ def _recall_llm(repo_dir: str) -> list[dict]:
         for cls in r.get("classes", []):
             if cls in CLASSES:
                 out.append({"cls": cls, "file": rel, "line": ln, "code": _code, "gate": "hound", "mapped": True})
-    for (rel, ln, _code), r in zip(chunks, gres):
+    for gi, r in zip(gemma_idx, gres):   # gres выровнен по gemma_idx (подмножеству)
+        rel, ln, _code = chunks[gi]
         for cls in r.get("classes", []):
             cls = cls if cls in CLASSES else _cls_of(cls)
             if cls:
