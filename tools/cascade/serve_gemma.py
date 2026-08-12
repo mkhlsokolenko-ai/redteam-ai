@@ -49,6 +49,18 @@ def load():
         _model = AutoModelForCausalLM.from_pretrained(BASE, **kw)
     _model.eval()
     print(f">>> Gemma-12B классик-детектор загружена ({BASE}, bits={BITS})", flush=True)
+    # #2 torch.compile (опт-ин GEMMA_COMPILE=1): фьюзит операции против compute-bound bnb-nf4.
+    # dynamic=True — не рекомпилить на каждую форму батча/длины. Warmup ниже уводит компиляцию в старт.
+    if os.environ.get("GEMMA_COMPILE", "0") == "1":
+        try:
+            _model = torch.compile(_model, mode="reduce-overhead", dynamic=True)
+            print(">>> torch.compile включён, прогреваю…", flush=True)
+            import time as _t
+            t0 = _t.time()
+            _gen_batch(["def f(x): return db.query('select * from t where id=' + x)"])
+            print(f">>> warmup done за {_t.time()-t0:.0f}с", flush=True)
+        except Exception as e:
+            print(f">>> torch.compile FAIL ({e}) — работаю без компиляции", flush=True)
 
 
 def _parse_classes(gen):
