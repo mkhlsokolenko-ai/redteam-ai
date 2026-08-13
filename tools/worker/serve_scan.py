@@ -159,8 +159,11 @@ def scan():
         findings = []
         for i, c in enumerate(cands):
             rich = {}
+            cls = c["cls"]
             if c.get("mapped", True):                        # наш класс → вердикт Экзекьютера (из батча)
                 v = vmap.get(i) or {"exploitable": False}
+                if v.get("class"):                           # ПЕРЕКЛАССИФИКАЦИЯ судьёй (детектор мог ошибиться)
+                    cls = v["class"]
                 conf = "confirmed" if v.get("exploitable") else "uncertain"
                 chain = v.get("attack_chain") or v.get("chain", "")
                 rich = {"why": v.get("why", ""), "poc": v.get("poc", ""),
@@ -169,9 +172,17 @@ def scan():
             else:                                            # нативный CWE (XSS/XXE/redirect…) — флагаем ВСЁ,
                 conf = "confirmed"                           # CodeQL-taint высокоточен → scanner-confirmed без Экзекьютера
                 chain = f"{c.get('gate','')}: {c.get('rule','')}"
-            findings.append({"cls": c["cls"], "mapped": c.get("mapped", True), "rule": c.get("rule", ""),
+            findings.append({"cls": cls, "mapped": c.get("mapped", True), "rule": c.get("rule", ""),
                             "file": c.get("file", ""), "line": c.get("line", 0), "gate": c.get("gate", ""),
                             "confidence": conf, "attack_chain": chain, **rich})
+        # дедуп после переклассификации (кандидаты могли схлопнуться в один класс на той же строке)
+        _seen, _dd = set(), []
+        for f in findings:
+            key = (f["cls"], f.get("file"), f.get("line"))
+            if key in _seen:
+                continue
+            _seen.add(key); _dd.append(f)
+        findings = _dd
         # Секрет-вахта (gitleaks, аддон secrets) — детерминированно, без Экзекьютера
         if d.get("secrets"):
             _m = _t.time()

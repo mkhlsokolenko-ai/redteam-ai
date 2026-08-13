@@ -20,6 +20,16 @@ MAXNEW = int(os.environ.get("EXECUTOR_MAXNEW", "640"))   # богатый выв
 SELFCRIT = os.environ.get("EXECUTOR_SELFCRIT", "0") == "1"
 _MODE = os.environ.get("EXECUTOR_MODE", "balanced")
 
+# 17 классов — судья ПЕРЕКЛАССИФИЦИРУЕТ (детектор мог ошибиться: a3_sqli на db.get=IDOR, c2 на ingest=d3).
+_CLASSES17 = ("a3_sqli(SQL-инъекция), a5_cmdi(command injection), b1_missing_rls(нет RLS), "
+              "b2_idor(доступ к чужому объекту по id без проверки владельца), b2c_route_no_auth(роут без авторизации), "
+              "b3_service_role_client(service_role-ключ в клиенте), b5_prompt_injection(ввод в system-промпт), "
+              "b7_agent_tools(агент-тул исполняет ввод), b8_sandbox_escape(побег из песочницы), "
+              "c1_embed_egress(PII в embeddings наружу), c2_vector_egress(запрос к вектор-БД наружу/без tenant), "
+              "c3_cloud_misconfig(облачный мисконфиг), c5_public_share(публичный доступ без авторизации), "
+              "d2_ssrf(SSRF по URL из ввода), d3_rag_ingest(недоверенный контент в RAG-индекс), "
+              "d4_insecure_output(вывод LLM в опасный sink), d5_sysprompt_leak(утечка system-промпта)")
+
 # --- Промпты: скопированы 1-в-1 из serve_executor.py (держать синхронно) ---
 _REJECT = {
     "strict": "ЭКСПЛУАТИРУЕМО ТОЛЬКО если ввод ЯВНО пользовательский/внешний, есть путь до sink и НЕТ guard. Иначе false.",
@@ -42,14 +52,18 @@ SYS_EXEC = (_STEM + _PRE +
             "ЭКСПЛУАТИРУЕМО, если строится рабочая атака с учётом контекста. " +
             _REJECT.get(_MODE, _REJECT["balanced"]) +
             " Если эксплуатируемо — дай КОНКРЕТНЫЙ вектор атаки, PoC и промпт для правки. "
+            "Кандидат-класс от детектора: {cls} — но он МОГ ОШИБИТЬСЯ. Определи ТОЧНЫЙ класс из списта: "
+            + _CLASSES17 + ". Если код реально другого класса (напр. db.get(obj,id) без проверки владельца = b2_idor, "
+            "а не a3_sqli; загрузка внешнего контента в индекс = d3_rag_ingest, а не c2) — верни правильный.\n"
             "Ответь СТРОГО одним JSON и ничем больше, ЗАПОЛНИ значения по коду (НЕ копируй описания в угловых скобках):\n"
             "{{\"exploitable\": true|false, "
+            "\"class\": \"<точный класс из списка>\", "
             "\"attack_chain\": \"<конкретный источник→путь→sink→нет guard ИЗ ЭТОГО кода>\", "
             "\"why\": \"<почему уязвимо, 1-2 предложения по этому коду>\", "
             "\"poc\": \"<конкретный PoC: реальный запрос/пейлоад/шаги для ЭТОГО кода>\", "
             "\"fix\": \"<конкретная правка для этого кода>\", "
             "\"fix_prompt\": \"<промпт для Cursor/AI-IDE под эту уязвимость>\"}}. "
-            "Если НЕ эксплуатируемо — attack_chain/poc/fix_prompt пустыми строками. Класс: {cls}.")
+            "Если НЕ эксплуатируемо — attack_chain/poc/fix_prompt пустыми строками.")
 # СТАДИЯ-1 (быстрый триаж): дешёвый binary+confidence с учётом cross-file контекста. Короткий вывод → в разы меньше токенов.
 _TRIAGE_SYS = (_STEM + _PRE +
                "БЫСТРЫЙ ТРИАЖ: строится ли реальная атака (учитывай CROSS-FILE КОНТЕКСТ, если он в начале)? " +
@@ -131,11 +145,23 @@ def _clean(v):
     return "" if any(p in low for p in _PLACEHOLDERS) else v
 
 
+_CLASS_IDS = {"a3_sqli", "a5_cmdi", "b1_missing_rls", "b2_idor", "b2c_route_no_auth", "b3_service_role_client",
+              "b5_prompt_injection", "b7_agent_tools", "b8_sandbox_escape", "c1_embed_egress", "c2_vector_egress",
+              "c3_cloud_misconfig", "c5_public_share", "d2_ssrf", "d3_rag_ingest", "d4_insecure_output", "d5_sysprompt_leak"}
+
+
+def _parse_class(gen):
+    """Переклассификация судьёй: валидный класс из 17 (id перед скобкой) или None."""
+    raw = (_field(gen, "class") or "").strip().lower()
+    cid = raw.split("(")[0].strip()
+    return cid if cid in _CLASS_IDS else None
+
+
 def _verdict_from(gen):
     expl = parse_expl(gen)
     chain = _clean(_field(gen, "attack_chain") or _field(gen, "chain"))
     return {"exploitable": bool(expl), "verdict": "EXPLOITABLE" if expl else "NOT_EXPLOITABLE",
-            "chain": chain, "attack_chain": chain,
+            "class": _parse_class(gen), "chain": chain, "attack_chain": chain,
             "why": _clean(_field(gen, "why")), "poc": _clean(_field(gen, "poc")),
             "fix": _clean(_field(gen, "fix")), "fix_prompt": _clean(_field(gen, "fix_prompt"))}
 
