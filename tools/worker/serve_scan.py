@@ -172,13 +172,14 @@ def scan():
             findings.append({"cls": c["cls"], "mapped": c.get("mapped", True), "rule": c.get("rule", ""),
                             "file": c.get("file", ""), "line": c.get("line", 0), "gate": c.get("gate", ""),
                             "confidence": conf, "attack_chain": chain, **rich})
-        # Секрет-вахта (gitleaks) — детерминированно, без Экзекьютера
-        _m = _t.time()
-        for s in fg.secret_scan(tmp):
-            findings.append({"cls": "secret_leak", "file": s.get("file", ""), "line": s.get("line", 0),
-                            "gate": "gitleaks", "confidence": "confirmed",
-                            "attack_chain": f"Секрет ({s.get('rule','')}) в {s.get('file','')}:{s.get('line',0)}"})
-        _ts["secrets"] = round(_t.time() - _m, 1)
+        # Секрет-вахта (gitleaks, аддон secrets) — детерминированно, без Экзекьютера
+        if d.get("secrets"):
+            _m = _t.time()
+            for s in fg.secret_scan(tmp):
+                findings.append({"cls": "secret_leak", "file": s.get("file", ""), "line": s.get("line", 0),
+                                "gate": "gitleaks", "confidence": "confirmed",
+                                "attack_chain": f"Секрет ({s.get('rule','')}) в {s.get('file','')}:{s.get('line',0)}"})
+            _ts["secrets"] = round(_t.time() - _m, 1)
         # ПДн-детектор 152-ФЗ (аддон pdn) — детерминированно, значения МАСКИРУЮТСЯ
         if d.get("pii"):
             _m = _t.time()

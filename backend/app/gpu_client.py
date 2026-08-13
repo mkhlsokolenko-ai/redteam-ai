@@ -129,11 +129,12 @@ def resolve_commit_sha(repo_url: str, github_token: str | None = None) -> str | 
     return None
 
 
-def run_scan(repo_url: str, tier: str, loc: int, github_token: str | None = None, pii: bool = False) -> dict:
+def run_scan(repo_url: str, tier: str, loc: int, github_token: str | None = None,
+             pii: bool = False, secrets: bool = False) -> dict:
     """Запустить каскад. Возвращает {grade, findings:[...]}. Бросает ScanError при неудаче.
-    pii=True (аддон pdn) → воркер дополнительно гоняет ПДн-детектор 152-ФЗ (значения маскируются)."""
+    pii=True (аддон pdn) → ПДн-детектор 152-ФЗ; secrets=True (аддон secrets) → секрет-вахта gitleaks."""
     if settings.gpu_worker_url:
-        return _run_real(repo_url, tier, loc, github_token, pii)
+        return _run_real(repo_url, tier, loc, github_token, pii, secrets)
     return _run_mock(repo_url, tier, loc)
 
 
@@ -172,14 +173,15 @@ def _enrich(cls: str) -> dict:
             "why": "", "poc": "", "fixCode": "", "fixPrompt": ""}
 
 
-def _run_real(repo_url: str, tier: str, loc: int, github_token: str | None = None, pii: bool = False) -> dict:
+def _run_real(repo_url: str, tier: str, loc: int, github_token: str | None = None,
+              pii: bool = False, secrets: bool = False) -> dict:
     """Фаза 2: GPU-воркер (клон → Semgrep-гейт → Экзекьютер) → находки; backend обогащает по каталогу.
     Приватные github-репо клонируем с токеном пользователя. Ошибки → ScanError (понятный текст + без 500/списания)."""
     clone_url = _auth_clone_url(repo_url, github_token)
     try:
         # скан идёт в фоне (не держит HTTP юзера) → таймаут щедрый под крупные репо (60-130K строк)
         r = httpx.post(f"{settings.gpu_worker_url}/scan",
-                       json={"repo_url": clone_url, "tier": tier, "pii": pii}, timeout=1500)
+                       json={"repo_url": clone_url, "tier": tier, "pii": pii, "secrets": secrets}, timeout=1500)
     except httpx.TimeoutException as e:
         raise ScanError(f"worker timeout: {e}",
                         "Скан занял слишком долго (крупный репозиторий). Попробуйте быстрый скан или позже.")

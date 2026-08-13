@@ -10,17 +10,41 @@ GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY / GITHUB_APP_WEBHOOK_SECRET (после �
 import hashlib
 import hmac
 import json
+import logging
 import time
 
 import httpx
 import jwt
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session as DbSession
 
 from .config import settings
+from .db import get_db
 
 router = APIRouter(prefix="/github", tags=["github-app"])
 GH = "https://api.github.com"
 _H = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+_log = logging.getLogger("redteam.github")
+
+
+def _repo_addons_by_name(db: DbSession, full_name: str) -> set:
+    """Аддоны репо по full_name (owner/name) — вебхук не знает юзера, ищем по имени репо."""
+    try:
+        from .models import Repo, RepoAddon
+        repo = db.scalar(select(Repo).where(Repo.full_name == full_name))
+        if not repo:
+            return set()
+        return {a.addon_id for a in db.scalars(select(RepoAddon).where(RepoAddon.repo_id == repo.id)).all()}
+    except Exception:
+        _log.warning("[github addons] lookup FAIL %s", full_name, exc_info=True)
+        return set()
+
+
+def post_pr_comment(token: str, owner: str, repo: str, pr_number: int, body: str) -> None:
+    """Комментарий к PR с находками/фиксами (аддон autopr — безопаснее авто-коммита в чужой код)."""
+    httpx.post(f"{GH}/repos/{owner}/{repo}/issues/{pr_number}/comments",
+               headers={**_H, "Authorization": f"token {token}"}, json={"body": body}, timeout=20)
 
 
 def verify_signature(body: bytes, sig: str | None) -> bool:
@@ -80,8 +104,8 @@ def open_fix_pr(token: str, owner: str, repo: str, base: str, head: str, title: 
 
 @router.post("/webhook")
 async def webhook(request: Request, x_github_event: str = Header(default=""),
-                  x_hub_signature_256: str = Header(default="")):
-    """Вебхук GitHub App. Проверяет подпись; на pull_request → скан head → блокирующий check_run."""
+                  x_hub_signature_256: str = Header(default=""), db: DbSession = Depends(get_db)):
+    """Вебхук GitHub App: pull_request → скан head-PR → check_run (blocking по аддону gate) + autopr-комментарий."""
     if not settings.github_app_enabled:
         raise HTTPException(status_code=503, detail="GitHub App не настроен")
     body = await request.body()
@@ -95,16 +119,38 @@ async def webhook(request: Request, x_github_event: str = Header(default=""),
             inst = payload["installation"]["id"]
             repo = payload["repository"]
             owner, name = repo["owner"]["login"], repo["name"]
+            full = f"{owner}/{name}"
             sha = payload["pull_request"]["head"]["sha"]
+            pr_num = payload["pull_request"]["number"]
             token = _installation_token(inst)
+            addons = _repo_addons_by_name(db, full)
             from . import gpu_client
-            res = gpu_client.run_scan(repo["clone_url"], "fast", 0)
+            # приват-репо клонируем с installation-токеном; loc — реальная оценка
+            loc = gpu_client.estimate_loc(repo["clone_url"], token)
+            res = gpu_client.run_scan(repo["clone_url"], "fast", loc, token,
+                                      pii=("pdn" in addons), secrets=("secrets" in addons))
             findings = res.get("findings", [])
             crit = sum(1 for f in findings if f.get("severity") == "critical")
-            concl = "failure" if crit else ("neutral" if findings else "success")
+            # check_run: аддон gate → БЛОКИРУЮЩИЙ (failure на critical); без аддона → информационный (neutral)
+            if "gate" in addons:
+                concl = "failure" if crit else ("neutral" if findings else "success")
+            else:
+                concl = "neutral"
             post_check_run(token, owner, name, sha, concl,
                            f"Найдено уязвимостей: {len(findings)} (критичных: {crit})",
-                           f"Оценка {res.get('grade', '?')}. Полный отчёт — на red-team.tech.")
-        except Exception as e:
-            print(f"[github-app webhook error] {e}")
+                           f"Оценка {res.get('grade', '?')}. Полный отчёт — на red-team.tech."
+                           + ("" if "gate" in addons else " (информационно; включите аддон «gate» для блокировки PR)"))
+            # autopr: комментарий к PR с находками+фиксами
+            if "autopr" in addons and findings:
+                lines = [f"### 🛡 red-team.tech — {len(findings)} находок (critical: {crit})\n"]
+                for f in findings[:15]:
+                    lines.append(f"- **{f.get('cls')}** `{f.get('file')}:{f.get('line')}` — {f.get('teaser','')[:120]}")
+                    if f.get("fixPrompt"):
+                        lines.append(f"  - 🔧 фикс-промпт: `{f['fixPrompt'][:200]}`")
+                lines.append("\n_Полный отчёт с PoC — на red-team.tech._")
+                post_pr_comment(token, owner, name, pr_num, "\n".join(lines))
+            _log.info("[github webhook] PR %s#%s: %d находок, gate=%s autopr=%s",
+                      full, pr_num, len(findings), "gate" in addons, "autopr" in addons)
+        except Exception:
+            _log.exception("[github webhook] FAIL event=%s", x_github_event)
     return {"ok": True}

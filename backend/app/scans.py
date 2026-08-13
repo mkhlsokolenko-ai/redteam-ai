@@ -171,9 +171,10 @@ _SCAN_CONCURRENCY = int(os.environ.get("SCAN_CONCURRENCY", "1"))
 _scan_pool = concurrent.futures.ThreadPoolExecutor(max_workers=_SCAN_CONCURRENCY, thread_name_prefix="scan")
 
 
-def _notify_after_scan(db: DbSession, user: User, repo_url: str, scan: Scan, findings_raw: list):
-    """Регресс-сторож + Telegram/почта после успешного скана (best-effort, но НЕ молча — логируем сбои)."""
-    try:
+def _notify_after_scan(db: DbSession, user: User, repo_url: str, scan: Scan, findings_raw: list, regress_on: bool = False):
+    """Регресс-сторож (аддон regress) + Telegram/почта после скана (best-effort, но НЕ молча — логируем)."""
+    if regress_on:
+      try:
         from . import regress
         reg = regress.reconcile(db, user.id, repo_url, findings_raw)
         if reg["reintroduced"]:
@@ -186,7 +187,7 @@ def _notify_after_scan(db: DbSession, user: User, repo_url: str, scan: Scan, fin
                                      f"Вернулись ранее закрытые уязвимости: {len(reg['reintroduced'])}. "
                                      f"Открой отчёт на red-team.tech.")
             except Exception: _log.warning("[notify] regress telegram FAIL user=%s", user.id, exc_info=True)
-    except Exception:
+      except Exception:
         _log.warning("[notify] regress reconcile FAIL user=%s repo=%s", user.id, repo_url, exc_info=True)
     try:
         from .models import Repo
@@ -211,19 +212,10 @@ def _run_scan_job(scan_id: int, repo_url: str, tier: str, loc: int, github_token
         if scan is None:
             return
         user = db.get(User, scan.user_id)
-        pii = False                                     # аддон pdn → воркер гоняет ПДн-детектор 152-ФЗ
+        addons = _repo_addons(db, scan.user_id, repo_url)   # гейтинг платных фич
         try:
-            from .models import Repo, RepoAddon
-            full = repo_url.replace("https://github.com/", "").rstrip("/")
-            full = full[:-4] if full.endswith(".git") else full
-            repo = db.scalar(select(Repo).where(Repo.user_id == scan.user_id, Repo.full_name == full))
-            if repo:
-                pii = db.scalar(select(RepoAddon).where(RepoAddon.repo_id == repo.id,
-                                                        RepoAddon.addon_id == "pdn")) is not None
-        except Exception:
-            _log.warning("[scan job %s] pdn addon check FAIL", scan_id, exc_info=True)
-        try:
-            result = gpu_client.run_scan(repo_url, tier, loc, github_token, pii=pii)
+            result = gpu_client.run_scan(repo_url, tier, loc, github_token,
+                                         pii=("pdn" in addons), secrets=("secrets" in addons))
         except gpu_client.ScanError as e:
             scan.status = "failed"; scan.error = e.user_message; scan.finished_at = utcnow()
             db.commit()
@@ -239,7 +231,7 @@ def _run_scan_job(scan_id: int, repo_url: str, tier: str, loc: int, github_token
             db.add(Finding(scan_id=scan.id, **{**_fit_finding(f), "paywalled": False}))
         scan.status = "done"; scan.grade = result["grade"]; scan.finished_at = utcnow()
         db.commit(); db.refresh(scan)
-        _notify_after_scan(db, user, repo_url, scan, result["findings"])
+        _notify_after_scan(db, user, repo_url, scan, result["findings"], regress_on=("regress" in addons))
         if user.balance_kopecks < settings.min_scan_kopecks:
             from . import emails
             try: emails.send_low_balance(user.email, user.balance_kopecks)
@@ -464,6 +456,21 @@ def _brand_head(client_logo: str | None) -> str:
     if client_logo and client_logo.startswith("data:image/"):
         return f'<img class=clogo src="{client_logo}" alt=""><span class=cx>×</span>{brand}'
     return brand
+
+
+def _repo_addons(db: DbSession, user_id: int, repo_url: str) -> set:
+    """Набор включённых аддонов (RepoAddon.addon_id) для репо юзера — для гейтинга платных фич."""
+    try:
+        from .models import Repo, RepoAddon
+        full = repo_url.replace("https://github.com/", "").rstrip("/")
+        full = full[:-4] if full.endswith(".git") else full
+        repo = db.scalar(select(Repo).where(Repo.user_id == user_id, Repo.full_name == full))
+        if not repo:
+            return set()
+        return {a.addon_id for a in db.scalars(select(RepoAddon).where(RepoAddon.repo_id == repo.id)).all()}
+    except Exception:
+        _log.warning("[addons] lookup FAIL repo=%s", repo_url, exc_info=True)
+        return set()
 
 
 def _conf_split(findings):
