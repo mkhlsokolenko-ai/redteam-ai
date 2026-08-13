@@ -233,7 +233,7 @@ curl -s -X POST localhost:8904/executor -H 'Content-Type: application/json' -d '
 - **serve_executor_vllm.py :8904** — Мистраль-Small-24B-AWQ (vLLM, **enforce_eager=True** — AWQ marlin+cudagraph крашит на cu129), эндпоинты `/executor` (Верификатор-вердикт + PoC), `/chat`, `/generate`.
 - **serve_scan.py :8910** — прод-сканер: `/scan` (полный `full_gate`: Semgrep+CodeQL+supply+isolation → Экзекьютер + gitleaks; **CodeQL только tier=thorough**), `/chat` passthrough, `/embed` (MiniLM CPU).
 
-**⚠️ ПРОД-SLA (жёстко):** весь пайп ≤**150-200с**. Узкие места: Гемма (свап→Codestral) + CodeQL ~35с/язык (ускорение: JSON-schema срезы / репо→RAG) + eager-судья. Замер end-to-end — с сайта→инстанс после прод-туннеля.
+**⚠️ ПРОД-SLA (жёстко):** весь пайп ≤**150-200с**. Замер thorough (git-mcp 20k LOC, 13.08): **clone 1.4с + gates 121.7с + judge 34.8с + secrets 2.4с = 160с** (в бюджете). **Главный узел = gates 121с** (CodeQL ~35с/язык + recall-LLM hound‖codestral по чанкам, `RECALL_MAX_CHUNKS`). Рычаги: чанк-кап (сделан 500→300), 2-стадийный судья (binary→rich, в план), async-thorough-тир (в план). **CodeQL-фикс (13.08):** сканеры не режутся капом `MAX_PER_REPO` (иначе hound вытеснял CodeQL-taint); нужен `CODEQL_BIN=/opt/codeql/codeql` в env serve_scan. Замер end-to-end — с сайта→инстанс после прод-туннеля.
 
 **Требования на GPU-боксе:** semgrep (в venv), **CodeQL** `/opt/codeql/codeql` (2.26+), **Node.js 20** `/usr/local/bin/node` (обязателен для CodeQL TS/JS-extraction!), **gitleaks 8.18.4** `/usr/local/bin/gitleaks` (секрет-вахта), tree-sitter, sentence-transformers, `tools/semgrep-rules/*.yaml`. Правила гейтов: `tools/{codeql,supply,audit}/`.
 
