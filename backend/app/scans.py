@@ -160,26 +160,29 @@ def _finding_public(f: Finding) -> dict:
 # Фоновая обработка сканов: крупные репо (60-130K строк) считаются минуты — держать HTTP нельзя
 # (таймаут → 502). Запрос ставит скан в очередь и сразу возвращает id; фронт поллит статус.
 # Списание — ТОЛЬКО при успехе (в джобе), на входе лишь гейтим баланс.
+import logging as _logging
+_log = _logging.getLogger("redteam.scans")
+
 _scan_pool = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="scan")
 
 
 def _notify_after_scan(db: DbSession, user: User, repo_url: str, scan: Scan, findings_raw: list):
-    """Регресс-сторож + Telegram/почта после успешного скана (best-effort)."""
+    """Регресс-сторож + Telegram/почта после успешного скана (best-effort, но НЕ молча — логируем сбои)."""
     try:
         from . import regress
         reg = regress.reconcile(db, user.id, repo_url, findings_raw)
         if reg["reintroduced"]:
             from . import emails, telegram
             try: emails.send_regress_alert(user.email, repo_url, reg["reintroduced"])
-            except Exception: pass
+            except Exception: _log.warning("[notify] regress email FAIL user=%s repo=%s", user.id, repo_url, exc_info=True)
             try:
                 repo_short = repo_url.replace("https://github.com/", "")
                 telegram.notify_user(user, f"⚠️ <b>Регресс в {repo_short}</b>\n"
                                      f"Вернулись ранее закрытые уязвимости: {len(reg['reintroduced'])}. "
                                      f"Открой отчёт на red-team.tech.")
-            except Exception: pass
+            except Exception: _log.warning("[notify] regress telegram FAIL user=%s", user.id, exc_info=True)
     except Exception:
-        pass
+        _log.warning("[notify] regress reconcile FAIL user=%s repo=%s", user.id, repo_url, exc_info=True)
     try:
         from .models import Repo
         from . import telegram
@@ -191,7 +194,7 @@ def _notify_after_scan(db: DbSession, user: User, repo_url: str, scan: Scan, fin
                                  f"Оценка: {scan.grade or '—'} · находок: {len(scan.findings)}. "
                                  f"Детали — в кабинете red-team.tech.")
     except Exception:
-        pass
+        _log.warning("[notify] monitoring telegram FAIL user=%s repo=%s", user.id, repo_url, exc_info=True)
 
 
 def _run_scan_job(scan_id: int, repo_url: str, tier: str, loc: int, github_token: str | None):
@@ -224,9 +227,9 @@ def _run_scan_job(scan_id: int, repo_url: str, tier: str, loc: int, github_token
         if user.balance_kopecks < settings.min_scan_kopecks:
             from . import emails
             try: emails.send_low_balance(user.email, user.balance_kopecks)
-            except Exception: pass
-    except Exception as e:
-        print(f"[scan job {scan_id}] unexpected: {e}")
+            except Exception: _log.warning("[scan job %s] low_balance email FAIL", scan_id, exc_info=True)
+    except Exception:
+        _log.exception("[scan job %s] UNEXPECTED repo=%s tier=%s", scan_id, repo_url, tier)
         try:
             db.rollback()
             scan = db.get(Scan, scan_id)
@@ -234,7 +237,7 @@ def _run_scan_job(scan_id: int, repo_url: str, tier: str, loc: int, github_token
                 scan.status = "failed"; scan.error = "Внутренняя ошибка скана — попробуйте позже."
                 scan.finished_at = utcnow(); db.commit()
         except Exception:
-            pass
+            _log.exception("[scan job %s] rollback/mark-failed FAIL", scan_id)
     finally:
         db.close()
 
