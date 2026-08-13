@@ -45,7 +45,9 @@ def _require_config():
 
 
 def _receipt(rub: str) -> str | None:
-    """URL-encoded Receipt для «Робочеки СМЗ» (самозанятый, НПД → tax=none). None, если фискализация off."""
+    """СЫРОЙ JSON Receipt для «Робочеки СМЗ» (самозанятый, НПД → tax=none). None, если фискализация off.
+    ВАЖНО: возвращаем СЫРОЙ JSON — он идёт в ПОДПИСЬ без url-кодирования; url-кодируется ТОЛЬКО при
+    вставке в URL (Robokassa декодирует param обратно в сырой JSON и им же проверяет подпись). Иначе — ошибка 29."""
     if not settings.robokassa_fiscalization:
         return None
     receipt = {
@@ -58,8 +60,7 @@ def _receipt(rub: str) -> str | None:
             "tax": "none",   # НПД (422-ФЗ) — без НДС
         }],
     }
-    js = json.dumps(receipt, ensure_ascii=False, separators=(",", ":"))
-    return urllib.parse.quote(js)
+    return json.dumps(receipt, ensure_ascii=False, separators=(",", ":"))
 
 
 class TopupRequest(BaseModel):
@@ -80,10 +81,10 @@ def create_topup(db: DbSession, user: User, amount_kopecks: int) -> dict:
     db.commit()
 
     login = settings.robokassa_merchant_login
-    receipt_enc = _receipt(rub)
-    # Подпись: Receipt (если есть) идёт между InvId и Password1
-    if receipt_enc:
-        sign_src = f"{login}:{rub}:{inv_id}:{receipt_enc}:{settings.robokassa_password1}"
+    receipt_json = _receipt(rub)                    # СЫРОЙ JSON (или None)
+    # Подпись: Receipt (если есть) идёт между InvId и Password1 — СЫРЫМ JSON (без url-encode!), иначе ошибка 29
+    if receipt_json:
+        sign_src = f"{login}:{rub}:{inv_id}:{receipt_json}:{settings.robokassa_password1}"
     else:
         sign_src = f"{login}:{rub}:{inv_id}:{settings.robokassa_password1}"
     signature = _md5(sign_src)
@@ -91,8 +92,8 @@ def create_topup(db: DbSession, user: User, amount_kopecks: int) -> dict:
     desc = urllib.parse.quote(f"Пополнение баланса red-team.tech на {rub} RUB")
     url = (f"{RK_URL}?MerchantLogin={login}&OutSum={rub}&InvId={inv_id}"
            f"&Description={desc}&SignatureValue={signature}&Culture=ru&Encoding=utf-8")
-    if receipt_enc:
-        url += f"&Receipt={receipt_enc}"           # уже URL-encoded — не кодируем повторно
+    if receipt_json:
+        url += f"&Receipt={urllib.parse.quote(receipt_json)}"   # url-encode ТОЛЬКО в URL
     if settings.robokassa_is_test:
         url += "&IsTest=1"
     return {"confirmation_url": url, "payment_id": inv_id}
