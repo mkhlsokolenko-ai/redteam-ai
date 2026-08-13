@@ -134,10 +134,27 @@ def scan():
         with _cf.ThreadPoolExecutor(max_workers=8) as _ex:
             ctxs = list(_ex.map(lambda i: _ctx_for(tmp, cands[i]), mapped_idx))
         _ts["context"] = round(_t.time() - _tc, 1); _m = _t.time()
-        verdicts = _judge_batch([{"class": cands[i]["cls"],
-                                  "code": (ctxs[k] + cands[i].get("code", ""))}
-                                 for k, i in enumerate(mapped_idx)])
-        _ts["judge"] = round(_t.time() - _m, 1)
+        j_items = [{"class": cands[i]["cls"], "code": (ctxs[k] + cands[i].get("code", ""))}
+                   for k, i in enumerate(mapped_idx)]
+        # 2-СТАДИЙНЫЙ СУДЬЯ: (1) дешёвый триаж binary+confidence на ВСЕХ →
+        # (2) богатый вывод (PoC/fix) ТОЛЬКО на подтверждённых. Режет токены (большинство отклоняется дёшево).
+        triages = _triage_batch(j_items)
+        _ts["triage"] = round(_t.time() - _m, 1); _m2 = _t.time()
+        # Триаж = ПЕРМИССИВНЫЙ фильтр: в rich идут exploitable ИЛИ confidence>=порог. ФИНАЛЬНОЕ
+        # решение (exploitable) делает RICH-стадия (не триаж) — иначе двойная строгость режет recall.
+        THRESH = float(os.environ.get("TRIAGE_THRESHOLD", "0.2"))   # пермиссивнее → recall (rich решает финально)
+        rich_local = [k for k, tv in enumerate(triages)
+                      if tv.get("exploitable") or (tv.get("confidence") or 0) >= THRESH]
+        rich_res = _judge_batch([j_items[k] for k in rich_local]) if rich_local else []
+        richmap = {k: rich_res[j] for j, k in enumerate(rich_local)}
+        _ts["judge"] = round(_t.time() - _m2, 1)
+        verdicts = []
+        for k, tv in enumerate(triages):
+            if k in richmap:                              # прошёл фильтр → RICH решает exploitable + даёт PoC/fix
+                r = dict(richmap[k]); r["confidence"] = tv.get("confidence"); verdicts.append(r)
+            else:                                         # низкая уверенность → не эксплуатируемо (без rich)
+                verdicts.append({"exploitable": False, "confidence": tv.get("confidence"),
+                                 "chain": tv.get("chain", ""), "attack_chain": tv.get("chain", "")})
         vmap = dict(zip(mapped_idx, verdicts))
         findings = []
         for i, c in enumerate(cands):
@@ -147,7 +164,8 @@ def scan():
                 conf = "confirmed" if v.get("exploitable") else "uncertain"
                 chain = v.get("attack_chain") or v.get("chain", "")
                 rich = {"why": v.get("why", ""), "poc": v.get("poc", ""),
-                        "fix": v.get("fix", ""), "fix_prompt": v.get("fix_prompt", "")}
+                        "fix": v.get("fix", ""), "fix_prompt": v.get("fix_prompt", ""),
+                        "confidence_score": v.get("confidence")}
             else:                                            # нативный CWE (XSS/XXE/redirect…) — флагаем ВСЁ,
                 conf = "confirmed"                           # CodeQL-taint высокоточен → scanner-confirmed без Экзекьютера
                 chain = f"{c.get('gate','')}: {c.get('rule','')}"
@@ -190,6 +208,21 @@ def _judge_batch(items: list) -> list:
     except Exception:
         pass
     return [_judge(it["class"], it["code"]) for it in items]   # фолбэк: по одному
+
+
+def _triage_batch(items: list) -> list:
+    """СТАДИЯ-1: дешёвый binary+confidence на всех. Фолбэк — /executor_batch (rich), если triage недоступен."""
+    if not items:
+        return []
+    try:
+        r = httpx.post(f"{EXECUTOR_URL}/executor_triage_batch", json={"items": items}, timeout=900)
+        r.raise_for_status()
+        res = r.json().get("results", [])
+        if len(res) == len(items):
+            return res
+    except Exception:
+        pass
+    return _judge_batch(items)   # фолбэк: сразу rich (старое поведение)
 
 
 def _cloc(path: str) -> int:

@@ -50,6 +50,28 @@ SYS_EXEC = (_STEM + _PRE +
             "\"fix\": \"<конкретная правка для этого кода>\", "
             "\"fix_prompt\": \"<промпт для Cursor/AI-IDE под эту уязвимость>\"}}. "
             "Если НЕ эксплуатируемо — attack_chain/poc/fix_prompt пустыми строками. Класс: {cls}.")
+# СТАДИЯ-1 (быстрый триаж): дешёвый binary+confidence с учётом cross-file контекста. Короткий вывод → в разы меньше токенов.
+_TRIAGE_SYS = (_STEM + _PRE +
+               "БЫСТРЫЙ ТРИАЖ: строится ли реальная атака (учитывай CROSS-FILE КОНТЕКСТ, если он в начале)? " +
+               _REJECT.get(_MODE, _REJECT["balanced"]) +
+               " confidence = 0.0..1.0 (насколько уверен, что ВНЕШНЕ эксплуатируемо). "
+               "Ответь РОВНО одним JSON: {{\"exploitable\": true|false, \"confidence\": <0.0-1.0>, "
+               "\"chain\": \"<источник→sink→нет guard, одной строкой>\"}}. Класс: {cls}.")
+
+
+def parse_conf(gen):
+    m = re.findall(r'"confidence"\s*:\s*([01](?:\.\d+)?)', gen or "")
+    try:
+        return max(0.0, min(1.0, float(m[-1]))) if m else None
+    except Exception:
+        return None
+
+
+def _triage_from(gen):
+    return {"exploitable": bool(parse_expl(gen)), "confidence": parse_conf(gen),
+            "chain": _clean(_field(gen, "chain") or _field(gen, "attack_chain"))}
+
+
 _CRITIQUE = ("Ты ранее вынес вердикт EXPLOITABLE по коду ниже. Флипни на false ТОЛЬКО если находишь "
              "КОНКРЕТНОЕ доказательство безопасности прямо в коде: (a) источник данных ЯВНО self-controlled "
              "(константа/конфиг/свой system-prompt/локальный файл — НЕ пользовательский ввод), ИЛИ (b) есть "
@@ -181,6 +203,20 @@ def executor_batch():
                 if parse_expl(cgs[j]) is False:
                     gens[i] = cgs[j]
     return jsonify({"results": [_verdict_from(g) for g in gens]})
+
+
+@app.post("/executor_triage_batch")
+def executor_triage_batch():
+    """СТАДИЯ-1: быстрый binary+confidence на всех кандидатах (короткий вывод). Богатый вывод —
+    отдельным вызовом /executor_batch только на подтверждённых (2-стадийный судья)."""
+    d = request.get_json(force=True) or {}
+    items = d.get("items") or []
+    if not items:
+        return jsonify({"results": []})
+    maxnew = int(os.environ.get("TRIAGE_MAXNEW", "96"))
+    prompts = [_build(_TRIAGE_SYS.format(cls=it.get("class", "?")), (it.get("code") or "")[:11000]) for it in items]
+    gens = _gen_many(prompts, max_new=maxnew)
+    return jsonify({"results": [_triage_from(g) for g in gens]})
 
 
 @app.post("/chat")
