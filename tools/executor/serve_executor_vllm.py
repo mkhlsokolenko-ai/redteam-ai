@@ -42,13 +42,13 @@ SYS_EXEC = (_STEM + _PRE +
             "ЭКСПЛУАТИРУЕМО, если строится рабочая атака с учётом контекста. " +
             _REJECT.get(_MODE, _REJECT["balanced"]) +
             " Если эксплуатируемо — дай КОНКРЕТНЫЙ вектор атаки, PoC и промпт для правки. "
-            "Ответь СТРОГО одним JSON и ничем больше:\n"
+            "Ответь СТРОГО одним JSON и ничем больше, ЗАПОЛНИ значения по коду (НЕ копируй описания в угловых скобках):\n"
             "{{\"exploitable\": true|false, "
-            "\"attack_chain\": \"источник ввода → путь → опасный sink → отсутствующий guard (конкретно)\", "
-            "\"why\": \"почему это уязвимость, 1-2 предложения\", "
-            "\"poc\": \"конкретный proof-of-concept: запрос/пейлоад/шаги атаки\", "
-            "\"fix\": \"как исправить, конкретно\", "
-            "\"fix_prompt\": \"промпт для Cursor/AI-IDE, чтобы починить эту уязвимость\"}}. "
+            "\"attack_chain\": \"<конкретный источник→путь→sink→нет guard ИЗ ЭТОГО кода>\", "
+            "\"why\": \"<почему уязвимо, 1-2 предложения по этому коду>\", "
+            "\"poc\": \"<конкретный PoC: реальный запрос/пейлоад/шаги для ЭТОГО кода>\", "
+            "\"fix\": \"<конкретная правка для этого кода>\", "
+            "\"fix_prompt\": \"<промпт для Cursor/AI-IDE под эту уязвимость>\"}}. "
             "Если НЕ эксплуатируемо — attack_chain/poc/fix_prompt пустыми строками. Класс: {cls}.")
 _CRITIQUE = ("Ты ранее вынес вердикт EXPLOITABLE по коду ниже. Флипни на false ТОЛЬКО если находишь "
              "КОНКРЕТНОЕ доказательство безопасности прямо в коде: (a) источник данных ЯВНО self-controlled "
@@ -93,13 +93,29 @@ def _field(gen, key):
     return ""
 
 
+# Плейсхолдеры формата из SYS_EXEC — если модель их ЭХАНУЛА дословно, поле = мусор → гасим (иначе в отчёт клиенту утекает шаблон, см. finding #14).
+_PLACEHOLDERS = (
+    "источник ввода → путь", "опасный sink → отсутствующий guard (конкретно)",
+    "почему это уязвимость", "конкретный proof-of-concept", "запрос/пейлоад/шаги атаки",
+    "как исправить, конкретно", "промпт для cursor/ai-ide, чтобы починить",
+)
+
+
+def _clean(v):
+    """Пусто, если поле — эхо плейсхолдера промпта (не заполнено моделью)."""
+    if not v:
+        return ""
+    low = v.lower().strip()
+    return "" if any(p in low for p in _PLACEHOLDERS) else v
+
+
 def _verdict_from(gen):
     expl = parse_expl(gen)
-    chain = _field(gen, "attack_chain") or _field(gen, "chain")
+    chain = _clean(_field(gen, "attack_chain") or _field(gen, "chain"))
     return {"exploitable": bool(expl), "verdict": "EXPLOITABLE" if expl else "NOT_EXPLOITABLE",
             "chain": chain, "attack_chain": chain,
-            "why": _field(gen, "why"), "poc": _field(gen, "poc"),
-            "fix": _field(gen, "fix"), "fix_prompt": _field(gen, "fix_prompt")}
+            "why": _clean(_field(gen, "why")), "poc": _clean(_field(gen, "poc")),
+            "fix": _clean(_field(gen, "fix")), "fix_prompt": _clean(_field(gen, "fix_prompt"))}
 
 
 def load():

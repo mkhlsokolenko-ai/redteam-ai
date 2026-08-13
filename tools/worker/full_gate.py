@@ -293,13 +293,23 @@ def full_gate(repo_dir: str, codeql: bool | None = None) -> list[dict]:
     # Детерминированные сканеры (CodeQL/Semgrep/supply/isolation/gitleaks) — точные, их НЕ режем капом.
     # Шумные LLM-детекторы (hound/gemma) добираем до общего капа. Иначе hound вытеснял CodeQL-taint.
     LLM_GATES = {"hound", "gemma"}
+    PER_FILE_CLS = int(os.environ.get("PER_FILE_CLS_CAP", "3"))   # антиспам: не более N (класс×файл) от LLM
     seen, scanners, llm = set(), [], []
+    from collections import Counter as _C
+    _pfc = _C()
     for c in cands:
         key = (c["cls"], c["file"], c["line"])
         if key in seen:
             continue
         seen.add(key)
-        (llm if c.get("gate") in LLM_GATES else scanners).append(c)
+        if c.get("gate") in LLM_GATES:
+            fk = (c["cls"], c["file"])
+            _pfc[fk] += 1
+            if _pfc[fk] > PER_FILE_CLS:          # напр. 10× prompt-injection в одном файле → кап
+                continue
+            llm.append(c)
+        else:
+            scanners.append(c)
     return scanners + llm[:max(0, MAX_PER_REPO - len(scanners))]
 
 
