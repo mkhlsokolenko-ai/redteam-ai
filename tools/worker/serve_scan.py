@@ -77,6 +77,31 @@ def chat():
         return jsonify({"answer": "", "error": str(e)}), 502
 
 
+# --- Контекст 2.0: cross-file data-flow на вход судьи (полнота/точность находок) ---
+import sys as _sys
+_CTXDIR = os.path.join(os.path.dirname(__file__), "..", "context")
+if _CTXDIR not in _sys.path:
+    _sys.path.insert(0, _CTXDIR)
+try:
+    from crossfile_context import build_crossfile_context as _build_ctx
+except Exception as _e:
+    print(f"[context import FAIL] {_e}", file=__import__("sys").stderr)
+    _build_ctx = None
+CONTEXT_ENABLE = os.environ.get("CONTEXT_ENABLE", "1") == "1"
+CTX_MAXLEN = int(os.environ.get("CONTEXT_MAXLEN", "1800"))
+
+
+def _ctx_for(repo_dir: str, cand: dict) -> str:
+    """Cross-file контекст для кандидата (source→sink, callers, guards). Пусто при ошибке/выкл."""
+    if not (_build_ctx and CONTEXT_ENABLE):
+        return ""
+    try:
+        fp = os.path.join(repo_dir, cand.get("file", ""))
+        return (_build_ctx(repo_dir, fp, int(cand.get("line", 0) or 0)) or "")[:CTX_MAXLEN]
+    except Exception:
+        return ""
+
+
 @app.post("/scan")
 def scan():
     d = request.get_json(force=True) or {}
@@ -103,7 +128,15 @@ def scan():
         # Экзекьютер (vLLM AWQ, 11.08) судит ВСЕ mapped-кандидаты одним батчем → continuous batching
         # (~49x vs bnb-серийно). Немапленные (нативный CWE) — без суда (scanner-confirmed).
         mapped_idx = [i for i, c in enumerate(cands) if c.get("mapped", True)]
-        verdicts = _judge_batch([{"class": cands[i]["cls"], "code": cands[i].get("code", "")} for i in mapped_idx])
+        # Контекст 2.0: cross-file data-flow на вход судьи (параллельно — grep per-кандидат)
+        import concurrent.futures as _cf
+        _tc = _t.time()
+        with _cf.ThreadPoolExecutor(max_workers=8) as _ex:
+            ctxs = list(_ex.map(lambda i: _ctx_for(tmp, cands[i]), mapped_idx))
+        _ts["context"] = round(_t.time() - _tc, 1); _m = _t.time()
+        verdicts = _judge_batch([{"class": cands[i]["cls"],
+                                  "code": (ctxs[k] + cands[i].get("code", ""))}
+                                 for k, i in enumerate(mapped_idx)])
         _ts["judge"] = round(_t.time() - _m, 1)
         vmap = dict(zip(mapped_idx, verdicts))
         findings = []
