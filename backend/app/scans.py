@@ -171,6 +171,25 @@ _SCAN_CONCURRENCY = int(os.environ.get("SCAN_CONCURRENCY", "1"))
 _scan_pool = concurrent.futures.ThreadPoolExecutor(max_workers=_SCAN_CONCURRENCY, thread_name_prefix="scan")
 
 
+def _enqueue_scan(scan_id: int, repo_url: str, tier: str, loc: int, github_token: str | None):
+    """Durable-очередь arq (переживает рестарт backend); фолбэк на ThreadPool, если redis не настроен."""
+    if settings.redis_url:
+        try:
+            import asyncio
+            from arq import create_pool
+            from arq.connections import RedisSettings
+
+            async def _enq():
+                pool = await create_pool(RedisSettings.from_dsn(settings.redis_url))
+                await pool.enqueue_job("run_scan_task", scan_id, repo_url, tier, loc, github_token)
+                await pool.aclose()
+            asyncio.run(_enq())
+            return
+        except Exception:
+            _log.warning("[enqueue] arq FAIL → ThreadPool fallback scan=%s", scan_id, exc_info=True)
+    _scan_pool.submit(_run_scan_job, scan_id, repo_url, tier, loc, github_token)
+
+
 def _notify_after_scan(db: DbSession, user: User, repo_url: str, scan: Scan, findings_raw: list, regress_on: bool = False):
     """Регресс-сторож (аддон regress) + Telegram/почта после скана (best-effort, но НЕ молча — логируем)."""
     if regress_on:
@@ -285,7 +304,7 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
     db.commit()
     db.refresh(scan)
 
-    _scan_pool.submit(_run_scan_job, scan.id, body.repo_url, body.tier, loc, user.github_token)
+    _enqueue_scan(scan.id, body.repo_url, body.tier, loc, user.github_token)
 
     # сразу возвращаем «running» — фронт поллит GET /scans/{id}
     return {"id": scan.id, "repo_url": scan.repo_url, "status": "running", "grade": None,

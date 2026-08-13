@@ -1,0 +1,54 @@
+"""arq-воркер: durable-очередь сканов (переживает рестарт backend; сериализация max_jobs=1 под один GPU-бокс).
+Запуск (отдельный контейнер): arq app.worker.WorkerSettings. Требует REDIS_URL.
+Backend кладёт задачу через enqueue_job('run_scan_task', ...); тут она исполняется _run_scan_job'ом."""
+import asyncio
+import logging
+
+from arq.connections import RedisSettings
+
+from .config import settings
+
+_log = logging.getLogger("redteam.worker")
+
+
+async def run_scan_task(ctx, scan_id: int, repo_url: str, tier: str, loc: int, github_token: str | None):
+    """arq-задача: гоняет синхронный _run_scan_job в threadpool (не блокируя event-loop воркера)."""
+    from .scans import _run_scan_job
+    _log.info("[arq] scan %s старт (%s, %s)", scan_id, repo_url, tier)
+    await asyncio.get_event_loop().run_in_executor(None, _run_scan_job, scan_id, repo_url, tier, loc, github_token)
+    _log.info("[arq] scan %s готово", scan_id)
+
+
+def _cleanup_stuck_scans():
+    """Зависшие 'running' сканы (прерваны рестартом) → 'failed', чтобы не висели вечно."""
+    try:
+        from sqlalchemy import select
+        from .db import SessionLocal
+        from .models import Scan, utcnow
+        db = SessionLocal()
+        stuck = db.scalars(select(Scan).where(Scan.status == "running")).all()
+        for s in stuck:
+            s.status = "failed"
+            s.error = "Скан прерван перезапуском сервиса — запустите заново."
+            s.finished_at = utcnow()
+        if stuck:
+            db.commit()
+        db.close()
+        _log.info("[arq] очищено зависших сканов: %d", len(stuck))
+    except Exception:
+        _log.warning("[arq] cleanup stuck scans FAIL", exc_info=True)
+
+
+async def _startup(ctx):
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    _cleanup_stuck_scans()
+    _log.info("[arq] воркер поднят (max_jobs=1)")
+
+
+class WorkerSettings:
+    functions = [run_scan_task]
+    on_startup = _startup
+    max_jobs = 1                                   # один скан за раз (один GPU-бокс, single-thread серв)
+    job_timeout = 1800                             # 30 мин на скан (крупные репо + CodeQL)
+    keep_result = 300
+    redis_settings = RedisSettings.from_dsn(settings.redis_url or "redis://redis:6379/0")

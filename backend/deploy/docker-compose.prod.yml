@@ -34,7 +34,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./qkey:/qkey:ro
-    command: ["sh","-c","apk add --no-cache openssh-client >/dev/null 2>&1; cp /qkey /tmp/k && chmod 600 /tmp/k; while true; do ssh -N -L 0.0.0.0:8910:127.0.0.1:8910 -D 0.0.0.0:1080 -p 25202 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes -i /tmp/k root@ssh9.qudata.ai; echo reconnect; sleep 3; done"]
+    command: ["sh","-c","apk add --no-cache openssh-client >/dev/null 2>&1; cp /qkey /tmp/k && chmod 600 /tmp/k; while true; do ssh -N -L 0.0.0.0:8910:127.0.0.1:8910 -D 0.0.0.0:1080 -p 16398 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes -i /tmp/k root@ssh6.qudata.ai; echo reconnect; sleep 3; done"]
 
   backend:
     build:
@@ -44,6 +44,20 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    restart: unless-stopped
+
+  # arq-воркер: durable-очередь сканов (переживает рестарт backend; max_jobs=1). Тот же образ, команда arq.
+  scan-worker:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    command: ["arq", "app.worker.WorkerSettings"]
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
     restart: unless-stopped
 
   caddy:                       # фронт (Vite dist) + авто-TLS + прокси API — собирается из frontend/
