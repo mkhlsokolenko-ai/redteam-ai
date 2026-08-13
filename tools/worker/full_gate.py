@@ -187,7 +187,7 @@ RECALL_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".sql", ".go", ".java
 RECALL_SKIP = ("node_modules", "/.git", "/dist", "/build", "/vendor", "/.venv", "/venv", "/__pycache__",
                ".min.js", "/test", "/tests", "/spec", "/migrations")
 CHUNK_LINES = int(os.environ.get("RECALL_CHUNK_LINES", "80"))
-MAX_CHUNKS = int(os.environ.get("RECALL_MAX_CHUNKS", "500"))   # покрытие важнее скорости (очередь не даёт зависнуть)
+MAX_CHUNKS = int(os.environ.get("RECALL_MAX_CHUNKS", "300"))   # SLA-баланс: 500→300 (латентность gates); tunable
 RECALL_TIMEOUT = int(os.environ.get("RECALL_TIMEOUT", "300"))
 # Пре-фильтр: в LLM-детекторы гоним ТОЛЬКО чанки с sink/source-паттернами (не весь boilerplate).
 # Режет нагрузку на Gemma в разы, recall по релевантному коду сохраняется.
@@ -290,14 +290,17 @@ def full_gate(repo_dir: str, codeql: bool | None = None) -> list[dict]:
     do_codeql = CODEQL_ENABLE if codeql is None else codeql
     cands = (_recall_llm(repo_dir) + _semgrep(repo_dir)
              + (_codeql(repo_dir) if do_codeql else []) + _gates(repo_dir))
-    seen, dedup = set(), []
+    # Детерминированные сканеры (CodeQL/Semgrep/supply/isolation/gitleaks) — точные, их НЕ режем капом.
+    # Шумные LLM-детекторы (hound/gemma) добираем до общего капа. Иначе hound вытеснял CodeQL-taint.
+    LLM_GATES = {"hound", "gemma"}
+    seen, scanners, llm = set(), [], []
     for c in cands:
         key = (c["cls"], c["file"], c["line"])
         if key in seen:
             continue
         seen.add(key)
-        dedup.append(c)
-    return dedup[:MAX_PER_REPO]
+        (llm if c.get("gate") in LLM_GATES else scanners).append(c)
+    return scanners + llm[:max(0, MAX_PER_REPO - len(scanners))]
 
 
 def main():
