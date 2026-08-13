@@ -256,10 +256,12 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
             Scan.pipeline_version == PIPELINE_VERSION
         ).order_by(Scan.id.desc()))
         if cached is not None:
+            _cf, _uc = _conf_split(cached.findings)
             return {"id": cached.id, "repo_url": cached.repo_url, "status": "done", "grade": cached.grade,
                     "loc": cached.loc, "tier": cached.tier, "cost_kopecks": 0, "cached": True,
                     "balance_kopecks": user.balance_kopecks,
-                    "findings": [_finding_public(f) for f in cached.findings]}
+                    "n_confirmed": len(_cf), "n_uncertain": len(_uc),
+                    "findings": [_finding_public(f) for f in _cf + _uc]}
 
     loc = gpu_client.estimate_loc(body.repo_url, user.github_token)
     cost = scan_cost_kopecks(loc, body.tier)
@@ -296,10 +298,12 @@ def get_scan(scan_id: int, db: DbSession = Depends(get_db), user: User = Depends
     scan = db.get(Scan, scan_id)
     if scan is None or scan.user_id != user.id:
         raise HTTPException(status_code=404, detail="Скан не найден")
+    _cf, _uc = _conf_split(scan.findings)   # подтверждённые первыми, подозрительные в хвост
     return {"id": scan.id, "repo_url": scan.repo_url, "status": scan.status, "error": scan.error,
             "grade": scan.grade, "loc": scan.loc, "tier": scan.tier, "cost_kopecks": scan.cost_kopecks,
             "balance_kopecks": user.balance_kopecks,
-            "findings": [_finding_public(f) for f in scan.findings]}
+            "n_confirmed": len(_cf), "n_uncertain": len(_uc),
+            "findings": [_finding_public(f) for f in _cf + _uc]}
 
 
 _STATUS_MAP = {"fixed": "fixed", "snooze": "snoozed", "false_positive": "false_positive", "reopen": "open"}
@@ -446,11 +450,24 @@ def _brand_head(client_logo: str | None) -> str:
     return brand
 
 
+def _conf_split(findings):
+    """Подтверждённые (Экзекьютер: exploitable) отдельно от подозрительных (uncertain) — чтобы
+    основной отчёт был только из подтверждённых, а сомнительные шли отдельной секцией в конце."""
+    confirmed = [f for f in findings if getattr(f, "confidence", "") == "confirmed"]
+    uncertain = [f for f in findings if getattr(f, "confidence", "") != "confirmed"]
+    return confirmed, uncertain
+
+
 def _report_html_print(scan: Scan, client_logo: str | None = None) -> str:
     """Печатная (light) версия отчёта для WeasyPrint → PDF: богатый брендинг, кириллица.
     client_logo — data:image/... URI клиента для co-branding в шапке (опционально)."""
+    confirmed, uncertain = _conf_split(scan.findings)
+    ordered = confirmed + uncertain
     rows = ""
-    for i, f in enumerate(scan.findings, 1):
+    for i, f in enumerate(ordered, 1):
+        if uncertain and i == len(confirmed) + 1:   # разделитель перед подозрительными
+            rows += ("<div class=sushead>Подозрительные — требуют ручной проверки</div>"
+                     "<div class=susnote>Не подтверждены Экзекьютером как эксплуатируемые; вероятны ложные срабатывания. Проверьте вручную.</div>")
         vec = f"<div class=cap>Вектор атаки</div><div class=chain>{_e(f.attack_chain)}</div>" if f.attack_chain else ""
         extra = ""
         if not f.paywalled:
@@ -480,6 +497,8 @@ h1{{font-size:20pt;margin:14px 0 2px}} .sub{{color:#6B7075;font-family:'DejaVu S
 .meta{{color:#6B7075;font-family:'DejaVu Sans Mono',monospace;font-size:9pt;margin:6px 0}} .why{{margin:6px 0}}
 .chain{{font-family:'DejaVu Sans Mono',monospace;font-size:9.5pt;color:#B23A1E;background:#FCF3F0;border-left:3px solid #EF1735;padding:6px 10px;border-radius:4px}}
 .cap{{color:#6B7075;font-size:8.5pt;text-transform:uppercase;margin:10px 0 3px;font-family:'DejaVu Sans Mono',monospace}}
+.sushead{{margin:22px 0 2px;font-size:13pt;font-weight:700;color:#6B7075;border-top:2px solid #E3E6EA;padding-top:14px}}
+.susnote{{color:#9AA0A6;font-size:9pt;margin-bottom:6px}}
 pre{{background:#F4F6F8;border:1px solid #E3E6EA;border-radius:6px;padding:10px;font-size:9pt;white-space:pre-wrap;font-family:'DejaVu Sans Mono',monospace}} pre.add{{color:#1E7A34}}
 .ft{{color:#9AA0A6;font-size:8.5pt;border-top:1px solid #E3E6EA;margin-top:22px;padding-top:12px}}
 .brandbar{{display:flex;align-items:center;gap:12px}}
@@ -488,7 +507,7 @@ pre{{background:#F4F6F8;border:1px solid #E3E6EA;border-radius:6px;padding:10px;
 </style></head><body>
 <div class=brandbar>{_brand_head(client_logo)}</div>
 <h1>Отчёт о сканировании</h1><div class=sub>{_e(scan.repo_url)}</div>
-<div><span class=grade>{_e(scan.grade or '?')}</span> &nbsp; {len(scan.findings)} находок · ~{round((scan.loc or 0)/1000)}K строк · {dt}</div>
+<div><span class=grade>{_e(scan.grade or '?')}</span> &nbsp; {len(confirmed)} подтверждённых{f' · {len(uncertain)} подозрительных' if uncertain else ''} · ~{round((scan.loc or 0)/1000)}K строк · {dt}</div>
 <h2 style="font-size:14pt;margin-top:22px">Находки</h2>{rows or '<p>Находок не обнаружено.</p>'}
 <div class=ft>Сгенерировано red-team.tech — AI-native AppSec-сканер · Самозанятый Соколенко М.В., ИНН 772374232935.
 Секреты маскируются; отчёт носит информационно-аналитический характер.</div>
