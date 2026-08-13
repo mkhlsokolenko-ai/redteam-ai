@@ -22,7 +22,7 @@ router = APIRouter(prefix="/scans", tags=["scans"])
 
 # Версия боевого пайплайна. Бампать при изменении детекторов/судьи → кеш не отдаёт старые результаты.
 # v3 = Гончая(ai-native)+Gemma(классика) детекторы + богатый Экзекьютер (вектор+PoC+fix-промпт), 11.08.
-PIPELINE_VERSION = "v3-cascade"
+PIPELINE_VERSION = "v4-ctx2-pdn"   # Контекст 2.0 + 2-стадийный судья + ПДн + анти-шум → инвалидируем кэш
 
 
 def scan_cost_kopecks(loc: int, tier: str = "thorough") -> int:
