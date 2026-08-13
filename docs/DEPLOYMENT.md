@@ -221,11 +221,13 @@ curl -s -X POST localhost:8904/executor -H 'Content-Type: application/json' -d '
 
 > **Полный подъём с нуля + все фиксы: `docs/RUNBOOK-GPU-BOX.md`** (provision.sh / Dockerfile / критичные фиксы cu129·flashinfer·py3.12·eager).
 
-**MAX-ПРОВЕРЕННАЯ СВЯЗКА ПАЙПЛАЙНА** (held-out 226, замер 13.08):
-`код → [Гончая-3B ‖ классик-детектор ‖ Semgrep-Layer0(кастом-правила)] → union → Контекст → судья Мистраль-24B (exploit-framing)`.
-- Layer-0 Semgrep (3-й источник кандидатов, 1.5с) даёт полный-пайп **macro-F1 0.35→0.434**, `d5 0→0.778`, c1→0.842, c5→0.70. Флаг `bench_pipeline_full.py --layer0`.
-- Классический taint (a3/a5/b2/d2) слаб на сниппетах → закрывается **CodeQL на репо-уровне** (tier=thorough).
-- Экзекьютер в **exploit-framing** (лифт binary 0.594→0.811).
+**MAX-ПРОВЕРЕННАЯ СВЯЗКА ПАЙПЛАЙНА** (обновлено 13.08, реальные /scan):
+`репо → [Гончая-3B ‖ Codestral ‖ Semgrep-Layer0 ‖ CodeQL(thorough) ‖ supply/isolation/gitleaks] → union(+кап,сканеры-приоритет) → КОНТЕКСТ 2.0 (cross-file data-flow) → 2-СТАДИЙНЫЙ судья Мистраль-24B (triage binary+confidence → rich на прошедших порог, exploit-framing)`.
+- **Контекст 2.0** (`build_crossfile_context`, ~1.8с): реальные cross-file цепочки + рабочие фиксы. Precision↑.
+- **2-стадийный судья**: SLA 226с→152с; confidence_score в находках. `TRIAGE_THRESHOLD` (0.2), `TRIAGE_MAXNEW` (96).
+- **Анти-шум**: gitleaks скипает датасеты (*.jsonl/data/bench), CodeQL — relpath без tmp-течи, кап class×file≤3.
+- Валидация: mira-vuln-lab (private, 17 классов) → 14/14 confirmed, фиксы=рабочий код.
+- Layer-0 Semgrep: сниппет-бенч macro-F1 0.35→0.434 (`bench_pipeline_full.py --layer0`).
 
 Каскад-процессы (два venv: `/root/vllm-env` = vLLM cu129, `/root/RedTeam/.venv` = transformers; лаунчер `tools/worker/start_all.sh`, detached):
 - **serve_hound_vllm.py :8902** — Гончая-3B (merged v312ds, vLLM fp16, `VLLM_USE_FLASHINFER_SAMPLER=0`).
