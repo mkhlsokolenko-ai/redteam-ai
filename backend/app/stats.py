@@ -51,12 +51,28 @@ def public_stats(db: DbSession = Depends(get_db)):
     }
 
 
+# Наши 17 классов — только их пускаем в лендинг-фид (не native CWE-правила/secret_leak/pdn — шум).
+_FEED_CLASSES = {
+    "a3_sqli", "a5_cmdi", "b1_missing_rls", "b2_idor", "b2c_route_no_auth", "b3_service_role_client",
+    "b5_prompt_injection", "b7_agent_tools", "b8_sandbox_escape", "c1_embed_egress", "c2_vector_egress",
+    "c3_cloud_misconfig", "c5_public_share", "d2_ssrf", "d3_rag_ingest", "d4_insecure_output", "d5_sysprompt_leak",
+}
+
+
 @router.get("/feed")
 def findings_feed(db: DbSession = Depends(get_db)):
-    """Лента типичных уязвимостей (классы, БЕЗ репозиториев/путей). Живые находки + куратор-набор."""
-    rows = db.scalars(select(Finding).order_by(Finding.id.desc()).limit(20)).all()
-    live = [{"cls": f.cls, "group": f.group, "severity": f.severity,
-             "text": (f.teaser or f.title or "").strip()[:140]} for f in rows if (f.teaser or f.title)]
-    seen = {x["cls"] for x in live}
+    """Лента ЖИВЫХ уязвимостей (только confirmed + наши классы, БЕЗ репо/путей — приватность).
+    Дополняется куратор-набором, если живых по классу нет."""
+    rows = db.scalars(select(Finding).where(Finding.confidence == "confirmed")
+                      .order_by(Finding.id.desc()).limit(80)).all()
+    live, seen = [], set()
+    for f in rows:
+        if f.cls not in _FEED_CLASSES or f.cls in seen:   # только наши классы, дедуп по классу (разнообразие)
+            continue
+        txt = (f.teaser or f.title or "").strip()[:140]
+        if not txt:
+            continue
+        seen.add(f.cls)
+        live.append({"cls": f.cls, "group": f.group, "severity": f.severity, "text": txt})
     feed = live + [s for s in _SAMPLE_FEED if s["cls"] not in seen]   # дополняем куратором
     return {"items": feed[:24]}
