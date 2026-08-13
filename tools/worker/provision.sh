@@ -76,7 +76,7 @@ say "HF-даунлоад Гемма-12B + Мистраль-24B-AWQ (~37ГБ)"
 "$ROOT/.venv/bin/python" - <<'PY'
 from huggingface_hub import snapshot_download
 for r in ["stelterlab/Mistral-Small-24B-Instruct-2501-AWQ",
-          "yuxinlu1/gemma-4-12B-coder-fable5-composer2.5-v1"]:
+          "TechxGenus/Codestral-22B-v0.1-AWQ"]:
     print(">> ", r, flush=True); snapshot_download(r, ignore_patterns=["*.pth","*.gguf","original/*"])
 print(">> HF done", flush=True)
 PY

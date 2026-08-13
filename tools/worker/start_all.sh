@@ -32,10 +32,11 @@ cd $ROOT/tools/executor
 VLLM_GPU_UTIL=0.42 VLLM_MAXLEN=8192 EXECUTOR_MODE=fewshot setsid $VLLM serve_executor_vllm.py --port 8904 >"$LOG/executor.log" 2>&1 &
 wait_health http://127.0.0.1:8904/health "Экзекьютер" 200 || true
 
-echo "=== [3/4] Гемма bnb :8903 ==="
+echo "=== [3/4] Codestral классик-детектор vLLM-AWQ :8903 ==="
 cd $ROOT/tools/cascade
-GEMMA_BITS=4 setsid $VENV serve_gemma.py --port 8903 >"$LOG/gemma.log" 2>&1 &
-wait_health http://127.0.0.1:8903/health "Гемма" 200 || true
+GEMMA_BASE="${CLASSIC_MODEL:-TechxGenus/Codestral-22B-v0.1-AWQ}" GEMMA_QUANT=awq VLLM_EAGER=1 \
+  VLLM_GPU_UTIL=0.30 VLLM_MAXLEN=2048 setsid $VLLM serve_gemma_vllm.py --port 8903 >"$LOG/gemma.log" 2>&1 &
+wait_health http://127.0.0.1:8903/health "Codestral" 200 || true
 
 echo "=== [4/4] serve_scan :8910 ==="
 cd $ROOT/tools/worker

@@ -32,7 +32,9 @@ def load():
     _tok = AutoTokenizer.from_pretrained(MODEL, trust_remote_code=True)
     _llm = LLM(model=MODEL, quantization=QUANT, dtype="float16",
                gpu_memory_utilization=float(os.environ.get("VLLM_GPU_UTIL", "0.22")),
-               max_model_len=int(os.environ.get("VLLM_MAXLEN", "2048")))
+               max_model_len=int(os.environ.get("VLLM_MAXLEN", "2048")),
+               # AWQ marlin + cudagraph крашит EngineCore на cu129-сборке → eager
+               enforce_eager=os.environ.get("VLLM_EAGER", "1") == "1")
     print(f">>> Gemma (vLLM {QUANT}) загружена: {MODEL}", flush=True)
 
 

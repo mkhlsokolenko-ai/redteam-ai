@@ -229,7 +229,7 @@ curl -s -X POST localhost:8904/executor -H 'Content-Type: application/json' -d '
 
 Каскад-процессы (два venv: `/root/vllm-env` = vLLM cu129, `/root/RedTeam/.venv` = transformers; лаунчер `tools/worker/start_all.sh`, detached):
 - **serve_hound_vllm.py :8902** — Гончая-3B (merged v312ds, vLLM fp16, `VLLM_USE_FLASHINFER_SAMPLER=0`).
-- **serve_gemma.py :8903** — классик-детектор Гемма-12B bnb-4bit (⚠️ медленная 111с/226, батч не спасает → план свап на **Codestral-22B-AWQ**).
+- **serve_gemma_vllm.py :8903** — классик-детектор **Codestral-22B-AWQ** (`GEMMA_BASE=TechxGenus/Codestral-22B-v0.1-AWQ`, vLLM AWQ, `VLLM_EAGER=1`). Свап с Геммы-bnb (была 111с/226 → Codestral 55с, качество равно). ⚠️ лицензия MNPL non-production (риск принят юзером). `/classic`, `/classic_batch`.
 - **serve_executor_vllm.py :8904** — Мистраль-Small-24B-AWQ (vLLM, **enforce_eager=True** — AWQ marlin+cudagraph крашит на cu129), эндпоинты `/executor` (Верификатор-вердикт + PoC), `/chat`, `/generate`.
 - **serve_scan.py :8910** — прод-сканер: `/scan` (полный `full_gate`: Semgrep+CodeQL+supply+isolation → Экзекьютер + gitleaks; **CodeQL только tier=thorough**), `/chat` passthrough, `/embed` (MiniLM CPU).
 

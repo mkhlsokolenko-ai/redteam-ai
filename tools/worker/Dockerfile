@@ -54,7 +54,7 @@ RUN chmod +x /root/RedTeam/tools/worker/*.sh
 RUN /root/RedTeam/.venv/bin/python - <<'PY'
 from huggingface_hub import snapshot_download
 for r in ["stelterlab/Mistral-Small-24B-Instruct-2501-AWQ",
-          "yuxinlu1/gemma-4-12B-coder-fable5-composer2.5-v1",
+          "TechxGenus/Codestral-22B-v0.1-AWQ",
           "Qwen/Qwen2.5-Coder-3B-Instruct"]:
     print(">>", r, flush=True); snapshot_download(r, ignore_patterns=["*.pth","*.gguf","original/*"])
 PY
