@@ -9,7 +9,7 @@
 # Драйвер хоста должен поддерживать CUDA >=12.8 (cu129-колесо, minor-compat).
 #
 # Контекст сборки = корень репо (нужны tools/ и data/models/hound-surface-adapter-v312ds).
-# Образ большой (~65ГБ: веса Гемма 23G + Мистраль 14G + Qwen 6G + env ~15G).
+# Образ большой (~48ГБ: Codestral-22B-AWQ 12G + Мистраль-24B-AWQ 14G + Qwen-3B 6G + env ~15G).
 # Лёгкая альтернатива — не пекти веса (убрать RUN snapshot_download): образ ~15G,
 #   веса тянутся при первом старте (+~8 мин). См. docs/RUNBOOK-GPU-BOX.md.
 # ==========================================================================
@@ -39,10 +39,10 @@ RUN uv venv --python 3.12 /root/vllm-env && \
 
 # --- 4. основной .venv ---
 RUN uv venv --python 3.12 /root/RedTeam/.venv && \
-    VIRTUAL_ENV=/root/RedTeam/.venv uv pip install torch --torch-backend=cu128 && \
+    VIRTUAL_ENV=/root/RedTeam/.venv uv pip install torch==2.11.0 --torch-backend=cu128 && \
     VIRTUAL_ENV=/root/RedTeam/.venv uv pip install \
       transformers==5.15.0 accelerate==1.14.0 bitsandbytes==0.50.0 peft==0.20.0 \
-      sentencepiece==0.2.2 protobuf==7.35.1 tree-sitter==0.26.0 \
+      sentencepiece==0.2.2 protobuf==7.35.1 tree-sitter==0.21.3 tree_sitter_languages==1.10.2 \
       flask==3.1.3 httpx==0.28.1 sentence-transformers==5.7.0 semgrep==1.79.0
 
 # --- 5. код + адаптер ---

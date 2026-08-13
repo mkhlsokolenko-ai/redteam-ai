@@ -62,17 +62,17 @@ VIRTUAL_ENV=/root/vllm-env uv pip install "$VLLM_WHL" flask httpx --torch-backen
 # ---------- 4. основной .venv (Гемма bnb + serve_scan + мерж) ----------
 say ".venv (torch cu128 + transformers/bnb/semgrep/...)"
 uv venv --python 3.12 "$ROOT/.venv"
-VIRTUAL_ENV="$ROOT/.venv" uv pip install torch --torch-backend=cu128
+VIRTUAL_ENV="$ROOT/.venv" uv pip install torch==2.11.0 --torch-backend=cu128
 VIRTUAL_ENV="$ROOT/.venv" uv pip install \
   transformers==5.15.0 accelerate==1.14.0 bitsandbytes==0.50.0 peft==0.20.0 \
-  sentencepiece==0.2.2 protobuf==7.35.1 tree-sitter==0.26.0 \
+  sentencepiece==0.2.2 protobuf==7.35.1 tree-sitter==0.21.3 tree_sitter_languages==1.10.2 \
   flask==3.1.3 httpx==0.28.1 sentence-transformers==5.7.0 semgrep==1.79.0
 "$ROOT/.venv/bin/python" -c "import torch,transformers,bitsandbytes;assert torch.cuda.is_available();print('.venv OK',transformers.__version__)"
 
 # ---------- 5. веса ----------
 say "мерж Гончей (LoRA v312ds → Qwen-3B)"
 [ -d "$ROOT/data/models/hound-merged-v312ds" ] || HOUND_ADAPTER="$HOUND_ADAPTER" "$ROOT/.venv/bin/python" "$ROOT/tools/cascade/merge_hound.py"
-say "HF-даунлоад Гемма-12B + Мистраль-24B-AWQ (~37ГБ)"
+say "HF-даунлоад Codestral-22B-AWQ + Мистраль-24B-AWQ (~26ГБ)"
 "$ROOT/.venv/bin/python" - <<'PY'
 from huggingface_hub import snapshot_download
 for r in ["stelterlab/Mistral-Small-24B-Instruct-2501-AWQ",
