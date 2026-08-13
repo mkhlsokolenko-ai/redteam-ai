@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# ==========================================================================
+# Red-Team GPU-бокс: детерминированный бутстрап полного каскада с НУЛЯ.
+# Цель: свежий Vast A40 (драйвер CUDA >=12.8) → рабочий каскад за ~15-20 мин
+#       БЕЗ ручной отладки. Все фиксы сессии 13.08 зашиты (см. рунбук).
+#
+# Пред-условие: код проекта уже лежит в $ROOT (tools/ + data/models/<adapter>).
+#   Оператор заливает их перед запуском (из локали):
+#     tar czf - --exclude=__pycache__ tools | ssh BOX 'mkdir -p /root/RedTeam && tar xzf - -C /root/RedTeam'
+#     tar czf - data/models/hound-surface-adapter-v312ds | ssh BOX 'tar xzf - -C /root/RedTeam'
+#   (либо GIT_URL=... GITHUB_TOKEN=... — тогда склонирует сам).
+#
+# Запуск:  bash /root/RedTeam/tools/worker/provision.sh
+# ==========================================================================
+set -euo pipefail
+export HOME=/root
+export DEBIAN_FRONTEND=noninteractive
+export PATH="/root/.local/bin:/usr/local/bin:$PATH"
+ROOT="${ROOT:-/root/RedTeam}"
+HOUND_ADAPTER="${HOUND_ADAPTER:-$ROOT/data/models/hound-surface-adapter-v312ds}"
+
+# --- пины (сняты с рабочего A40 13.08.2026) ---
+VLLM_WHL="https://github.com/vllm-project/vllm/releases/download/v0.27.1/vllm-0.27.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl"
+CODEQL_URL="https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.20.3/codeql-bundle-linux64.tar.gz"
+GITLEAKS_URL="https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz"
+
+say(){ echo -e "\n=== $* ==="; }
+
+# ---------- 0. код (если нет — опц. git clone) ----------
+if [ ! -d "$ROOT/tools" ]; then
+  if [ -n "${GIT_URL:-}" ]; then
+    say "clone $GIT_URL"
+    auth="${GITHUB_TOKEN:+$GITHUB_TOKEN@}"
+    GIT_LFS_SKIP_SMUDGE=1 git clone "https://${auth}${GIT_URL#https://}" "$ROOT"
+  else
+    echo "!! $ROOT/tools отсутствует и GIT_URL не задан — залей код (см. шапку)"; exit 1
+  fi
+fi
+
+# ---------- 1. система ----------
+say "apt пакеты"
+apt-get update -qq
+apt-get install -y -qq git-lfs build-essential curl unzip nodejs npm ca-certificates iproute2
+git lfs install || true
+say "gitleaks 8.18.4"
+curl -sL "$GITLEAKS_URL" -o /tmp/gl.tgz && tar xzf /tmp/gl.tgz -C /tmp gitleaks && install -m755 /tmp/gitleaks /usr/local/bin/gitleaks
+say "CodeQL bundle"
+[ -x /opt/codeql/codeql ] || { curl -sL "$CODEQL_URL" -o /tmp/cql.tgz && tar xzf /tmp/cql.tgz -C /opt; }
+/opt/codeql/codeql version | head -1
+
+# ---------- 2. uv + Python 3.12 (база py3.14 негодна для vLLM/torch) ----------
+say "uv + Python 3.12"
+[ -x /root/.local/bin/uv ] || curl -LsSf https://astral.sh/uv/install.sh | sh
+uv python install 3.12
+
+# ---------- 3. vllm-env (cu129-колесо — критично под драйвер 12.8; cu130 НЕ работает) ----------
+say "vllm-env (vLLM +cu129 + torch cu129 + flask/httpx)"
+uv venv --python 3.12 /root/vllm-env
+VIRTUAL_ENV=/root/vllm-env uv pip install "$VLLM_WHL" flask httpx --torch-backend=cu129
+/root/vllm-env/bin/python -c "import torch,vllm;assert torch.cuda.is_available();print('vllm-env OK',vllm.__version__,torch.__version__)"
+
+# ---------- 4. основной .venv (Гемма bnb + serve_scan + мерж) ----------
+say ".venv (torch cu128 + transformers/bnb/semgrep/...)"
+uv venv --python 3.12 "$ROOT/.venv"
+VIRTUAL_ENV="$ROOT/.venv" uv pip install torch --torch-backend=cu128
+VIRTUAL_ENV="$ROOT/.venv" uv pip install \
+  transformers==5.15.0 accelerate==1.14.0 bitsandbytes==0.50.0 peft==0.20.0 \
+  sentencepiece==0.2.2 protobuf==7.35.1 tree-sitter==0.26.0 \
+  flask==3.1.3 httpx==0.28.1 sentence-transformers==5.7.0 semgrep==1.79.0
+"$ROOT/.venv/bin/python" -c "import torch,transformers,bitsandbytes;assert torch.cuda.is_available();print('.venv OK',transformers.__version__)"
+
+# ---------- 5. веса ----------
+say "мерж Гончей (LoRA v312ds → Qwen-3B)"
+[ -d "$ROOT/data/models/hound-merged-v312ds" ] || HOUND_ADAPTER="$HOUND_ADAPTER" "$ROOT/.venv/bin/python" "$ROOT/tools/cascade/merge_hound.py"
+say "HF-даунлоад Гемма-12B + Мистраль-24B-AWQ (~37ГБ)"
+"$ROOT/.venv/bin/python" - <<'PY'
+from huggingface_hub import snapshot_download
+for r in ["stelterlab/Mistral-Small-24B-Instruct-2501-AWQ",
+          "yuxinlu1/gemma-4-12B-coder-fable5-composer2.5-v1"]:
+    print(">> ", r, flush=True); snapshot_download(r, ignore_patterns=["*.pth","*.gguf","original/*"])
+print(">> HF done", flush=True)
+PY
+
+# ---------- 6. подъём ----------
+say "старт каскада"
+chmod +x "$ROOT/tools/worker/start_all.sh"
+setsid nohup bash "$ROOT/tools/worker/start_all.sh" >"$ROOT/logs/launcher.log" 2>&1 </dev/null &
+echo ">>> provision завершён. Каскад поднимается в фоне (~2-3 мин). Логи: $ROOT/logs/"
+echo ">>> Проверка: for p in 8902 8903 8904 8910; do curl -sf 127.0.0.1:\$p/health && echo \" :\$p ok\"; done"
