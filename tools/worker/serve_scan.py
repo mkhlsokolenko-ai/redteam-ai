@@ -179,6 +179,18 @@ def scan():
                             "gate": "gitleaks", "confidence": "confirmed",
                             "attack_chain": f"Секрет ({s.get('rule','')}) в {s.get('file','')}:{s.get('line',0)}"})
         _ts["secrets"] = round(_t.time() - _m, 1)
+        # ПДн-детектор 152-ФЗ (аддон pdn) — детерминированно, значения МАСКИРУЮТСЯ
+        if d.get("pii"):
+            _m = _t.time()
+            try:
+                import pii as _pii
+                for p in _pii.scan_repo(tmp):
+                    findings.append({"cls": p["cls"], "file": p.get("file", ""), "line": p.get("line", 0),
+                                     "gate": "pdn", "confidence": "confirmed", "title": p.get("title", ""),
+                                     "attack_chain": p.get("attack_chain", "")})
+            except Exception as _e:
+                print(f"[pdn FAIL] {_e}", file=__import__("sys").stderr)
+            _ts["pdn"] = round(_t.time() - _m, 1)
         _ts["total"] = round(_t.time() - _t0, 1)
         return jsonify({"loc": loc, "findings": findings, "n_candidates": len(cands),
                         "mapped_judged": len(mapped_idx), "timing": _ts})

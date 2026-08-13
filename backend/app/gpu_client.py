@@ -129,10 +129,11 @@ def resolve_commit_sha(repo_url: str, github_token: str | None = None) -> str | 
     return None
 
 
-def run_scan(repo_url: str, tier: str, loc: int, github_token: str | None = None) -> dict:
-    """Запустить каскад. Возвращает {grade, findings:[...]}. Бросает ScanError при неудаче."""
+def run_scan(repo_url: str, tier: str, loc: int, github_token: str | None = None, pii: bool = False) -> dict:
+    """Запустить каскад. Возвращает {grade, findings:[...]}. Бросает ScanError при неудаче.
+    pii=True (аддон pdn) → воркер дополнительно гоняет ПДн-детектор 152-ФЗ (значения маскируются)."""
     if settings.gpu_worker_url:
-        return _run_real(repo_url, tier, loc, github_token)
+        return _run_real(repo_url, tier, loc, github_token, pii)
     return _run_mock(repo_url, tier, loc)
 
 
@@ -171,14 +172,14 @@ def _enrich(cls: str) -> dict:
             "why": "", "poc": "", "fixCode": "", "fixPrompt": ""}
 
 
-def _run_real(repo_url: str, tier: str, loc: int, github_token: str | None = None) -> dict:
+def _run_real(repo_url: str, tier: str, loc: int, github_token: str | None = None, pii: bool = False) -> dict:
     """Фаза 2: GPU-воркер (клон → Semgrep-гейт → Экзекьютер) → находки; backend обогащает по каталогу.
     Приватные github-репо клонируем с токеном пользователя. Ошибки → ScanError (понятный текст + без 500/списания)."""
     clone_url = _auth_clone_url(repo_url, github_token)
     try:
         # скан идёт в фоне (не держит HTTP юзера) → таймаут щедрый под крупные репо (60-130K строк)
         r = httpx.post(f"{settings.gpu_worker_url}/scan",
-                       json={"repo_url": clone_url, "tier": tier}, timeout=1500)
+                       json={"repo_url": clone_url, "tier": tier, "pii": pii}, timeout=1500)
     except httpx.TimeoutException as e:
         raise ScanError(f"worker timeout: {e}",
                         "Скан занял слишком долго (крупный репозиторий). Попробуйте быстрый скан или позже.")
@@ -204,17 +205,22 @@ def _run_real(repo_url: str, tier: str, loc: int, github_token: str | None = Non
     for f in data.get("findings", []):
         cls = f["cls"]
         meta = _enrich(cls)
+        is_pdn = cls.startswith("pdn_")
         # ПРЕДПОЧИТАЕМ богатый вывод Экзекьютера (attack_chain/why/poc/fix_prompt) каталогу —
-        # каталог = фолбэк только для полей, что Экзекьютер не дал.
+        # каталог = фолбэк только для полей, что Экзекьютер не дал. ПДн даёт свой title/chain.
         why = f.get("why") or meta["why"]
         poc = f.get("poc") or meta["poc"]
         fix_code = f.get("fix") or meta["fixCode"]
         fix_prompt = f.get("fix_prompt") or meta["fixPrompt"]
-        teaser = (why[:160] if why else meta["teaser"])
+        teaser = (f.get("attack_chain", "")[:200] if is_pdn else (why[:160] if why else meta["teaser"]))
         findings.append({
-            "cls": cls, "group": meta["group"], "severity": meta["severity"],
-            "confidence": f.get("confidence", "uncertain"), "title": meta["title"],
-            "tags": meta["tags"], "teaser": teaser, "file": f["file"], "line": f["line"],
+            "cls": cls,
+            "group": "ПДн (152-ФЗ)" if is_pdn else meta["group"],
+            "severity": "high" if is_pdn else meta["severity"],
+            "confidence": f.get("confidence", "uncertain"),
+            "title": f.get("title") or meta["title"],
+            "tags": (["152-ФЗ", "ПДн"] if is_pdn else meta["tags"]),
+            "teaser": teaser, "file": f["file"], "line": f["line"],
             "attack_chain": f.get("attack_chain", ""), "sink": "", "taint_path": "",
             "why": why, "poc": poc, "fixCode": fix_code,
             "fixPrompt": fix_prompt, "paywalled": True,

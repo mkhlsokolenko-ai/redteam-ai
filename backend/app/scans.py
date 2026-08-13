@@ -211,8 +211,19 @@ def _run_scan_job(scan_id: int, repo_url: str, tier: str, loc: int, github_token
         if scan is None:
             return
         user = db.get(User, scan.user_id)
+        pii = False                                     # аддон pdn → воркер гоняет ПДн-детектор 152-ФЗ
         try:
-            result = gpu_client.run_scan(repo_url, tier, loc, github_token)
+            from .models import Repo, RepoAddon
+            full = repo_url.replace("https://github.com/", "").rstrip("/")
+            full = full[:-4] if full.endswith(".git") else full
+            repo = db.scalar(select(Repo).where(Repo.user_id == scan.user_id, Repo.full_name == full))
+            if repo:
+                pii = db.scalar(select(RepoAddon).where(RepoAddon.repo_id == repo.id,
+                                                        RepoAddon.addon_id == "pdn")) is not None
+        except Exception:
+            _log.warning("[scan job %s] pdn addon check FAIL", scan_id, exc_info=True)
+        try:
+            result = gpu_client.run_scan(repo_url, tier, loc, github_token, pii=pii)
         except gpu_client.ScanError as e:
             scan.status = "failed"; scan.error = e.user_message; scan.finished_at = utcnow()
             db.commit()
