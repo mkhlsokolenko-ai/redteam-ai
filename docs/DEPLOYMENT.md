@@ -217,11 +217,23 @@ curl -s -X POST localhost:8904/executor -H 'Content-Type: application/json' -d '
 
 **Env (`backend/deploy/.env`, секреты НЕ в git):** `POSTGRES_PASSWORD`, `DATABASE_URL`, `SECRET_KEY`, `BASE_URL`, `SUPPORT_EMAIL=support@red-team.tech`, `UNIONE_API_KEY/URL/PROXY` (SOCKS через qudata), `ROBOKASSA_MERCHANT_LOGIN/PASSWORD1/PASSWORD2`, `GITHUB_CLIENT_ID/SECRET`, `YANDEX_CLIENT_ID/SECRET`, `GPU_CHAT_URL=http://worker-tunnel:8910` (бот-Мистраль; развязан с `GPU_WORKER_URL`=сканы), `GITHUB_APP_ID/WEBHOOK_SECRET/PRIVATE_KEY`(base64 PEM). `GPU_WORKER_URL` пусто = сканы mock; выставить =http://worker-tunnel:8910 → реальные сканы (лучше ПОСЛЕ arq-очереди).
 
-### GPU-бокс (qudata) — серв-стек
-venv `/root/RedTeam/.venv` (torch cu128). Процессы (tmux/setsid, PATH включает `/usr/local/bin`):
-- **serve_executor.py :8904** — Мистраль-Small-24B (EXECUTOR_BITS=4, EXECUTOR_MODE=fewshot), эндпоинты `/executor` (verdict), `/chat` (бот), `/generate`.
+### GPU-бокс — серв-стек (обновлено 2026-08-13, бокс A40 `ssh6.qudata.ai:16398`)
+
+> **Полный подъём с нуля + все фиксы: `docs/RUNBOOK-GPU-BOX.md`** (provision.sh / Dockerfile / критичные фиксы cu129·flashinfer·py3.12·eager).
+
+**MAX-ПРОВЕРЕННАЯ СВЯЗКА ПАЙПЛАЙНА** (held-out 226, замер 13.08):
+`код → [Гончая-3B ‖ классик-детектор ‖ Semgrep-Layer0(кастом-правила)] → union → Контекст → судья Мистраль-24B (exploit-framing)`.
+- Layer-0 Semgrep (3-й источник кандидатов, 1.5с) даёт полный-пайп **macro-F1 0.35→0.434**, `d5 0→0.778`, c1→0.842, c5→0.70. Флаг `bench_pipeline_full.py --layer0`.
+- Классический taint (a3/a5/b2/d2) слаб на сниппетах → закрывается **CodeQL на репо-уровне** (tier=thorough).
+- Экзекьютер в **exploit-framing** (лифт binary 0.594→0.811).
+
+Каскад-процессы (два venv: `/root/vllm-env` = vLLM cu129, `/root/RedTeam/.venv` = transformers; лаунчер `tools/worker/start_all.sh`, detached):
+- **serve_hound_vllm.py :8902** — Гончая-3B (merged v312ds, vLLM fp16, `VLLM_USE_FLASHINFER_SAMPLER=0`).
+- **serve_gemma.py :8903** — классик-детектор Гемма-12B bnb-4bit (⚠️ медленная 111с/226, батч не спасает → план свап на **Codestral-22B-AWQ**).
+- **serve_executor_vllm.py :8904** — Мистраль-Small-24B-AWQ (vLLM, **enforce_eager=True** — AWQ marlin+cudagraph крашит на cu129), эндпоинты `/executor` (Верификатор-вердикт + PoC), `/chat`, `/generate`.
 - **serve_scan.py :8910** — прод-сканер: `/scan` (полный `full_gate`: Semgrep+CodeQL+supply+isolation → Экзекьютер + gitleaks; **CodeQL только tier=thorough**), `/chat` passthrough, `/embed` (MiniLM CPU).
-- **tmux haccum** — harvest-маховик (НЕ трогать).
+
+**⚠️ ПРОД-SLA (жёстко):** весь пайп ≤**150-200с**. Узкие места: Гемма (свап→Codestral) + CodeQL ~35с/язык (ускорение: JSON-schema срезы / репо→RAG) + eager-судья. Замер end-to-end — с сайта→инстанс после прод-туннеля.
 
 **Требования на GPU-боксе:** semgrep (в venv), **CodeQL** `/opt/codeql/codeql` (2.26+), **Node.js 20** `/usr/local/bin/node` (обязателен для CodeQL TS/JS-extraction!), **gitleaks 8.18.4** `/usr/local/bin/gitleaks` (секрет-вахта), tree-sitter, sentence-transformers, `tools/semgrep-rules/*.yaml`. Правила гейтов: `tools/{codeql,supply,audit}/`.
 

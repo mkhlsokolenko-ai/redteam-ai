@@ -909,3 +909,21 @@ TODO: контент-анализ reachable, авторизованный crawl,
 
 **RPS/масштаб:** 1 воркер uvicorn (~180 RPS) → 2 (RAM делится с twenty CRM). Узкое место = сканы синхронные + Экзекьютер Mistral-24B serial. **Нужны vLLM (10-30x) + arq-очередь (в deps) + свой app-tier бокс.** vLLM — след.
 **Ops:** qudata ssh флейки → heredoc `bash -s`; setsid+PATH; секреты через stdin. OSS-стек лицензионно-чист (отсеяли AGPL-TruffleHog, non-commercial piiranha, LGPL-PyGithub; fpdf2 LGPL→WeasyPrint BSD). **arianne СНЕСЁН**, GPU=qudata Quadro RTX 8000 48ГБ. См. benchmark-truth/repo-features-roadmap/support-system (память).
+
+---
+
+## 2026-08-13 — РЕДЕПЛОЙ КАСКАДА НА A40 + БЕНЧ LAYER-0 (max-проверенная связка)
+
+**Бокс:** qudata-инстанс упал (Vast.ai) → новый **A40 46ГБ** (`ssh6.qudata.ai:16398`, драйвер CUDA 12.8). Полный каскад поднят С НУЛЯ, все 4 сервиса ✓, VRAM 36-43/46ГБ. Артефакты воспроизводимости в git (commit 32a7145): `tools/worker/{start_all,provision,docker-entrypoint}.sh` + `Dockerfile` + `docs/RUNBOOK-GPU-BOX.md`. Docker-образ на самом Vast-боксе не собрать (внутри контейнера, DinD нет) → provision.sh (bootstrap ~15-20мин) + Dockerfile для внешней сборки.
+
+**КРИТИЧНЫЕ ФИКСЫ ДЕПЛОЯ (durable, в рунбуке):** (1) база Ubuntu 26.04/py3.14 негодна → uv+**Python 3.12**; (2) драйвер CUDA 12.8, а PyPI-vLLM тянет torch **cu130** → «driver too old» → ставить **vLLM +cu129-колесо** с GitHub-релиза + `--torch-backend=cu129` (cu129=мажор 12 → minor-compat на 12.8; cu130=мажор 13 НЕ работает); (3) **flashinfer** JIT-компилит кернел → нужен nvcc (нет) → `VLLM_USE_FLASHINFER_SAMPLER=0` (детекторы greedy); (4) AWQ marlin+**cudagraph** крашит EngineCore на cu129 → **enforce_eager=True** для Экзекьютера; (5) осиротевший EngineCore держит VRAM — при рестарте бить по контейнерному PID (nvidia-smi даёт host-PID, kill не работает).
+
+**БЕНЧ held-out 226 (`tools/bench/bench_pipeline_full.py`, per-class P/R/F1 + macro-F1 + скорость):**
+- **Baseline (Гончая ‖ Гемма → Экзекьютер, БЕЗ Layer-0):** детекторы macro-F1 0.366, полный пайп macro-F1 0.35 (micro F1 0.436, P 0.541). `d5=0` (слепое пятно).
+- **+Layer-0 Semgrep (`--layer0`, кастом-правила как 3-й источник, 1.5с):** детекторы **0.448** (+0.082), полный пайп **0.434** (+0.084), micro F1 0.548, P 0.610. **d5 0→0.778**, c1 0.71→0.842, c5 0.53→0.70, d4 0.17→0.47. Подтвердил задокументированный Layer-0-скачок (AI-native macro 0.442→0.546).
+- **MAX-ПРОВЕРЕННАЯ СВЯЗКА:** `код → [Гончая ‖ классик-детектор ‖ Semgrep-Layer0] → union → Контекст → судья(exploit-framing)`. Экзекьютер УЖЕ в exploit-framing (промпт «ЭКСПЛУАТИРУЕМО если строится атака; false при guard/локально/демо» = лифт 0.594→0.811).
+- **ОСТАЛОСЬ СЛАБЫМ = классический taint** (a5_cmdi 0, a3_sqli 0.1, b2_idor 0.06, d2_ssrf 0.32) — на сниппетах НЕ лечится, нужен **CodeQL на репо-уровне**.
+
+**СКОРОСТЬ (compute-часть):** Гончая vLLM 3.8с · Гемма bnb 111с · Semgrep 1.5с · Экзекьютер eager 272с (1.4/с) = 386с/226. **Узкие места: Гемма + eager-судья.** Гемма батч НЕ ускоряется (padding/compute-bound, batch=16 медленнее 6).
+
+**ПРОД-ДИРЕКТИВЫ (юзер 13.08):** (1) **SLA весь пайп ≤150-200с** иначе не продастся; (2) **Гемма→Codestral-22B-AWQ** (vLLM/PagedAttention, Гемма для прода медленная); (3) **CodeQL-ускорение**: JSON-schema разбивка срезов ИЛИ репо→RAG→быстрые куски; (4) слой Контекста на вход судьи (Контекст 2.0). Слепой SLA/end-to-end мерить с сайта→инстанс после прод-туннеля. См. память: a40-redeploy-2026-08-13, prod-sla-and-detector-swaps, context-layer-mistral-dualrole, roadmap-2026-08-13.

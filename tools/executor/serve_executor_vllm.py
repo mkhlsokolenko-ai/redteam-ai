@@ -107,7 +107,9 @@ def load():
     _tok = AutoTokenizer.from_pretrained(MODEL)
     _llm = LLM(model=MODEL, quantization="awq", dtype="float16",
                gpu_memory_utilization=float(os.environ.get("VLLM_GPU_UTIL", "0.85")),
-               max_model_len=int(os.environ.get("VLLM_MAXLEN", "8192")))
+               max_model_len=int(os.environ.get("VLLM_MAXLEN", "8192")),
+               # AWQ marlin + cudagraph крашит EngineCore на cu129-сборке → eager (стабильно, судья важен качеством)
+               enforce_eager=os.environ.get("EXECUTOR_EAGER", "1") == "1")
     print(f">>> Экзекьютер (vLLM AWQ) загружен: {MODEL}", flush=True)
 
 
