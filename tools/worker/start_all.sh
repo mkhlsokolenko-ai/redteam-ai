@@ -35,7 +35,7 @@ wait_health http://127.0.0.1:8904/health "Экзекьютер" 200 || true
 echo "=== [3/4] Codestral классик-детектор vLLM-AWQ :8903 ==="
 cd $ROOT/tools/cascade
 GEMMA_BASE="${CLASSIC_MODEL:-TechxGenus/Codestral-22B-v0.1-AWQ}" GEMMA_QUANT=awq VLLM_EAGER=1 \
-  VLLM_GPU_UTIL=0.30 VLLM_MAXLEN=2048 setsid $VLLM serve_gemma_vllm.py --port 8903 >"$LOG/gemma.log" 2>&1 &
+  VLLM_GPU_UTIL=0.32 VLLM_MAXLEN=4096 setsid $VLLM serve_gemma_vllm.py --port 8903 >"$LOG/gemma.log" 2>&1 &
 wait_health http://127.0.0.1:8903/health "Codestral" 200 || true
 
 echo "=== [4/4] serve_scan :8910 ==="
@@ -43,8 +43,13 @@ cd $ROOT/tools/worker
 setsid $VENV serve_scan.py >"$LOG/scan.log" 2>&1 &
 wait_health http://127.0.0.1:8910/health "serve_scan" 60 || true
 
+echo "=== watchdog (автоподнятие павших сервисов + чистка сирот) ==="
+pkill -f watchdog.sh 2>/dev/null; sleep 1
+setsid nohup bash "$ROOT/tools/worker/watchdog.sh" >"$LOG/watchdog.log" 2>&1 </dev/null &
+echo "  watchdog запущен"
+
 echo "=== СТАТУС ==="
-for pv in "8902 Гончая" "8903 Гемма" "8904 Экзекьютер" "8910 serve_scan"; do
+for pv in "8902 Гончая" "8903 Codestral" "8904 Экзекьютер" "8910 serve_scan"; do
   set -- $pv; curl -sf http://127.0.0.1:$1/health >/dev/null 2>&1 && echo "  :$1 $2 ✓" || echo "  :$1 $2 ✗"
 done
 nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader
