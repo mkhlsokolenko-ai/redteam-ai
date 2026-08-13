@@ -5,6 +5,7 @@
 import concurrent.futures
 import html as _html
 import math
+import os
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, field_validator
@@ -163,7 +164,11 @@ def _finding_public(f: Finding) -> dict:
 import logging as _logging
 _log = _logging.getLogger("redteam.scans")
 
-_scan_pool = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="scan")
+# max_workers=1: сериализуем сканы (один GPU-бокс, single-thread серв-скрипты → параллельные
+# сканы контеншатся/флапают). Async-UX сохраняется (submit→running→поллинг). Durable-очередь (arq,
+# переживает рестарт + видимая позиция) — v2, задача #16.
+_SCAN_CONCURRENCY = int(os.environ.get("SCAN_CONCURRENCY", "1"))
+_scan_pool = concurrent.futures.ThreadPoolExecutor(max_workers=_SCAN_CONCURRENCY, thread_name_prefix="scan")
 
 
 def _notify_after_scan(db: DbSession, user: User, repo_url: str, scan: Scan, findings_raw: list):
