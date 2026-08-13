@@ -113,11 +113,15 @@ def _codeql(repo_dir: str) -> list[dict]:
                 if per_rule[rid] > 5:          # кап на шумное правило (напр. missing-rate-limiting), не флудим
                     continue
                 cls = rid                      # родное имя правила CodeQL как класс
-            path = c.get("path", "")
+            import urllib.parse as _up
+            path = _up.unquote(c.get("path", ""))          # SARIF отдаёт %20 → декодируем
             abspath = path if os.path.isabs(path) else os.path.join(repo_dir, path)
+            rel = os.path.relpath(abspath, repo_dir)       # ВСЕГДА относительный (не течёт /tmp/rtscan_)
+            fl = "/" + rel.replace("\\", "/")
+            if any(d in fl for d in ("/_design", "/uploads/", "/node_modules/", "/dist/", "/build/", "/data/bench/", "/vendor/")):
+                continue                                    # не код (дизайн/аплоады/бенчи)
             line = c.get("line", 0)
-            out.append({"cls": cls, "mapped": mapped, "rule": rid,
-                        "file": os.path.relpath(abspath, repo_dir) if os.path.exists(abspath) else path,
+            out.append({"cls": cls, "mapped": mapped, "rule": rid, "file": rel,
                         "line": line, "code": _read_snippet(abspath, line) or (c.get("taint_path") or ""),
                         "gate": "codeql"})
     return out
@@ -162,9 +166,24 @@ def secret_scan(repo_dir: str) -> list[dict]:
                         "--report-path", rep, "--exit-code", "0", "--no-banner"],
                        capture_output=True, timeout=300)
         if os.path.exists(rep):
-            for s in (json.load(open(rep)) or [])[:50]:
-                out.append({"cls": "secret_leak", "file": s.get("File", ""), "line": s.get("StartLine", 0),
+            # анти-шум: датасеты/бенчи/дизайн/depы — НЕ код (gitleaks флагал каждую строку *.raw.jsonl)
+            SKIP_EXT = (".jsonl", ".ndjson", ".min.js", ".map", ".lock", ".csv", ".tsv", ".parquet")
+            SKIP_DIR = ("/data/", "/node_modules/", "/_design", "/uploads/", "/dist/", "/build/",
+                        "/vendor/", "/bench/", "/fixtures/", "/__pycache__/", "/.git/")
+            from collections import Counter as _C
+            per_file = _C()
+            for s in (json.load(open(rep)) or []):
+                f = s.get("File", "")
+                fl = "/" + f.replace("\\", "/")
+                if f.lower().endswith(SKIP_EXT) or any(d in fl for d in SKIP_DIR):
+                    continue
+                per_file[f] += 1
+                if per_file[f] > 3:                        # не флудить одним файлом
+                    continue
+                out.append({"cls": "secret_leak", "file": f, "line": s.get("StartLine", 0),
                             "rule": s.get("RuleID", ""), "gate": "gitleaks", "secret": True})
+                if len(out) >= 25:
+                    break
     except Exception as e:
         print(f"[gitleaks FAIL] {e}", file=sys.stderr)
     finally:
