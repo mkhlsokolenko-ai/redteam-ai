@@ -117,6 +117,29 @@ function NewsBlock() {
   );
 }
 
+// Индикатор здоровья/нагрузки сервиса (как «высокий спрос» у такси): green/orange/red/down.
+function HealthPill() {
+  const [h, setH] = React.useState(null);
+  React.useEffect(() => {
+    let stop = false;
+    const tick = () => api.serviceLoad().then(d => { if (!stop) setH(d); }).catch(() => {});
+    tick();
+    const t = setInterval(tick, 45000);
+    return () => { stop = true; clearInterval(t); };
+  }, []);
+  const color = { green: "#27A644", orange: "#F2994A", red: "#EB5757", down: "#7A1420" }[h && h.level] || "#6B7075";
+  const short = { green: "норма", orange: "нагрузка", red: "высокая нагрузка", down: "ошибка" }[h && h.level] || "статус…";
+  return (
+    <span title={(h && h.label) || "Статус сервиса"} style={{ display: "inline-flex", alignItems: "center", gap: 7,
+      padding: "5px 10px", borderRadius: 99, border: "1px solid var(--border-1)", background: "var(--bg-2)",
+      font: "11.5px var(--font-mono)", color: "var(--text-2)", whiteSpace: "nowrap" }}>
+      <span style={{ width: 8, height: 8, borderRadius: 99, background: color, flex: "none",
+        boxShadow: `0 0 7px ${color}` }} />
+      {short}
+    </span>
+  );
+}
+
 export default function Landing({ onScan, onLogin, onSupport }) {
   const { Button, Wordmark } = UI;
   const mob = UI.useIsMobile(680);
@@ -152,11 +175,16 @@ export default function Landing({ onScan, onLogin, onSupport }) {
         borderBottom: "1px solid var(--border-1)", position: "sticky", top: 0, zIndex: 20,
         background: "rgba(8,9,10,0.86)", backdropFilter: "blur(12px)" }}>
         <Wordmark />
-        <div style={{ marginLeft: "auto", display: "flex", gap: 4, alignItems: "center" }}>
-          {!mob && [["Цены", "/pricing"], ["Методология", "/methodology"], ["О нас", "/about"], ["Правила", "/terms"]].map(([l, h]) => (
-            <a key={h} href={h} style={{ padding: "7px 12px", borderRadius: "var(--radius-m)",
-              color: "var(--text-2)", font: "400 13.5px var(--font-ui)" }}>{l}</a>
-          ))}
+        {!mob && (
+          <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+            {[["Цены", "/pricing"], ["Методология", "/methodology"], ["О нас", "/about"], ["Правила", "/terms"]].map(([l, h]) => (
+              <a key={h} href={h} style={{ padding: "7px 12px", borderRadius: "var(--radius-m)",
+                color: "var(--text-2)", font: "400 13.5px var(--font-ui)" }}>{l}</a>
+            ))}
+          </div>
+        )}
+        <div style={{ marginLeft: "auto", display: "flex", gap: 12, alignItems: "center" }}>
+          <HealthPill />
           <Button variant="ghost" size="sm" onClick={onLogin}>Войти</Button>
         </div>
       </div>

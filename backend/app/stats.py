@@ -76,3 +76,36 @@ def findings_feed(db: DbSession = Depends(get_db)):
         live.append({"cls": f.cls, "group": f.group, "severity": f.severity, "text": txt})
     feed = live + [s for s in _SAMPLE_FEED if s["cls"] not in seen]   # дополняем куратором
     return {"items": feed[:24]}
+
+
+_LOAD_CACHE = {"t": 0.0, "data": None}
+
+
+@router.get("/load")
+def service_load(db: DbSession = Depends(get_db)):
+    """Индикатор здоровья/нагрузки сервиса (лендинг, как «высокий спрос» у такси). Кэш 30с.
+    Уровни: green (штатно) · orange (повышенная) · red (высокая, скан запаздывает) · down (ошибка/недоступен)."""
+    import time as _t
+    import httpx as _hx
+    from .config import settings
+    now = _t.time()
+    if _LOAD_CACHE["data"] and now - _LOAD_CACHE["t"] < 30:
+        return _LOAD_CACHE["data"]
+    running = db.scalar(select(func.count(Scan.id)).where(Scan.status.in_(("running", "queued")))) or 0
+    worker_ok = True
+    if settings.gpu_worker_url:
+        try:
+            worker_ok = _hx.get(settings.gpu_worker_url.rstrip("/") + "/health", timeout=3).status_code == 200
+        except Exception:
+            worker_ok = False
+    if settings.gpu_worker_url and not worker_ok:
+        level, label = "down", "Сервис недоступен — чиним"
+    elif running >= 4:
+        level, label = "red", "Высокая нагрузка — скан может запоздать"
+    elif running >= 2:
+        level, label = "orange", "Повышенная нагрузка"
+    else:
+        level, label = "green", "Работает штатно"
+    data = {"level": level, "label": label, "running": int(running)}
+    _LOAD_CACHE.update(t=now, data=data)
+    return data

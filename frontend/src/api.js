@@ -80,6 +80,7 @@ export const api = {
   // публичная статистика + новости для лендинга
   stats: () => req("/stats"),
   statsFeed: () => req("/stats/feed"),
+  serviceLoad: () => req("/stats/load"),
   news: () => req("/news"),
   support: (data) => req("/support", { method: "POST", body: JSON.stringify(data) }),
   // саппорт-бот (RAG-чат)
