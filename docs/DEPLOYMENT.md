@@ -244,3 +244,13 @@ curl -s -X POST localhost:8904/executor -H 'Content-Type: application/json' -d '
 **Ops:** ssh флейки → команды через `docker exec -i redteam-worker-tunnel-1 ssh -i /tmp/k -p25202 root@ssh9.qudata.ai bash -s` (heredoc, не вложенные кавычки); serve-рестарт `setsid PATH=/usr/local/bin:$PATH .venv/bin/python -u tools/worker/serve_scan.py`.
 
 **Масштаб (TODO):** Экзекьютер serial (transformers) → **vLLM** (10-30x); сканы синхронны → **arq-очередь**; app-tier RAM делится с twenty CRM → свой бокс.
+
+### 👁 Аргус / EASM — клиентский скан внешней поверхности (14.08, MVP L1)
+
+**Флоу:** BlackBox-экран (domain → verify DNS-TXT/file → RoE consent → `Domain.authorized`) → кнопка «Запустить Аргус»/«Глубокий» → `POST /domains/{id}/blackbox` (гейт на authorized) → arq `run_blackbox_task` → `domains._run_blackbox_job` → `gpu_client.run_easm` → worker-tunnel:8910 **`serve_scan /easm`** → `easm_scan.scan_domain` → находки в `blackbox_scans`/`blackbox_findings` → `GET /domains/{id}/blackbox` (поллинг фронта).
+
+**Движок (на GPU-боксе, MIT/Apache-2):** `subfinder`→`httpx`→`nuclei` (tags exposure/misconfig/exposed-panel) + **редакция** `[REDACTED:secret:sha8]`; `deep=true` → **Amass** (ASN/netblock/активка). Бинари: `/usr/local/bin/{subfinder,httpx,nuclei,amass}` (ставятся provision.sh + Dockerfile + `nuclei -update-templates`).
+- Проверено E2E на red-team.tech: 2 хоста, 7 находок (SSH SHA-1 HMAC, missing security headers, weak CSP — все low, критичных экспозиций нет).
+- **Слои (roadmap):** L1 (готов) = классический активный EASM (commodity). L2 (moat) = AI-native: share/noindex-аудит + судья-классификатор LLM08 + доркинг. L3 = паттерны в C5-детектор Гончей. См. `docs/Red-Team-AI_Argus-EASM-Concept.md` + DEVLOG #25.
+- **Enterprise:** вынести Аргус в отдельный контур (не на air-gapped-ядре) — суверенность.
+- **Прайс (предложен):** первый срез бесплатно · разовый 490₽/домен · подписка Базовый L1 1490 / AI-native L2 3900 / Глубокий +2000 ₽/мес/домен (per-domain аддон, recurring-charger).
