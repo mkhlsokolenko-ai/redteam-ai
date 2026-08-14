@@ -115,27 +115,41 @@ def _ainative_audit(host_urls: list) -> list:
     return out
 
 
-# L2b — доркинг: искать в поисковом индексе УЖЕ утёкшее про домен (share-ссылки, AI-чаты, секреты)
+# L2b — доркинг: искать в поисковом индексе УЖЕ утёкшее про домен (share-ссылки, AI-чаты, секреты).
+# Мульти-провайдер: Serper.dev / Brave / Google CSE — что задано в env, то и используется.
+_SERPER_KEY = os.environ.get("SERPER_KEY", "")
+_BRAVE_KEY = os.environ.get("BRAVE_KEY", "")
 _CSE_KEY = os.environ.get("GOOGLE_CSE_KEY", "")
 _CSE_CX = os.environ.get("GOOGLE_CSE_CX", "")
+_DORK_ON = bool(_SERPER_KEY or _BRAVE_KEY or (_CSE_KEY and _CSE_CX))
 
 
 def _dork(query: str, num: int = 5) -> list:
-    if not _CSE_KEY or not _CSE_CX:
-        return []
     try:
         import httpx as _hx
-        r = _hx.get("https://www.googleapis.com/customsearch/v1",
-                    params={"key": _CSE_KEY, "cx": _CSE_CX, "q": query, "num": num}, timeout=15)
-        return [{"link": i.get("link", ""), "title": i.get("title", ""), "snippet": i.get("snippet", "")}
-                for i in (r.json().get("items") or [])]
+        if _SERPER_KEY:                                    # Serper.dev — проще всего (1 POST, Google-выдача)
+            r = _hx.post("https://google.serper.dev/search", json={"q": query, "num": num},
+                         headers={"X-API-KEY": _SERPER_KEY, "Content-Type": "application/json"}, timeout=15)
+            return [{"link": i.get("link", ""), "title": i.get("title", ""), "snippet": i.get("snippet", "")}
+                    for i in (r.json().get("organic") or [])]
+        if _BRAVE_KEY:                                     # Brave Search API
+            r = _hx.get("https://api.search.brave.com/res/v1/web/search", params={"q": query, "count": num},
+                        headers={"X-Subscription-Token": _BRAVE_KEY, "Accept": "application/json"}, timeout=15)
+            return [{"link": i.get("url", ""), "title": i.get("title", ""), "snippet": i.get("description", "")}
+                    for i in ((r.json().get("web") or {}).get("results") or [])]
+        if _CSE_KEY and _CSE_CX:                           # Google Custom Search JSON
+            r = _hx.get("https://www.googleapis.com/customsearch/v1",
+                        params={"key": _CSE_KEY, "cx": _CSE_CX, "q": query, "num": num}, timeout=15)
+            return [{"link": i.get("link", ""), "title": i.get("title", ""), "snippet": i.get("snippet", "")}
+                    for i in (r.json().get("items") or [])]
     except Exception:
-        return []
+        pass
+    return []
 
 
 def _dork_audit(domain: str) -> list:
     """L2b: доркинг индексир. утечек про домен → L2c-судья классифицирует чувствительность (LLM08)."""
-    if not _CSE_KEY:
+    if not _DORK_ON:
         return []
     queries = [
         f"site:{domain} inurl:share OR inurl:/c/ OR inurl:/p/",
