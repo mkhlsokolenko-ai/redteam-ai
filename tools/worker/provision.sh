@@ -44,6 +44,12 @@ apt-get install -y -qq git-lfs build-essential curl unzip nodejs npm ca-certific
 git lfs install || true
 say "gitleaks 8.18.4"
 curl -sL "$GITLEAKS_URL" -o /tmp/gl.tgz && tar xzf /tmp/gl.tgz -C /tmp gitleaks && install -m755 /tmp/gitleaks /usr/local/bin/gitleaks
+say "👁 Аргус/EASM: nuclei + httpx + subfinder (ProjectDiscovery, MIT)"
+pd_dl(){ curl -sL "$1" -o /tmp/pd.zip && unzip -oq /tmp/pd.zip "$2" -d /usr/local/bin/ && chmod +x /usr/local/bin/"$2" && rm -f /tmp/pd.zip; }
+[ -x /usr/local/bin/nuclei ]    || pd_dl "https://github.com/projectdiscovery/nuclei/releases/download/v3.3.7/nuclei_3.3.7_linux_amd64.zip" nuclei
+[ -x /usr/local/bin/httpx ]     || pd_dl "https://github.com/projectdiscovery/httpx/releases/download/v1.6.9/httpx_1.6.9_linux_amd64.zip" httpx
+[ -x /usr/local/bin/subfinder ] || pd_dl "https://github.com/projectdiscovery/subfinder/releases/download/v2.6.8/subfinder_2.6.8_linux_amd64.zip" subfinder
+/usr/local/bin/nuclei -update-templates -silent 2>/dev/null || true
 say "CodeQL bundle"
 [ -x /opt/codeql/codeql ] || { curl -sL "$CODEQL_URL" -o /tmp/cql.tgz && tar xzf /tmp/cql.tgz -C /opt; }
 /opt/codeql/codeql version | head -1

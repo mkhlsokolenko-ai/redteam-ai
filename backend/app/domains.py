@@ -13,9 +13,13 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
+import logging as _logging
+
 from .auth import current_user
 from .db import get_db
-from .models import Domain, User, utcnow
+from .models import BlackboxFinding, BlackboxScan, Domain, User, utcnow
+
+_log = _logging.getLogger("redteam.argus")
 
 router = APIRouter(prefix="/domains", tags=["domains"])
 
@@ -138,3 +142,93 @@ def list_domains(db: DbSession = Depends(get_db), user: User = Depends(current_u
     ds = db.scalars(select(Domain).where(Domain.user_id == user.id).order_by(Domain.id.desc())).all()
     return [{"id": d.id, "domain": d.domain, "method": d.method, "status": d.status,
              "authorized": d.authorized, "rdap_registrant": d.rdap_registrant} for d in ds]
+
+
+# ── 👁 Аргус / EASM — скан внешней поверхности авторизованного домена ─────────────
+def _run_blackbox_job(scan_id: int):
+    """Исполняется arq-воркером: GPU-воркер (subfinder→httpx→nuclei) → сохранить находки. RoE уже проверен."""
+    from . import gpu_client
+    from .db import SessionLocal
+    db = SessionLocal()
+    try:
+        sc = db.get(BlackboxScan, scan_id)
+        if not sc:
+            return
+        sc.status = "running"
+        db.commit()
+        try:
+            res = gpu_client.run_easm(sc.domain, deep=sc.deep)
+        except Exception as e:
+            sc.status = "failed"; sc.error = str(e)[:500]; sc.finished_at = utcnow(); db.commit()
+            _log.warning("[argus] scan %s FAIL: %s", scan_id, e)
+            return
+        for f in (res.get("findings") or []):
+            db.add(BlackboxFinding(scan_id=scan_id, kind=(f.get("kind") or "")[:96],
+                                   severity=(f.get("severity") or "low")[:8], title=(f.get("title") or "")[:256],
+                                   url=(f.get("url") or "")[:512], evidence=(f.get("evidence") or "")[:2000],
+                                   tags=f.get("tags") or []))
+        sc.n_hosts = res.get("n_hosts", 0)
+        sc.n_findings = len(res.get("findings") or [])
+        sc.status = "done"; sc.finished_at = utcnow()
+        db.commit()
+        _log.info("[argus] scan %s готово: hosts=%s findings=%s", scan_id, sc.n_hosts, sc.n_findings)
+    finally:
+        db.close()
+
+
+def _enqueue_blackbox(scan_id: int):
+    """arq-очередь (durable), фолбэк — фоновый поток."""
+    try:
+        import asyncio
+        from arq import create_pool
+        from arq.connections import RedisSettings
+        from .config import settings as _s
+        async def _q():
+            pool = await create_pool(RedisSettings.from_dsn(_s.redis_url or "redis://redis:6379/0"))
+            await pool.enqueue_job("run_blackbox_task", scan_id)
+            await pool.close()
+        asyncio.run(_q())
+    except Exception:
+        _log.warning("[argus] arq недоступен, фолбэк-поток", exc_info=True)
+        import threading
+        threading.Thread(target=_run_blackbox_job, args=(scan_id,), daemon=True).start()
+
+
+class EasmStart(BaseModel):
+    deep: bool = False
+
+
+@router.post("/{domain_id}/blackbox")
+def start_blackbox(domain_id: int, body: EasmStart, db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+    d = db.get(Domain, domain_id)
+    if not d or d.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Домен не найден")
+    if not d.authorized:
+        raise HTTPException(status_code=403, detail="Домен не авторизован — подтвердите владение и RoE-согласие")
+    running = db.scalar(select(BlackboxScan).where(BlackboxScan.domain_id == domain_id,
+                                                   BlackboxScan.status.in_(("queued", "running"))))
+    if running:
+        return {"scan_id": running.id, "status": running.status, "already": True}
+    sc = BlackboxScan(user_id=user.id, domain_id=domain_id, domain=d.domain, deep=bool(body.deep), status="queued")
+    db.add(sc); db.commit()
+    _enqueue_blackbox(sc.id)
+    return {"scan_id": sc.id, "status": "queued"}
+
+
+@router.get("/{domain_id}/blackbox")
+def blackbox_results(domain_id: int, db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+    d = db.get(Domain, domain_id)
+    if not d or d.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Домен не найден")
+    sc = db.scalar(select(BlackboxScan).where(BlackboxScan.domain_id == domain_id).order_by(BlackboxScan.id.desc()))
+    if not sc:
+        return {"scan": None, "findings": []}
+    fs = db.scalars(select(BlackboxFinding).where(BlackboxFinding.scan_id == sc.id)).all()
+    order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    fs = sorted(fs, key=lambda f: order.get(f.severity, 4))
+    return {"scan": {"id": sc.id, "status": sc.status, "domain": sc.domain, "deep": sc.deep,
+                     "n_hosts": sc.n_hosts, "n_findings": sc.n_findings, "error": sc.error,
+                     "created_at": sc.created_at.isoformat() if sc.created_at else None,
+                     "finished_at": sc.finished_at.isoformat() if sc.finished_at else None},
+            "findings": [{"kind": f.kind, "severity": f.severity, "title": f.title, "url": f.url,
+                          "evidence": f.evidence, "tags": f.tags} for f in fs]}

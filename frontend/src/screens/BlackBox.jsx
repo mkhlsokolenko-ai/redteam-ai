@@ -55,8 +55,34 @@ export default function BlackBox({ onHome, onBilling, user, go }) {
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState("");
   const [agree, setAgree] = React.useState(false);
+  const [bb, setBb] = React.useState(null);            // {scan, findings}
+  const [bbBusy, setBbBusy] = React.useState(false);
 
   const at = { domain: 0, verify: 1, consent: 2, done: 3 }[step];
+
+  const loadBB = React.useCallback(async (id) => {
+    try { const r = await api.blackboxResults(id); setBb(r); return r; } catch { return null; }
+  }, []);
+  const startBB = async (deep = false) => {
+    setErr(""); setBbBusy(true);
+    try { await api.startBlackbox(info.id, deep); UI.toast("👁 Аргус запущен — сканирую внешнюю поверхность…", "info"); }
+    catch (e) { setErr(e.message || "Ошибка запуска"); UI.toast(e.message || "Ошибка", "err"); }
+    finally { setBbBusy(false); }
+  };
+  React.useEffect(() => {
+    if (step !== "done" || !info) return;
+    let stop = false, t;
+    const tick = async () => {
+      const r = await loadBB(info.id);
+      const st = r && r.scan && r.scan.status;
+      if (!stop && (st === "queued" || st === "running")) t = setTimeout(tick, 4000);
+    };
+    tick();
+    return () => { stop = true; clearTimeout(t); };
+  }, [step, info, loadBB, bbBusy]);
+
+  const sevColor = s => ({ critical: "var(--sev-critical)", high: "var(--sev-high)",
+    medium: "var(--sev-medium, #D4B106)", low: "var(--text-3)" }[s] || "var(--text-3)");
 
   const addDomain = async () => {
     const d = val.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
@@ -207,11 +233,38 @@ export default function BlackBox({ onHome, onBilling, user, go }) {
                 ))}
               </div>
             </Card>
-            <div style={{ marginTop: 18, padding: "14px 16px", border: "1px solid var(--border-1)",
-              borderRadius: "var(--radius-m)", background: "var(--bg-2)", font: "13px/1.6 var(--font-ui)", color: "var(--text-2)" }}>
-              Активный black-box-прогон подключаем — тариф 3 ₽ за эндпоинт (мин 300 ₽). Домен уже авторизован:
-              как только запустим, скан пойдёт без повторного подтверждения (авторизация действует 90 дней).
-            </div>
+            <Card pad={20} style={{ marginTop: 14 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: (bb && bb.scan) ? 14 : 0, flexWrap: "wrap" }}>
+                <Caps style={{ flex: 1 }}>👁 Аргус — скан внешней поверхности</Caps>
+                {(!bb || !bb.scan || bb.scan.status === "done" || bb.scan.status === "failed") ? (
+                  <>
+                    <Button onClick={() => startBB(false)} disabled={bbBusy}>{bbBusy ? "…" : (bb && bb.scan ? "Пересканировать" : "Запустить Аргус")}</Button>
+                    <Button variant="secondary" onClick={() => startBB(true)} disabled={bbBusy} title="Amass: активный перебор сабдоменов + ASN/netblock — дольше, глубже">Глубокий</Button>
+                  </>
+                ) : (
+                  <span style={{ font: "13px var(--font-mono)", color: "var(--accent)" }}>
+                    ⟳ {bb.scan.status === "queued" ? "в очереди…" : "сканирую…"}</span>
+                )}
+              </div>
+              {bb && bb.scan && bb.scan.status === "failed" ? (
+                <div style={{ color: "var(--sev-critical)", font: "13px var(--font-ui)" }}>Ошибка: {bb.scan.error || "скан не удался"}</div>
+              ) : null}
+              {bb && bb.scan && bb.scan.status === "done" ? (
+                <div>
+                  <div style={{ font: "12px var(--font-mono)", color: "var(--text-3)", marginBottom: 10 }}>
+                    хостов: {bb.scan.n_hosts} · находок: {bb.scan.n_findings} · {bb.scan.deep ? "глубокий (Amass)" : "быстрый"}</div>
+                  {bb.findings.length ? bb.findings.map((f, i) => (
+                    <div key={i} style={{ display: "flex", gap: 10, padding: "8px 0", borderTop: i ? "1px solid var(--border-1)" : "none", alignItems: "baseline" }}>
+                      <span style={{ width: 62, flex: "none", font: "10px var(--font-mono)", textTransform: "uppercase", color: sevColor(f.severity) }}>{f.severity}</span>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ font: "13px var(--font-ui)", color: "var(--text-1)" }}>{f.title || f.kind}</div>
+                        <div style={{ font: "11.5px var(--font-mono)", color: "var(--text-3)", wordBreak: "break-all" }}>{f.url}{f.evidence ? " · " + f.evidence : ""}</div>
+                      </div>
+                    </div>
+                  )) : <div style={{ color: "var(--confirm)", font: "13px var(--font-ui)" }}>✓ Внешних экспозиций не найдено.</div>}
+                </div>
+              ) : null}
+            </Card>
             <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
               <Button onClick={() => go && go("repos")}>К репозиториям</Button>
               <Button variant="secondary" onClick={() => (onHome ? onHome() : go && go("account"))}>В кабинет</Button>

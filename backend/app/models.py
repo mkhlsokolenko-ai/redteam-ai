@@ -306,3 +306,33 @@ class Finding(Base):
     status_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     scan: Mapped["Scan"] = relationship(back_populates="findings")
+
+
+class BlackboxScan(Base):
+    """👁 Аргус/EASM — скан внешней поверхности авторизованного домена (subfinder→httpx→nuclei)."""
+    __tablename__ = "blackbox_scans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id"), index=True)
+    domain: Mapped[str] = mapped_column(String(253))
+    deep: Mapped[bool] = mapped_column(Boolean, default=False)             # Amass глубокий discovery
+    status: Mapped[str] = mapped_column(String(16), default="queued")     # queued|running|done|failed
+    error: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    n_hosts: Mapped[int] = mapped_column(Integer, default=0)
+    n_findings: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class BlackboxFinding(Base):
+    """Находка EASM-скана (экспозиция/мисконфиг/утечка), evidence уже отредактирован ([REDACTED])."""
+    __tablename__ = "blackbox_findings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scan_id: Mapped[int] = mapped_column(ForeignKey("blackbox_scans.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(96))                         # nuclei template-id
+    severity: Mapped[str] = mapped_column(String(8))                     # low|medium|high|critical
+    title: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    evidence: Mapped[str | None] = mapped_column(Text, nullable=True)     # редактированный
+    tags: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

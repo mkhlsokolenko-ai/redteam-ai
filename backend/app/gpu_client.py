@@ -173,6 +173,18 @@ def _enrich(cls: str) -> dict:
             "why": "", "poc": "", "fixCode": "", "fixPrompt": ""}
 
 
+def run_easm(domain: str, deep: bool = False) -> dict:
+    """👁 Аргус/EASM — скан внешней поверхности домена через GPU-воркер (subfinder→httpx→nuclei)."""
+    if not settings.gpu_worker_url:
+        return {"domain": domain, "hosts": [], "findings": [], "error": "worker not configured"}
+    try:
+        r = httpx.post(f"{settings.gpu_worker_url}/easm", json={"domain": domain, "deep": deep}, timeout=900)
+        r.raise_for_status()
+        return r.json()
+    except httpx.HTTPError as e:
+        raise ScanError(f"easm worker error: {e}", "Аргус временно недоступен — попробуйте позже.")
+
+
 def _run_real(repo_url: str, tier: str, loc: int, github_token: str | None = None,
               pii: bool = False, secrets: bool = False) -> dict:
     """Фаза 2: GPU-воркер (клон → Semgrep-гейт → Экзекьютер) → находки; backend обогащает по каталогу.

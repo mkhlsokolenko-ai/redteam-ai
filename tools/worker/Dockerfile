@@ -25,6 +25,13 @@ RUN apt-get update -qq && apt-get install -y -qq \
 # gitleaks + CodeQL
 RUN curl -sL https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz -o /tmp/gl.tgz \
     && tar xzf /tmp/gl.tgz -C /tmp gitleaks && install -m755 /tmp/gitleaks /usr/local/bin/gitleaks && rm /tmp/gl.tgz
+# 👁 Аргус/EASM: nuclei + httpx + subfinder (ProjectDiscovery, MIT) + шаблоны
+RUN for t in "nuclei/releases/download/v3.3.7/nuclei_3.3.7_linux_amd64.zip:nuclei" \
+             "httpx/releases/download/v1.6.9/httpx_1.6.9_linux_amd64.zip:httpx" \
+             "subfinder/releases/download/v2.6.8/subfinder_2.6.8_linux_amd64.zip:subfinder"; do \
+      url="https://github.com/projectdiscovery/${t%%:*}"; bin="${t##*:}"; \
+      curl -sL "$url" -o /tmp/pd.zip && unzip -oq /tmp/pd.zip "$bin" -d /usr/local/bin/ && chmod +x /usr/local/bin/"$bin" && rm /tmp/pd.zip; \
+    done && nuclei -update-templates -silent || true
 RUN curl -sL https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.20.3/codeql-bundle-linux64.tar.gz -o /tmp/cql.tgz \
     && tar xzf /tmp/cql.tgz -C /opt && rm /tmp/cql.tgz
 

@@ -40,6 +40,14 @@ def _cleanup_stuck_scans():
         _log.warning("[arq] cleanup stuck scans FAIL", exc_info=True)
 
 
+async def run_blackbox_task(ctx, scan_id: int):
+    """arq-задача: 👁 Аргус/EASM-скан внешней поверхности (в threadpool — не блокирует event-loop)."""
+    from .domains import _run_blackbox_job
+    _log.info("[arq] blackbox %s старт", scan_id)
+    await asyncio.get_event_loop().run_in_executor(None, _run_blackbox_job, scan_id)
+    _log.info("[arq] blackbox %s готово", scan_id)
+
+
 async def charge_addons_task(ctx):
     """Крон: помесячное списание за активные аддоны (period=mo) с наступившим next_charge_at."""
     from .repos import charge_due_addons
@@ -54,7 +62,7 @@ async def _startup(ctx):
 
 
 class WorkerSettings:
-    functions = [run_scan_task]
+    functions = [run_scan_task, run_blackbox_task]
     cron_jobs = [cron(charge_addons_task, hour=3, minute=17)]   # раз в сутки 03:17 — помесячный ре-чардж аддонов
     on_startup = _startup
     max_jobs = 1                                   # один скан за раз (один GPU-бокс, single-thread серв)

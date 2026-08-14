@@ -160,6 +160,21 @@ def _harvest_seed(cls, code, repo, file, line):
         pass
 
 
+@app.post("/easm")
+def easm():
+    """👁 Аргус/EASM — скан внешней поверхности авторизованного домена (RoE-гейт на backend).
+    subfinder→httpx→nuclei с редакцией. deep=true → Amass глубокий discovery."""
+    d = request.get_json(force=True) or {}
+    domain = (d.get("domain") or "").strip()
+    if not domain:
+        return jsonify({"error": "domain required"}), 422
+    try:
+        import easm_scan
+        return jsonify(easm_scan.scan_domain(domain, deep=bool(d.get("deep"))))
+    except Exception as e:
+        return jsonify({"error": f"easm failed: {e}", "domain": domain, "hosts": [], "findings": []}), 500
+
+
 @app.post("/scan")
 def scan():
     d = request.get_json(force=True) or {}
