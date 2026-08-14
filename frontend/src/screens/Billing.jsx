@@ -1,4 +1,4 @@
-// S8 — Баланс и оплата: пополнение (ЮKassa СБП/карта) + история операций.
+// S8 — Баланс и оплата: пополнение (Робокасса СБП/карта, своя сумма) + история операций.
 import React from "react";
 import { UI } from "../ui.jsx";
 import { api } from "../api.js";
@@ -18,6 +18,7 @@ export default function Billing({ onHome, user, go }) {
 
   const topup = async () => {
     setErr("");
+    if (!amount || amount < 5000) { setErr("Минимальная сумма пополнения — 50 ₽"); UI.toast("Минимум 50 ₽", "err"); return; }
     try { const r = await api.topup(amount); UI.toast("Переходим к оплате…", "info"); window.location = r.confirmation_url; }
     catch (e) { const m = e.status === 503 ? "Оплата подключается — скоро" : (e.message || "Ошибка оплаты"); setErr(m); UI.toast(m, "err"); }
   };
@@ -45,11 +46,17 @@ export default function Billing({ onHome, user, go }) {
                 background: amount === a ? "var(--accent-bg)" : "var(--bg-2)",
                 color: amount === a ? "var(--accent)" : "var(--text-1)" }}>{rub(a)}</button>
             ))}
+            <input type="number" min="50" step="10" placeholder="Своя сумма, ₽" inputMode="numeric"
+              value={amount ? Math.round(amount / 100) : ""}
+              onChange={e => { const v = parseFloat(e.target.value); setAmount(v > 0 ? Math.round(v * 100) : 0); }}
+              style={{ width: 140, height: 42, padding: "0 12px", borderRadius: "var(--radius-m)",
+                border: "1px solid var(--border-2)", background: "var(--bg-2)", color: "var(--text-1)",
+                font: "510 15px var(--font-mono)", outline: "none" }} />
             <Button style={{ marginLeft: "auto", height: 42 }} onClick={topup}>Пополнить · СБП/карта</Button>
           </div>
           {err ? <div style={{ color: "var(--accent)", font: "13px var(--font-ui)", marginTop: 10 }}>{err}</div> : null}
           <div style={{ font: "12px var(--font-ui)", color: "var(--text-3)", marginTop: 10 }}>
-            Оплата через ЮKassa (СБП, карта, Т-Pay). Чек НПД придёт на почту. Возврат остатка — по запросу.</div>
+            Оплата через Робокассу (СБП, карта). Чек НПД придёт на почту. Возврат остатка — по запросу.</div>
         </Card>
 
         <Card pad={24}>

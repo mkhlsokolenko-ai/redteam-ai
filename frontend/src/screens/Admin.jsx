@@ -167,6 +167,11 @@ export default function Admin({ user, go }) {
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 18 }}>
           <h2 style={{ font: "510 24px var(--font-ui)", margin: 0, flex: 1 }}>Админ-дашборд</h2>
+          <a href="/grafana/" target="_blank" rel="noopener"
+             title="Prometheus + Grafana: система, GPU, пайплайн"
+             style={{ font: "510 13px var(--font-ui)", color: "var(--accent)", textDecoration: "none",
+               border: "1px solid var(--accent-border)", background: "var(--accent-bg)",
+               borderRadius: "var(--radius-m)", padding: "7px 14px", whiteSpace: "nowrap" }}>📊 Grafana ↗</a>
           {[["metrics", "Метрики"], ["costs", "Затраты"], ["refunds", "Возвраты"], ["users", "Юзеры"], ["news", "Новости"], ["support", "Поддержка"], ["admins", "Админы"]].map(([k, l]) =>
             <UI.Chip key={k} active={tab === k} onClick={() => setTab(k)}>{l}</UI.Chip>)}
         </div>
