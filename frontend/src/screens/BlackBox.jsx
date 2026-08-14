@@ -57,8 +57,18 @@ export default function BlackBox({ onHome, onBilling, user, go }) {
   const [agree, setAgree] = React.useState(false);
   const [bb, setBb] = React.useState(null);            // {scan, findings}
   const [bbBusy, setBbBusy] = React.useState(false);
+  const [myDomains, setMyDomains] = React.useState([]);
 
   const at = { domain: 0, verify: 1, consent: 2, done: 3 }[step];
+
+  const loadDomains = React.useCallback(async () => {
+    try { setMyDomains(await api.listDomains()); } catch {}
+  }, []);
+  React.useEffect(() => { loadDomains(); }, [loadDomains]);
+  const openDomain = (d) => {
+    setErr(""); setBb(null); setInfo({ id: d.id, domain: d.domain });
+    setStep(d.authorized ? "done" : (d.status === "verified" ? "consent" : "verify"));
+  };
 
   const loadBB = React.useCallback(async (id) => {
     try { const r = await api.blackboxResults(id); setBb(r); return r; } catch { return null; }
@@ -134,6 +144,7 @@ export default function BlackBox({ onHome, onBilling, user, go }) {
         <Stepper at={at} />
 
         {step === "domain" ? (
+          <>
           <Card pad={24} style={{ marginTop: 18 }}>
             <Caps style={{ marginBottom: 12 }}>Домен цели</Caps>
             <div style={{ display: "flex", gap: 10 }}>
@@ -150,6 +161,22 @@ export default function BlackBox({ onHome, onBilling, user, go }) {
             </div>
             {err ? <div style={{ color: "var(--sev-critical)", font: "13px var(--font-ui)", marginTop: 10 }}>{err}</div> : null}
           </Card>
+          {myDomains.length ? (
+            <Card pad={20} style={{ marginTop: 14 }}>
+              <Caps style={{ marginBottom: 10 }}>Мои домены</Caps>
+              {myDomains.map((d, i) => (
+                <div key={d.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0",
+                  borderTop: i ? "1px solid var(--border-1)" : "none" }}>
+                  <span style={{ flex: 1, font: "13.5px var(--font-mono)", color: "var(--text-1)", overflow: "hidden", textOverflow: "ellipsis" }}>{d.domain}</span>
+                  <span style={{ font: "11.5px var(--font-mono)", flex: "none",
+                    color: d.authorized ? "var(--confirm)" : "var(--text-3)" }}>
+                    {d.authorized ? "авторизован" : (d.status === "verified" ? "нужно согласие" : "не подтверждён")}</span>
+                  <Button variant="secondary" onClick={() => openDomain(d)}>{d.authorized ? "Отчёт Аргуса →" : "Продолжить"}</Button>
+                </div>
+              ))}
+            </Card>
+          ) : null}
+          </>
         ) : null}
 
         {step === "verify" && info ? (
