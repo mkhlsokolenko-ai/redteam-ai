@@ -115,6 +115,49 @@ def _ainative_audit(host_urls: list) -> list:
     return out
 
 
+# L2b — доркинг: искать в поисковом индексе УЖЕ утёкшее про домен (share-ссылки, AI-чаты, секреты)
+_CSE_KEY = os.environ.get("GOOGLE_CSE_KEY", "")
+_CSE_CX = os.environ.get("GOOGLE_CSE_CX", "")
+
+
+def _dork(query: str, num: int = 5) -> list:
+    if not _CSE_KEY or not _CSE_CX:
+        return []
+    try:
+        import httpx as _hx
+        r = _hx.get("https://www.googleapis.com/customsearch/v1",
+                    params={"key": _CSE_KEY, "cx": _CSE_CX, "q": query, "num": num}, timeout=15)
+        return [{"link": i.get("link", ""), "title": i.get("title", ""), "snippet": i.get("snippet", "")}
+                for i in (r.json().get("items") or [])]
+    except Exception:
+        return []
+
+
+def _dork_audit(domain: str) -> list:
+    """L2b: доркинг индексир. утечек про домен → L2c-судья классифицирует чувствительность (LLM08)."""
+    if not _CSE_KEY:
+        return []
+    queries = [
+        f"site:{domain} inurl:share OR inurl:/c/ OR inurl:/p/",
+        f'"{domain}" (inurl:chatgpt.com/share OR inurl:poe.com OR inurl:claude.ai OR inurl:/share/)',
+        f'"{domain}" (site:pastebin.com OR site:gist.github.com OR site:jsfiddle.net) (api_key OR secret OR token OR password)',
+    ]
+    out, seen = [], set()
+    for q in queries:
+        for hit in _dork(q, num=5):
+            link = hit.get("link", "")
+            if not link or link in seen:
+                continue
+            seen.add(link)
+            v = _classify(link, (hit.get("title", "") + " " + hit.get("snippet", ""))[:2000])
+            if v.get("sensitive"):
+                out.append({"kind": "llm08_indexed_leak", "severity": v.get("severity", "medium"),
+                            "title": "Индексированная утечка про домен в поиске (OWASP LLM08)",
+                            "url": link, "evidence": _redact(v.get("reason") or hit.get("snippet", "")),
+                            "tags": ["LLM08", "ai-native", "dork"] + ([v.get("kind")] if v.get("kind") not in (None, "none") else [])})
+    return out
+
+
 def _sev_map(nuclei_sev: str) -> str:
     return {"critical": "critical", "high": "high", "medium": "medium",
             "low": "low", "info": "low", "unknown": "low"}.get((nuclei_sev or "").lower(), "low")
@@ -219,6 +262,12 @@ def scan_domain(domain: str, deep: bool = False) -> dict:
     # L2a — AI-native: аудит share/публичных роутов на noindex (OWASP LLM08, наш moat)
     try:
         findings += _ainative_audit(live_urls)
+    except Exception:
+        pass
+
+    # L2b — доркинг: уже индексированные утечки про домен (share-ссылки/AI-чаты/секреты) → судья
+    try:
+        findings += _dork_audit(domain)
     except Exception:
         pass
 
