@@ -84,6 +84,8 @@ export const api = {
   // админка
   adminMetrics: () => req("/admin/metrics"),
   adminUsers: () => req("/admin/users"),
+  deleteUser: (id) => req(`/admin/users/${id}`, { method: "DELETE" }),
+  adminCohorts: () => req("/admin/cohorts"),
   adminNews: () => req("/admin/news"),
   createNews: (n) => req("/admin/news", { method: "POST", body: JSON.stringify(n) }),
   updateNews: (id, n) => req(`/admin/news/${id}`, { method: "PATCH", body: JSON.stringify(n) }),

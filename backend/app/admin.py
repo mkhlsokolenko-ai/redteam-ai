@@ -241,6 +241,76 @@ def list_users(db: DbSession = Depends(get_db)):
              "is_admin": settings.is_admin(u.email) or u.role == "admin"} for u in rows]
 
 
+@router.delete("/users/{user_id}")
+def delete_user(user_id: int, sess: Session = Depends(require_admin), db: DbSession = Depends(get_db)):
+    """Удалить юзера и ВСЕ его данные (чистка мёртвых душ). Каскад вручную (FK-safe order). Админа удалить нельзя."""
+    from sqlalchemy import delete as sa_delete
+    from .models import (BillingLedger, ChatMessage, Domain, Finding, FindingHistory,
+                         MagicToken, Payment, RepoAddon, Refund, Scan)
+    u = db.get(User, user_id)
+    if not u:
+        raise HTTPException(status_code=404, detail="Юзер не найден")
+    if settings.is_admin(u.email) or u.role == "admin":
+        raise HTTPException(status_code=403, detail="Нельзя удалить админа — снимите права сначала")
+    scan_ids = [r for r in db.scalars(select(Scan.id).where(Scan.user_id == user_id)).all()]
+    repo_ids = [r for r in db.scalars(select(Repo.id).where(Repo.user_id == user_id)).all()]
+    if scan_ids:
+        db.execute(sa_delete(Finding).where(Finding.scan_id.in_(scan_ids)))
+    if repo_ids:
+        db.execute(sa_delete(RepoAddon).where(RepoAddon.repo_id.in_(repo_ids)))
+    for Model in (FindingHistory, Scan, Repo, BillingLedger, Payment, Refund, Domain, Session, MagicToken, ChatMessage):
+        db.execute(sa_delete(Model).where(Model.user_id == user_id))
+    email = u.email
+    db.delete(u)
+    db.commit()
+    return {"ok": True, "deleted": email, "scans": len(scan_ids), "repos": len(repo_ids)}
+
+
+@router.get("/cohorts")
+def cohorts(db: DbSession = Depends(get_db)):
+    """Engagement: DAU/WAU/MAU + retention по когортам регистрации (неделя) + 30д-churn.
+    Сигнал активности = логин-сессии ∪ сканы (иначе «мёртвая душа» без активности не отличима)."""
+    from collections import defaultdict
+    from datetime import timedelta
+    from .models import utcnow
+    now = utcnow()
+    ev = []                                      # (user_id, ts) события активности
+    ev += db.execute(select(Session.user_id, Session.created_at)).all()
+    ev += db.execute(select(Scan.user_id, Scan.created_at)).all()
+    ev = [(uid, ts) for uid, ts in ev if uid and ts]
+
+    def active_within(days):
+        cut = now - timedelta(days=days)
+        return len({uid for uid, ts in ev if ts >= cut})
+
+    acts = defaultdict(set)
+    for uid, ts in ev:
+        acts[uid].add(ts.date())
+
+    coh = defaultdict(list)
+    for u in db.scalars(select(User)).all():
+        if u.created_at:
+            coh[u.created_at.strftime("%G-нед%V")].append(u)
+    cohort_rows = []
+    for wk in sorted(coh):
+        members = coh[wk]
+        size = len(members)
+        ret = []
+        for w in range(4):                       # retention недель 0..3 с момента регистрации
+            hit = sum(1 for u in members
+                      if any((u.created_at.date() + timedelta(days=7 * w)) <= d
+                             < (u.created_at.date() + timedelta(days=7 * (w + 1)))
+                             for d in acts.get(u.id, ())))
+            ret.append(round(100 * hit / size) if size else 0)
+        cohort_rows.append({"cohort": wk, "size": size, "retention_pct": ret})
+
+    prev = {uid for uid, ts in ev if (now - timedelta(days=60)) <= ts < (now - timedelta(days=30))}
+    recent = {uid for uid, ts in ev if ts >= now - timedelta(days=30)}
+    churn = round(100 * len(prev - recent) / len(prev)) if prev else 0
+    return {"dau": active_within(1), "wau": active_within(7), "mau": active_within(30),
+            "churn_30d_pct": churn, "cohorts": cohort_rows, "signal": "sessions+scans"}
+
+
 # ── Новости ──────────────────────────────────────────────────────────────────
 class NewsIn(BaseModel):
     title: str = Field(min_length=2, max_length=200)

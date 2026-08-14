@@ -21,6 +21,7 @@ export default function Admin({ user, go }) {
   const { AuthNav, Card, Button, Caps } = UI;
   const [m, setM] = React.useState(null);
   const [users, setUsers] = React.useState([]);
+  const [cohorts, setCohorts] = React.useState(null);
   const [news, setNews] = React.useState([]);
   const [tab, setTab] = React.useState("metrics");
   const [form, setForm] = React.useState({ title: "", body: "", tag: "", published: true });
@@ -43,6 +44,7 @@ export default function Admin({ user, go }) {
     try { setM(await api.adminMetrics()); setGated(false); }
     catch (e) { if (e.status === 403) { setGated(true); return; } setErr(e.message || "Ошибка"); }
     try { setUsers(await api.adminUsers()); } catch {}
+    try { setCohorts(await api.adminCohorts()); } catch {}
     try { setNews(await api.adminNews()); } catch {}
     try { setCosts(await api.adminCosts()); } catch {}
     try { setAdmins(await api.adminList()); } catch {}
@@ -70,6 +72,11 @@ export default function Admin({ user, go }) {
   };
   const completeR = async (id) => { try { await api.completeRefund(id); setRefunds(await api.adminRefunds()); } catch (e) { setErr(e.message || "Ошибка"); } };
   const rejectR = async (id) => { try { await api.rejectRefund(id); setRefunds(await api.adminRefunds()); } catch (e) { setErr(e.message || "Ошибка"); } };
+  const delUser = async (u) => {
+    if (!window.confirm(`Удалить ${u.email} и ВСЕ его данные (сканы, находки, репо, платежи)?\nОперация необратима.`)) return;
+    try { const r = await api.deleteUser(u.id); UI.toast(`Удалён ${r.deleted} (сканов ${r.scans})`, "info"); setUsers(await api.adminUsers()); }
+    catch (e) { const m = e.message || "Ошибка удаления"; setErr(m); UI.toast(m, "err"); }
+  };
 
   const saveFaq = async () => {
     setErr("");
@@ -201,6 +208,35 @@ export default function Admin({ user, go }) {
               <div style={{ font: "11.5px var(--font-ui)", color: "var(--text-3)", marginTop: 8 }}>
                 Баланс всех юзеров на счету: {rub(m.money.balance_total_kopecks)} · затраты и профит — во вкладке «Затраты».</div>
             </Card>
+            {cohorts ? (
+              <Card pad={18}>
+                <Caps style={{ marginBottom: 10 }}>Вовлечённость <span style={{ color: "var(--text-3)", textTransform: "none" }}>(активность = логины + сканы)</span></Caps>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
+                  <Stat label="DAU" value={cohorts.dau} sub="активны за 24ч" />
+                  <Stat label="WAU" value={cohorts.wau} sub="за 7 дней" />
+                  <Stat label="MAU" value={cohorts.mau} sub="за 30 дней" />
+                  <Stat label="Churn 30д" value={cohorts.churn_30d_pct + "%"} sub="ушли из активных"
+                    color={cohorts.churn_30d_pct > 50 ? "var(--sev-high)" : "var(--text-1)"} />
+                </div>
+                <Caps style={{ marginBottom: 8 }}>Retention по когортам регистрации</Caps>
+                <div style={{ display: "grid", gridTemplateColumns: "120px 60px 1fr", font: "11px var(--font-mono)", color: "var(--text-3)", paddingBottom: 4 }}>
+                  <span>когорта</span><span>размер</span><span>нед 0 · 1 · 2 · 3 (% вернулись)</span>
+                </div>
+                {cohorts.cohorts && cohorts.cohorts.length ? cohorts.cohorts.map((c, i) => (
+                  <div key={i} style={{ display: "grid", gridTemplateColumns: "120px 60px 1fr", gap: 6, font: "12px var(--font-mono)",
+                    padding: "5px 0", borderTop: "1px solid var(--border-1)", alignItems: "center" }}>
+                    <span style={{ color: "var(--text-2)" }}>{c.cohort}</span>
+                    <span style={{ color: "var(--text-2)" }}>{c.size}</span>
+                    <span style={{ display: "flex", gap: 4 }}>
+                      {c.retention_pct.map((p, j) => (
+                        <span key={j} style={{ minWidth: 42, textAlign: "center", borderRadius: 4, padding: "2px 0",
+                          background: `rgba(39,166,68,${Math.min(0.85, p / 130)})`, color: p > 0 ? "var(--text-1)" : "var(--text-3)" }}>{p}%</span>
+                      ))}
+                    </span>
+                  </div>
+                )) : <div style={{ color: "var(--text-3)", font: "12px var(--font-ui)", padding: "8px 0" }}>Нет данных по когортам.</div>}
+              </Card>
+            ) : null}
           </div>
         ) : null}
 
@@ -267,17 +303,23 @@ export default function Admin({ user, go }) {
 
         {tab === "users" ? (
           <Card pad={0}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 90px 70px 110px 60px", padding: "10px 18px", borderBottom: "1px solid var(--border-1)" }}>
-              {["email", "баланс", "сканов", "с нами с", "роль"].map(h => <Caps key={h}>{h}</Caps>)}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 90px 70px 110px 60px 40px", padding: "10px 18px", borderBottom: "1px solid var(--border-1)" }}>
+              {["email", "баланс", "сканов", "с нами с", "роль", ""].map((h, j) => <Caps key={j}>{h}</Caps>)}
             </div>
             {users.map((u, i) => (
-              <div key={u.id} style={{ display: "grid", gridTemplateColumns: "1fr 90px 70px 110px 60px", gap: 8, padding: "11px 18px",
+              <div key={u.id} style={{ display: "grid", gridTemplateColumns: "1fr 90px 70px 110px 60px 40px", gap: 8, padding: "11px 18px",
                 alignItems: "center", borderTop: i ? "1px solid var(--border-1)" : "none", font: "12.5px var(--font-mono)" }}>
                 <span style={{ color: "var(--text-1)", overflow: "hidden", textOverflow: "ellipsis" }}>{u.email}{u.github_login ? " ⃟" : ""}</span>
                 <span style={{ color: "var(--text-2)" }}>{rub(u.balance_kopecks)}</span>
                 <span style={{ color: "var(--text-2)" }}>{u.scans}</span>
                 <span style={{ color: "var(--text-3)" }}>{fmtDate(u.created_at)}</span>
                 <span style={{ color: u.is_admin ? "var(--accent)" : "var(--text-3)" }}>{u.is_admin ? "admin" : "user"}</span>
+                {u.is_admin ? <span /> : (
+                  <button onClick={() => delUser(u)} title="Удалить юзера и все его данные"
+                    style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-3)", fontSize: 15, padding: 0 }}
+                    onMouseEnter={e => e.currentTarget.style.color = "var(--sev-critical)"}
+                    onMouseLeave={e => e.currentTarget.style.color = "var(--text-3)"}>🗑</button>
+                )}
               </div>
             ))}
             {!users.length ? <div style={{ padding: "24px 18px", color: "var(--text-3)", font: "13px var(--font-ui)" }}>Юзеров пока нет.</div> : null}
