@@ -254,3 +254,19 @@ curl -s -X POST localhost:8904/executor -H 'Content-Type: application/json' -d '
 - **Слои (roadmap):** L1 (готов) = классический активный EASM (commodity). L2 (moat) = AI-native: share/noindex-аудит + судья-классификатор LLM08 + доркинг. L3 = паттерны в C5-детектор Гончей. См. `docs/Red-Team-AI_Argus-EASM-Concept.md` + DEVLOG #25.
 - **Enterprise:** вынести Аргус в отдельный контур (не на air-gapped-ядре) — суверенность.
 - **Прайс (предложен):** первый срез бесплатно · разовый 490₽/домен · подписка Базовый L1 1490 / AI-native L2 3900 / Глубокий +2000 ₽/мес/домен (per-domain аддон, recurring-charger).
+
+### 👁 Аргус/EASM L2 + инфра (14.08.2026)
+
+**EASM-тулы на GPU-боксе** (`/usr/local/bin`, ставит provision.sh+Dockerfile): `nuclei` v3.3.7, `httpx` v1.6.9, `subfinder` v2.6.8, `amass` v3.23.3 + `nuclei -update-templates`.
+**Секрет доркинга (L2b):** `/root/RedTeam/.easm_secret` (НЕ в git, chmod 600):
+```
+export SERPER_KEY=<serper.dev ключ>       # либо BRAVE_KEY, либо GOOGLE_CSE_KEY + GOOGLE_CSE_CX
+```
+`watchdog.sh` и `start_all.sh` сорсят его → serve_scan (и его респавны watchdog'ом) видят ключ. **Урок:** env для serve_scan класть в watchdog (постоянный родитель), не в разовый launch.
+**Экзекьютер `/classify`** (L2c): судья классифицирует чувствительность публичного контента (moat). serve_scan `/easm` (L1+L2a+L2b) + `/metrics` (GPU+flywheel).
+
+**Мониторинг (app-tier compose):** `prometheus` + `grafana` + `node-exporter`. backend `/metrics` (внутр., не через Caddy). Grafana под `/grafana` (Caddy, CSP снят), пароль `GRAFANA_ADMIN_PASSWORD` в `.env`. prometheus.yml скрейпит backend:8080 + node-exporter:9100 + worker-tunnel:8910 (GPU).
+
+**Env app-tier (`.env`) — добавлено:** `GRAFANA_ADMIN_PASSWORD`. Домены-аддоны (`DomainAddon`) и blackbox-таблицы создаются `init_db` (create_all) при старте backend.
+
+**Быстрый подъём инстанса с нуля:** `bash tools/worker/provision.sh` (все тулы+веса+сервисы, ~15-20мин) → создать `/root/RedTeam/.easm_secret` с ключом → готово. App-tier: `docker compose -f backend/deploy/docker-compose.prod.yml up -d --build` (всё, вкл. prometheus/grafana). См. `docs/RUNBOOK-GPU-BOX.md`.

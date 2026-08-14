@@ -64,3 +64,15 @@ docker run --gpus all -p 8910:8910 <registry>/redteam-cascade:a40
 `-p 25202 … root@ssh9.qudata.ai` → `-p <PORT> … root@<host>`, затем
 `cd backend/deploy && docker compose -f docker-compose.prod.yml up -d worker-tunnel`.
 Ключ бокса монтируется как `./qkey`.
+
+## 👁 Аргус / EASM (14.08.2026) — обязательно после provision
+
+provision.sh + Dockerfile уже ставят EASM-тулы: `/usr/local/bin/{nuclei,httpx,subfinder,amass}` + `nuclei -update-templates`. После подъёма **создать секрет доркинга** (L2b), иначе доркинг = no-op:
+```bash
+echo 'export SERPER_KEY=<ключ serper.dev>' > /root/RedTeam/.easm_secret   # или BRAVE_KEY / GOOGLE_CSE_KEY+GOOGLE_CSE_CX
+chmod 600 /root/RedTeam/.easm_secret
+```
+`watchdog.sh` и `start_all.sh` сорсят `.easm_secret` → serve_scan и его respawn'ы watchdog'ом видят ключ.
+**Проверка:** `curl -sf 127.0.0.1:8910/metrics | grep flywheel` (serve_scan) · `/easm` POST `{domain}` → находки. Экзекьютер `/classify` = L2c судья чувствительности.
+**Тулы-версии** (провера): `nuclei -version` v3.3.7 · `httpx -version` v1.6.9 · `subfinder -version` v2.6.8 · `amass -version` v3.23.3.
+**Урок:** env-переменные для serve_scan (SERPER_KEY, ключи) класть в **watchdog** (постоянный родитель serve_scan), не в разовый launch — иначе watchdog респавнит serve_scan без них.
