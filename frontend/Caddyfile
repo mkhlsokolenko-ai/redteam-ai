@@ -21,6 +21,13 @@ red-team.tech {
 		reverse_proxy backend:8080
 	}
 
+	# Grafana (#15) → grafana:3000 под /grafana. Снимаем глобальный CSP/X-Frame — иначе UI Grafana не грузится.
+	@grafana path /grafana /grafana/*
+	header @grafana -Content-Security-Policy -X-Frame-Options
+	handle @grafana {
+		reverse_proxy grafana:3000
+	}
+
 	# GEO: AI-краулерам/агентам отдаём читаемый статический bot.html (SPA им «пустая»).
 	# Человек (не-бот UA) видит обычный SPA. Статические страницы/ассеты/robots/sitemap — как есть.
 	@bots header_regexp ua User-Agent (?i)(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|anthropic-ai|Claude-Web|PerplexityBot|Perplexity-User|Google-Extended|Applebot|Bingbot|YandexBot|DuckDuckBot|CCBot|Bytespider|Amazonbot|meta-externalagent|facebookexternalhit|Twitterbot|Slackbot|Discordbot|LinkedInBot|TelegramBot)

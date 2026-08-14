@@ -1,0 +1,12 @@
+# Автопровижн дашбордов из /var/lib/grafana/dashboards
+apiVersion: 1
+providers:
+  - name: RedTeam
+    orgId: 1
+    folder: ""
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards

@@ -60,6 +60,45 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  # --- Мониторинг (#15): Prometheus + Grafana + node-exporter. Всё внутри сети; Grafana — через Caddy /grafana ---
+  node-exporter:
+    image: prom/node-exporter:latest
+    restart: unless-stopped
+    command:
+      - "--path.rootfs=/host"
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+
+  prometheus:
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - redteam_prom:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=15d"
+    depends_on:
+      - backend
+
+  grafana:
+    image: grafana/grafana:latest
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-changeme}
+      GF_SERVER_ROOT_URL: https://red-team.tech/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - redteam_grafana:/var/lib/grafana
+    depends_on:
+      - prometheus
+
   caddy:                       # фронт (Vite dist) + авто-TLS + прокси API — собирается из frontend/
     build:
       context: ../../frontend
@@ -79,3 +118,5 @@ volumes:
   redteam_redis:
   caddy_data:
   caddy_config:
+  redteam_prom:
+  redteam_grafana:

@@ -40,6 +40,35 @@ def health():
     return "ok"
 
 
+@app.get("/metrics")
+def metrics():
+    """Prometheus-метрики GPU-бокса: util/mem по картам + живость каскад-сервисов. Скрейпится через worker-tunnel:8910."""
+    import subprocess as _sp
+    import urllib.request as _u
+    from flask import Response as _R
+    out = []
+    try:
+        q = _sp.run(["nvidia-smi", "--query-gpu=index,utilization.gpu,memory.used,memory.total",
+                     "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=8)
+        out += ["# TYPE redteam_gpu_util_percent gauge", "# TYPE redteam_gpu_mem_used_mb gauge", "# TYPE redteam_gpu_mem_total_mb gauge"]
+        for line in q.stdout.strip().splitlines():
+            idx, util, used, total = [x.strip() for x in line.split(",")]
+            out.append(f'redteam_gpu_util_percent{{gpu="{idx}"}} {util}')
+            out.append(f'redteam_gpu_mem_used_mb{{gpu="{idx}"}} {used}')
+            out.append(f'redteam_gpu_mem_total_mb{{gpu="{idx}"}} {total}')
+    except Exception as e:
+        out.append(f'# gpu query fail: {e}')
+    out.append("# TYPE redteam_service_up gauge")
+    for name, port in (("hound", 8902), ("classic", 8903), ("executor", 8904), ("scan", 8910)):
+        up = 0
+        try:
+            _u.urlopen(f"http://127.0.0.1:{port}/health", timeout=3); up = 1
+        except Exception:
+            up = 0
+        out.append(f'redteam_service_up{{service="{name}"}} {up}')
+    return _R("\n".join(out) + "\n", mimetype="text/plain")
+
+
 _EMBED_MODEL = os.environ.get("EMBED_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
 _embedder = None
 

@@ -1,0 +1,27 @@
+# Prometheus — скрейп app-tier. Всё внутри compose-сети (наружу не публикуется).
+global:
+  scrape_interval: 30s
+  scrape_timeout: 15s
+
+scrape_configs:
+  # приложение + пайплайн (сканы, SLA, очередь, находки, аддоны, платежи)
+  - job_name: redteam-backend
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["backend:8080"]
+
+  # система app-tier (CPU/RAM/диск/сеть)
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # GPU-бокс через worker-tunnel (serve_scan /metrics: GPU util/mem + живость сервисов)
+  - job_name: gpu-box
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["worker-tunnel:8910"]
+
+  # сам Prometheus
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
