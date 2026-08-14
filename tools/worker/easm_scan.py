@@ -45,6 +45,67 @@ def _redact(text: str) -> str:
     return _SECRET_RE.sub(rep, text)[:400]
 
 
+# L2a — AI-native: паттерны share/публичных роутов (AI-приложения) + noindex-аудит (OWASP LLM08)
+_SHARE_PATHS = ["/share", "/s", "/c", "/p", "/d", "/pub", "/public", "/chat", "/conversation",
+                "/embed", "/report", "/reports", "/doc", "/docs/share"]
+_ROBOTS_META = re.compile(r"<meta[^>]+name=[\"']robots[\"'][^>]*noindex", re.IGNORECASE)
+
+
+def _noindex_present(headers, body: str) -> bool:
+    """noindex через X-Robots-Tag ИЛИ meta-robots → страница не пойдёт в индекс."""
+    if "noindex" in (headers.get("x-robots-tag", "") or "").lower():
+        return True
+    return bool(_ROBOTS_META.search(body[:20000]))
+
+
+def _ainative_audit(host_urls: list) -> list:
+    """L2a: находит публичные/share-роуты, отдающие контент БЕЗ noindex → риск индексации UGC (LLM08).
+    Это AI-native сигнал, которого нет у nuclei: не «файл экспонирован», а «пользовательский контент
+    закрауливается поисковиками/AI»."""
+    try:
+        import httpx as _hx
+    except Exception:
+        return []
+    out = []
+    for base in host_urls[:8]:
+        base = base.rstrip("/")
+        try:
+            rb = _hx.get(base + "/robots.txt", timeout=6, verify=False)
+            robots = rb.text.lower() if rb.status_code == 200 else ""
+        except Exception:
+            robots = ""
+        # корневая страница — эталон SPA-shell (чтобы не флагать catch-all роутинг)
+        try:
+            root = _hx.get(base + "/", timeout=6, follow_redirects=True, verify=False)
+            root_len, root_head = len(root.text or ""), (root.text or "")[:600]
+        except Exception:
+            root_len, root_head = 0, ""
+        for p in _SHARE_PATHS:
+            url = base + p
+            try:
+                r = _hx.get(url, timeout=6, follow_redirects=True, verify=False)
+            except Exception:
+                continue
+            body = r.text or ""
+            if r.status_code != 200 or len(body) < 250:
+                continue
+            # SPA catch-all: тот же shell что и корень (±10% и совпадает начало) → не реальный роут
+            if root_len and abs(len(body) - root_len) < root_len * 0.1 and body[:600] == root_head:
+                continue
+            blocked_robots = ("disallow: " + p.lower()) in robots or ("disallow: /" == robots.strip()[:11])
+            if _noindex_present(r.headers, body) or blocked_robots:
+                continue
+            out.append({
+                "kind": "c5_public_share_noindex",
+                "severity": "medium",
+                "title": "Публичный роут отдаёт контент без noindex — риск индексации UGC (OWASP LLM08)",
+                "url": url,
+                "evidence": _redact("нет X-Robots-Tag/meta-noindex/robots-disallow; контент " + str(len(body)) + "Б"),
+                "tags": ["LLM08", "C5", "ai-native", "noindex"],
+            })
+    return out
+
+
 def _sev_map(nuclei_sev: str) -> str:
     return {"critical": "critical", "high": "high", "medium": "medium",
             "low": "low", "info": "low", "unknown": "low"}.get((nuclei_sev or "").lower(), "low")
@@ -112,7 +173,12 @@ def scan_domain(domain: str, deep: bool = False) -> dict:
                 "tags": info.get("tags") or [],
             })
 
-    # доп-эвристика: секрет в теле корневой страницы (httpx не тянет тело — отдельная лёгкая проба топ-URL)
+    # L2a — AI-native: аудит share/публичных роутов на noindex (OWASP LLM08, наш moat)
+    try:
+        findings += _ainative_audit(live_urls)
+    except Exception:
+        pass
+
     return {"domain": domain, "n_subs": len(subs), "n_hosts": len(hosts),
             "hosts": hosts, "findings": findings}
 

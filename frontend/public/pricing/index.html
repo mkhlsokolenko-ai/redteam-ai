@@ -53,6 +53,12 @@
     .fine { background: var(--bg-2); border: 1px solid var(--border-1); border-radius: 14px; padding: 20px; font: 13.5px/1.7 var(--font-ui); color: var(--text-2); margin-top: 28px; }
     footer { border-top: 1px solid var(--border-1); padding: 24px 32px; text-align: center; color: var(--text-3); font-size: 12px; }
     @media (max-width:640px){ .addons{grid-template-columns:1fr} }
+    .argus { border: 1.5px solid #EF1735; border-radius: 16px; padding: 4px 22px 20px; background: linear-gradient(180deg, rgba(239,23,53,0.07), rgba(239,23,53,0.01)); box-shadow: 0 0 0 4px rgba(239,23,53,0.06); }
+    .argus-lead { font: 14px/1.6 var(--font-ui); color: var(--text-2); margin: 18px 0 4px; }
+    .arow { display: flex; gap: 18px; padding: 15px 0; border-top: 1px solid rgba(239,23,53,0.16); align-items: flex-start; }
+    .arow > .rr { flex: 1; min-width: 0; }
+    .arow.hl .rn { color: #EF1735; }
+    .argus-note { font: 12px/1.5 var(--font-ui); color: var(--text-3); margin-top: 14px; border-top: 1px solid rgba(239,23,53,0.16); padding-top: 12px; }
   </style>
 </head>
 <body>
@@ -113,6 +119,17 @@
         <div class="aw">PDF с твоим логотипом, подписью и датой — отдать заказчику как результат. Секреты замаскированы, внутренние пути скрыты.</div></div>
       <div class="card"><div class="an">🏢 On-prem / Enterprise</div><div class="ap">по запросу</div>
         <div class="aw">Air-gapped развёртывание в вашем периметре для приватного и КИИ-кода. Ноль внешних вызовов.</div></div>
+    </div>
+
+    <div class="caps">👁 Аргус — непрерывный монитор внешней поверхности <span style="color:#EF1735;text-transform:none;letter-spacing:0">· AI-native</span></div>
+    <div class="argus">
+      <div class="argus-lead">Ядро ловит дыру в коде <b>до релиза</b>. Аргус смотрит снаружи, как атакующий, и <b>непрерывно</b> — что уже утекло наружу про ваш периметр: индексированные share-ссылки на AI-чаты, пользовательский контент без <code>noindex</code>, засветившиеся ключи и открытые эндпоинты. <b>AI-native детекция утечек (OWASP LLM08)</b>, которой нет у обычных сканеров — чувствительность найденного судит наша модель.</div>
+      <div class="arow"><div class="rr"><div class="rn">Первый срез</div><div class="rw">разовый exposure-скан одного домена — оценить масштаб</div></div><div class="rp"><div class="rpv free">0 ₽</div><div class="rpu">бесплатно</div></div></div>
+      <div class="arow"><div class="rr"><div class="rn">Разовый скан</div><div class="rw">внешняя поверхность по требованию, без подписки</div></div><div class="rp"><div class="rpv">490 ₽</div><div class="rpu">за домен</div></div></div>
+      <div class="arow"><div class="rr"><div class="rn">Базовый монитор</div><div class="rw">еженедельный ре-скан экспозиций и мисконфигов + алерт на новое</div></div><div class="rp"><div class="rpv">1 490 ₽</div><div class="rpu">в мес / домен</div></div></div>
+      <div class="arow hl"><div class="rr"><div class="rn">AI-native монитор ⭐</div><div class="rw">всё из базового + аудит share-роутов на индексацию UGC + классификация чувствительности <b>нашей моделью</b> (LLM08) + доркинг бренд-упоминаний</div></div><div class="rp"><div class="rpv">3 900 ₽</div><div class="rpu">в мес / домен</div></div></div>
+      <div class="arow"><div class="rr"><div class="rn">Глубокий</div><div class="rw">+ Amass (ASN/netblock, забытые dev/staging-сабдомены) + ежедневный ре-скан</div></div><div class="rp"><div class="rpv">+2 000 ₽</div><div class="rpu">в мес / домен</div></div></div>
+      <div class="argus-note">Работает только по <b>согласованным</b> активам (подтверждение владения доменом + RoE-согласие). Храним <b>карту</b> утечек, а не сами утечки — значения редактируются <code>[REDACTED]</code>, только пассивная/авторизованная разведка. Холдингам — мониторинг доменов клиентов по запросу.</div>
     </div>
 
     <div class="fine">
