@@ -32,6 +32,9 @@ RUN for t in "nuclei/releases/download/v3.3.7/nuclei_3.3.7_linux_amd64.zip:nucle
       url="https://github.com/projectdiscovery/${t%%:*}"; bin="${t##*:}"; \
       curl -sL "$url" -o /tmp/pd.zip && unzip -oq /tmp/pd.zip "$bin" -d /usr/local/bin/ && chmod +x /usr/local/bin/"$bin" && rm /tmp/pd.zip; \
     done && nuclei -update-templates -silent || true
+# Amass v3.23.3 — глубокий discovery (ASN/netblock/активка, Apache-2.0)
+RUN curl -sL https://github.com/owasp-amass/amass/releases/download/v3.23.3/amass_Linux_amd64.zip -o /tmp/am.zip \
+    && unzip -oq /tmp/am.zip -d /tmp/am && install -m755 /tmp/am/amass_Linux_amd64/amass /usr/local/bin/amass && rm -rf /tmp/am.zip /tmp/am
 RUN curl -sL https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.20.3/codeql-bundle-linux64.tar.gz -o /tmp/cql.tgz \
     && tar xzf /tmp/cql.tgz -C /opt && rm /tmp/cql.tgz
 

@@ -50,6 +50,8 @@ pd_dl(){ curl -sL "$1" -o /tmp/pd.zip && unzip -oq /tmp/pd.zip "$2" -d /usr/loca
 [ -x /usr/local/bin/httpx ]     || pd_dl "https://github.com/projectdiscovery/httpx/releases/download/v1.6.9/httpx_1.6.9_linux_amd64.zip" httpx
 [ -x /usr/local/bin/subfinder ] || pd_dl "https://github.com/projectdiscovery/subfinder/releases/download/v2.6.8/subfinder_2.6.8_linux_amd64.zip" subfinder
 /usr/local/bin/nuclei -update-templates -silent 2>/dev/null || true
+say "Amass v3.23.3 (глубокий discovery — ASN/netblock/активка, Apache-2.0)"
+[ -x /usr/local/bin/amass ] || { curl -sL "https://github.com/owasp-amass/amass/releases/download/v3.23.3/amass_Linux_amd64.zip" -o /tmp/am.zip && unzip -oq /tmp/am.zip -d /tmp/am && install -m755 /tmp/am/amass_Linux_amd64/amass /usr/local/bin/amass && rm -rf /tmp/am.zip /tmp/am; }
 say "CodeQL bundle"
 [ -x /opt/codeql/codeql ] || { curl -sL "$CODEQL_URL" -o /tmp/cql.tgz && tar xzf /tmp/cql.tgz -C /opt; }
 /opt/codeql/codeql version | head -1
