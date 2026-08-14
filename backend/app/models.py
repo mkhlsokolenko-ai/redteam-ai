@@ -324,6 +324,18 @@ class BlackboxScan(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class DomainAddon(Base):
+    """👁 Аргус — подключаемая на домен фича (тир мониторинга), помесячно. Зеркало RepoAddon."""
+    __tablename__ = "domain_addons"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    addon_id: Mapped[str] = mapped_column(String(24))                     # argus_basic|argus_ai|argus_deep
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    enabled_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    next_charge_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class BlackboxFinding(Base):
     """Находка EASM-скана (экспозиция/мисконфиг/утечка), evidence уже отредактирован ([REDACTED])."""
     __tablename__ = "blackbox_findings"

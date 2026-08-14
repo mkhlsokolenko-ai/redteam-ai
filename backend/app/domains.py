@@ -17,7 +17,7 @@ import logging as _logging
 
 from .auth import current_user
 from .db import get_db
-from .models import BlackboxFinding, BlackboxScan, Domain, User, utcnow
+from .models import BlackboxFinding, BlackboxScan, Domain, DomainAddon, User, utcnow
 
 _log = _logging.getLogger("redteam.argus")
 
@@ -137,11 +137,76 @@ def consent(domain_id: int, body: Consent, request: Request,
     return {"ok": True, "authorized": d.authorized, "roe_text": ROE_TEXT, "roe_version": ROE_VERSION}
 
 
+# 👁 Аргус — каталог подключаемых на домен фич (тиры мониторинга), помесячно
+ARGUS_ADDONS = {
+    "argus_basic": {"name": "👁 Аргус · Базовый", "price": 149000, "period": "mo", "icon": "👁",
+                    "desc": "Еженедельный ре-скан внешних экспозиций и мисконфигов + алерт на новое."},
+    "argus_ai":    {"name": "👁 Аргус · AI-native", "price": 390000, "period": "mo", "icon": "🧠",
+                    "desc": "Всё из базового + аудит share-роутов на индексацию UGC + классификация чувствительности нашей моделью (OWASP LLM08)."},
+    "argus_deep":  {"name": "👁 Аргус · Глубокий", "price": 200000, "period": "mo", "icon": "🌐",
+                    "desc": "+ Amass (ASN/netblock, забытые dev/staging-сабдомены) + ежедневный ре-скан."},
+}
+
+
+def _domain_addons(db: DbSession, domain_id: int) -> list:
+    return [a.addon_id for a in db.scalars(select(DomainAddon).where(
+        DomainAddon.domain_id == domain_id, DomainAddon.active.is_(True))).all()]
+
+
+@router.get("/addons")
+def argus_addon_catalog():
+    return [{"id": k, **v} for k, v in ARGUS_ADDONS.items()]
+
+
 @router.get("")
 def list_domains(db: DbSession = Depends(get_db), user: User = Depends(current_user)):
     ds = db.scalars(select(Domain).where(Domain.user_id == user.id).order_by(Domain.id.desc())).all()
-    return [{"id": d.id, "domain": d.domain, "method": d.method, "status": d.status,
-             "authorized": d.authorized, "rdap_registrant": d.rdap_registrant} for d in ds]
+    out = []
+    for d in ds:
+        addons = _domain_addons(db, d.id)
+        sc = db.scalar(select(BlackboxScan).where(BlackboxScan.domain_id == d.id).order_by(BlackboxScan.id.desc()))
+        out.append({"id": d.id, "domain": d.domain, "method": d.method, "status": d.status,
+                    "authorized": d.authorized, "rdap_registrant": d.rdap_registrant,
+                    "addons": addons, "monitoring": bool(addons),
+                    "last_scan": ({"status": sc.status, "n_findings": sc.n_findings, "n_hosts": sc.n_hosts,
+                                   "created_at": sc.created_at.isoformat() if sc.created_at else None} if sc else None)})
+    return out
+
+
+class AddonToggle(BaseModel):
+    enable: bool
+
+
+@router.post("/{domain_id}/addons/{addon_id}")
+def toggle_argus_addon(domain_id: int, addon_id: str, body: AddonToggle,
+                       db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+    from . import ledger
+    from datetime import timedelta
+    if addon_id not in ARGUS_ADDONS:
+        raise HTTPException(status_code=404, detail="Неизвестная функция")
+    d = db.get(Domain, domain_id)
+    if not d or d.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Домен не найден")
+    meta = ARGUS_ADDONS[addon_id]
+    ra = db.scalar(select(DomainAddon).where(DomainAddon.domain_id == domain_id, DomainAddon.addon_id == addon_id))
+    if body.enable:
+        if ra and ra.active:
+            return {"ok": True, "already": True}
+        try:
+            ledger.apply(db, user, -meta["price"], reason="argus", ref=f"{domain_id}:{addon_id}")
+        except ledger.InsufficientFunds as e:
+            db.rollback()
+            raise HTTPException(status_code=402, detail={"error": "insufficient_funds",
+                               "cost_kopecks": meta["price"], "topup_needed_kopecks": e.need - e.have})
+        if ra is None:
+            ra = DomainAddon(domain_id=domain_id, user_id=user.id, addon_id=addon_id); db.add(ra)
+        ra.active = True; ra.enabled_at = utcnow(); ra.next_charge_at = utcnow() + timedelta(days=30)
+        db.commit()
+        return {"ok": True, "charged_kopecks": meta["price"], "balance_kopecks": user.balance_kopecks}
+    else:
+        if ra:
+            ra.active = False; db.commit()
+        return {"ok": True, "disabled": True}
 
 
 # ── 👁 Аргус / EASM — скан внешней поверхности авторизованного домена ─────────────
@@ -209,7 +274,8 @@ def start_blackbox(domain_id: int, body: EasmStart, db: DbSession = Depends(get_
                                                    BlackboxScan.status.in_(("queued", "running"))))
     if running:
         return {"scan_id": running.id, "status": running.status, "already": True}
-    sc = BlackboxScan(user_id=user.id, domain_id=domain_id, domain=d.domain, deep=bool(body.deep), status="queued")
+    deep = bool(body.deep) or ("argus_deep" in _domain_addons(db, domain_id))
+    sc = BlackboxScan(user_id=user.id, domain_id=domain_id, domain=d.domain, deep=deep, status="queued")
     db.add(sc); db.commit()
     _enqueue_blackbox(sc.id)
     return {"scan_id": sc.id, "status": "queued"}

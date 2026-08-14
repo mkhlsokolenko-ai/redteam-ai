@@ -75,6 +75,8 @@ export const api = {
   consentDomain: (id, agree = true) => req(`/domains/${id}/consent`, { method: "POST", body: JSON.stringify({ agree }) }),
   startBlackbox: (id, deep = false) => req(`/domains/${id}/blackbox`, { method: "POST", body: JSON.stringify({ deep }) }),
   blackboxResults: (id) => req(`/domains/${id}/blackbox`),
+  argusAddonCatalog: () => req("/domains/addons"),
+  toggleArgusAddon: (domainId, addonId, enable) => req(`/domains/${domainId}/addons/${addonId}`, { method: "POST", body: JSON.stringify({ enable }) }),
   // публичная статистика + новости для лендинга
   stats: () => req("/stats"),
   statsFeed: () => req("/stats/feed"),

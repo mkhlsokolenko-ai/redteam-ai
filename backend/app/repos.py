@@ -121,6 +121,22 @@ def charge_due_addons() -> dict:
                                 f"Пополните баланс и включите снова.</p>")
                 except Exception:
                     log.warning("[addons] письмо о деактивации не ушло", exc_info=True)
+        # 👁 Аргус — помесячный ре-чардж доменных аддонов (тиры мониторинга)
+        from .domains import ARGUS_ADDONS
+        from .models import Domain, DomainAddon
+        due_d = db.scalars(select(DomainAddon).where(
+            DomainAddon.active.is_(True), DomainAddon.next_charge_at.isnot(None),
+            DomainAddon.next_charge_at <= now)).all()
+        for da in due_d:
+            meta = ARGUS_ADDONS.get(da.addon_id)
+            user = db.get(User, da.user_id)
+            if not meta or not user:
+                continue
+            try:
+                ledger.apply(db, user, -meta["price"], reason="argus", ref=f"{da.domain_id}:{da.addon_id}")
+                da.next_charge_at = now + timedelta(days=30); db.commit(); charged += 1
+            except ledger.InsufficientFunds:
+                db.rollback(); da.active = False; db.commit(); deactivated += 1
         if charged or deactivated:
             log.info("[addons] recurring: списано=%d деактивировано=%d", charged, deactivated)
     except Exception:
