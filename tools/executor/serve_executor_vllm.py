@@ -257,6 +257,45 @@ def chat():
     return jsonify({"answer": _strip_think(out).strip()})
 
 
+_CLASSIFY_SYS = (
+    "Ты — аудитор утечек данных (👁 Аргус). Дан фрагмент ПУБЛИЧНО доступного веб-контента (URL + тело). "
+    "Определи, содержит ли он ЧУВСТВИТЕЛЬНЫЕ данные, которые НЕ должны быть публичны: PII (ФИО/телефон/"
+    "email/паспорт/карты/СНИЛС/ИНН), секреты/ключи/токены, внутренние документы/логи/стек-трейсы, приватный "
+    "пользовательский контент (чаты/переписки/загрузки/отчёты). Публичный маркетинг/лендинг/документация/"
+    "статика — НЕ чувствительно. Ответь СТРОГО одним JSON без пояснений: {\"sensitive\": true|false, "
+    "\"severity\": \"low|medium|high|critical\", \"kind\": \"pii|secret|internal|private_ugc|none\", "
+    "\"reason\": \"<кратко по-русски>\"}.")
+
+
+def _parse_classify(gen: str) -> dict:
+    import json as _j
+    import re as _re
+    m = _re.search(r"\{.*\}", gen or "", _re.S)
+    if m:
+        try:
+            o = _j.loads(m.group(0))
+            sev = str(o.get("severity", "low")).lower()
+            return {"sensitive": bool(o.get("sensitive")),
+                    "severity": sev if sev in ("low", "medium", "high", "critical") else "low",
+                    "kind": str(o.get("kind", "none"))[:24], "reason": str(o.get("reason", ""))[:200]}
+        except Exception:
+            pass
+    return {"sensitive": False, "severity": "low", "kind": "none", "reason": ""}
+
+
+@app.post("/classify")
+def classify():
+    """L2c 👁 Аргус: судья классифицирует ЧУВСТВИТЕЛЬНОСТЬ публично доступного контента (moat-мозг —
+    nuclei видит «файл экспонирован», а тут — «утёкшее чувствительно?»)."""
+    d = request.get_json(force=True) or {}
+    url = (d.get("url") or "")[:200]
+    text = (d.get("text") or "")[:6000]
+    if not text:
+        return jsonify({"sensitive": False, "severity": "low", "kind": "none", "reason": "пусто"})
+    gen = _gen_many([_build(_CLASSIFY_SYS, f"URL: {url}\n\nКОНТЕНТ:\n{text}")], max_new=160)[0]
+    return jsonify(_parse_classify(_strip_think(gen)))
+
+
 @app.post("/generate")
 def generate():
     d = request.get_json(force=True) or {}

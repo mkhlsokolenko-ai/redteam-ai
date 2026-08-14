@@ -95,13 +95,22 @@ def _ainative_audit(host_urls: list) -> list:
             blocked_robots = ("disallow: " + p.lower()) in robots or ("disallow: /" == robots.strip()[:11])
             if _noindex_present(r.headers, body) or blocked_robots:
                 continue
+            # L2c — moat: судья классифицирует, ЧУВСТВИТЕЛЕН ли отдаваемый контент (не просто «роут открыт»)
+            v = _classify(url, body)
+            sensitive = bool(v.get("sensitive"))
+            sev = v.get("severity", "medium") if sensitive else "medium"
+            if sensitive and sev == "low":
+                sev = "medium"
+            title = ("Публичный роут отдаёт ЧУВСТВИТЕЛЬНЫЙ контент без noindex — утечка UGC (OWASP LLM08)"
+                     if sensitive else
+                     "Публичный роут отдаёт контент без noindex — риск индексации UGC (OWASP LLM08)")
             out.append({
                 "kind": "c5_public_share_noindex",
-                "severity": "medium",
-                "title": "Публичный роут отдаёт контент без noindex — риск индексации UGC (OWASP LLM08)",
+                "severity": sev,
+                "title": title,
                 "url": url,
-                "evidence": _redact("нет X-Robots-Tag/meta-noindex/robots-disallow; контент " + str(len(body)) + "Б"),
-                "tags": ["LLM08", "C5", "ai-native", "noindex"],
+                "evidence": _redact(v.get("reason") or f"нет noindex/robots-disallow; контент {len(body)}Б"),
+                "tags": ["LLM08", "C5", "ai-native", "noindex"] + ([v.get("kind")] if sensitive and v.get("kind") not in (None, "none") else []),
             })
     return out
 
@@ -109,6 +118,40 @@ def _ainative_audit(host_urls: list) -> list:
 def _sev_map(nuclei_sev: str) -> str:
     return {"critical": "critical", "high": "high", "medium": "medium",
             "low": "low", "info": "low", "unknown": "low"}.get((nuclei_sev or "").lower(), "low")
+
+
+_EXECUTOR = os.environ.get("EXECUTOR_URL", "http://127.0.0.1:8904")
+
+
+def _classify(url: str, text: str) -> dict:
+    """L2c: судья-Мистраль классифицирует чувствительность публичного контента (moat-мозг)."""
+    try:
+        import httpx as _hx
+        r = _hx.post(_EXECUTOR + "/classify", json={"url": url, "text": (text or "")[:6000]}, timeout=40)
+        return r.json()
+    except Exception:
+        return {"sensitive": False, "severity": "low", "kind": "none", "reason": ""}
+
+
+def _group_findings(findings: list) -> list:
+    """Схлопнуть повторяющиеся находки одного template на одном хосте (шум nuclei: missing-headers и пр.)."""
+    from collections import OrderedDict
+    groups = OrderedDict()
+    for f in findings:
+        host = re.sub(r"^(https?://[^/]+).*", r"\1", f.get("url", "") or "")
+        groups.setdefault((f.get("kind"), host), []).append(f)
+    out = []
+    for (kind, host), fs in groups.items():
+        if len(fs) <= 1:
+            out.append(fs[0]); continue
+        base = dict(fs[0])
+        base["title"] = f"{fs[0].get('title', kind)} ×{len(fs)}"
+        base["url"] = host or base.get("url", "")
+        evs = [x.get("evidence", "") for x in fs if x.get("evidence")]
+        if evs:
+            base["evidence"] = _redact("; ".join(dict.fromkeys(evs)))
+        out.append(base)
+    return out
 
 
 def _run(cmd, inp=None, timeout=300):
@@ -179,6 +222,7 @@ def scan_domain(domain: str, deep: bool = False) -> dict:
     except Exception:
         pass
 
+    findings = _group_findings(findings)   # схлопнуть шум (nuclei даёт строку на каждый заголовок)
     return {"domain": domain, "n_subs": len(subs), "n_hosts": len(hosts),
             "hosts": hosts, "findings": findings}
 
