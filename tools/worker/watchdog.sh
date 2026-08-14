@@ -14,6 +14,7 @@ export VLLM_USE_FLASHINFER_SAMPLER=0
 export HOUND_URL=http://127.0.0.1:8902 GEMMA_URL=http://127.0.0.1:8903 EXECUTOR_URL=http://127.0.0.1:8904
 export RECALL_ENABLE=1 CODEQL_ENABLE=1 SEMGREP_BIN=$ROOT/.venv/bin/semgrep RULES_DIR=$ROOT/tools/semgrep-rules
 export GITLEAKS_BIN=/usr/local/bin/gitleaks CODEQL_BIN=/opt/codeql/codeql
+[ -f "$ROOT/.easm_secret" ] && . "$ROOT/.easm_secret"   # L2b доркинг: SERPER_KEY/BRAVE_KEY/GOOGLE_CSE_* (не в git)
 
 log(){ echo "$(date +%H:%M:%S) $*"; }
 

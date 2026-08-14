@@ -16,6 +16,7 @@ export SEMGREP_BIN=$ROOT/.venv/bin/semgrep
 export RULES_DIR=$ROOT/tools/semgrep-rules
 export GITLEAKS_BIN=/usr/local/bin/gitleaks
 export CODEQL_BIN=/opt/codeql/codeql
+[ -f "$ROOT/.easm_secret" ] && . "$ROOT/.easm_secret"   # L2b доркинг: SERPER_KEY/BRAVE_KEY/GOOGLE_CSE_* (не в git)
 
 kill_port(){ local p=$1; local pid; pid=$(ss -lptn "sport = :$p" 2>/dev/null | grep -oP 'pid=\K[0-9]+' | head -1); [ -n "${pid:-}" ] && { echo "kill :$p pid=$pid"; kill -9 "$pid" 2>/dev/null; sleep 1; }; }
 wait_health(){ local url=$1 name=$2 tries=${3:-120}; for i in $(seq 1 "$tries"); do curl -sf "$url" >/dev/null 2>&1 && { echo ">>> $name UP"; return 0; }; sleep 3; done; echo "!!! $name TIMEOUT ($url)"; return 1; }
