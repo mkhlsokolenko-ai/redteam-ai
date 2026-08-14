@@ -4,6 +4,7 @@ Backend кладёт задачу через enqueue_job('run_scan_task', ...); 
 import asyncio
 import logging
 
+from arq import cron
 from arq.connections import RedisSettings
 
 from .config import settings
@@ -39,6 +40,13 @@ def _cleanup_stuck_scans():
         _log.warning("[arq] cleanup stuck scans FAIL", exc_info=True)
 
 
+async def charge_addons_task(ctx):
+    """Крон: помесячное списание за активные аддоны (period=mo) с наступившим next_charge_at."""
+    from .repos import charge_due_addons
+    res = await asyncio.get_event_loop().run_in_executor(None, charge_due_addons)
+    _log.info("[arq] recurring-addons: %s", res)
+
+
 async def _startup(ctx):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     _cleanup_stuck_scans()
@@ -47,6 +55,7 @@ async def _startup(ctx):
 
 class WorkerSettings:
     functions = [run_scan_task]
+    cron_jobs = [cron(charge_addons_task, hour=3, minute=17)]   # раз в сутки 03:17 — помесячный ре-чардж аддонов
     on_startup = _startup
     max_jobs = 1                                   # один скан за раз (один GPU-бокс, single-thread серв)
     job_timeout = 1800                             # 30 мин на скан (крупные репо + CodeQL)

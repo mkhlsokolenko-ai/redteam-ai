@@ -1,6 +1,6 @@
 """Подключение репозиториев + функций на них (design «Дополнительные функции · включаются на репо»).
 
-Помесячные функции списываются с баланса при включении (recurring-списание — бэклог, next_charge_at).
+Помесячные функции списываются при включении + помесячно (крон charge_due_addons → next_charge_at +30д).
 Событийные (autopr/brand/human) — флаг, списание по факту события (бэклог).
 """
 from datetime import timedelta
@@ -75,6 +75,59 @@ def disconnect(repo_id: int, db: DbSession = Depends(get_db), user: User = Depen
 
 class AddonToggle(BaseModel):
     enable: bool
+
+
+def charge_due_addons() -> dict:
+    """Помесячный ре-чардж (крон arq, раз в сутки): активные аддоны period=mo с наступившим
+    next_charge_at → списываем цену, двигаем +30д. Нехватка средств → деактивируем + письмо.
+    Идемпотентно (двигаем next_charge_at, повтор в тот же день не спишет второй раз)."""
+    import logging
+    from datetime import timedelta
+    from . import ledger
+    from .db import SessionLocal
+    from .models import Repo, RepoAddon, User, utcnow
+    log = logging.getLogger("redteam.addons")
+    db = SessionLocal()
+    now = utcnow()
+    charged = deactivated = 0
+    try:
+        due = db.scalars(select(RepoAddon).where(
+            RepoAddon.active.is_(True),
+            RepoAddon.next_charge_at.isnot(None),
+            RepoAddon.next_charge_at <= now)).all()
+        for ra in due:
+            meta = ADDONS.get(ra.addon_id)
+            if not meta or meta.get("period") != "mo":
+                continue
+            repo = db.get(Repo, ra.repo_id)
+            user = db.get(User, repo.user_id) if repo else None
+            if not user:
+                continue
+            try:
+                ledger.apply(db, user, -meta["price"], reason="addon", ref=f"{ra.repo_id}:{ra.addon_id}")
+                ra.next_charge_at = now + timedelta(days=30)
+                db.commit()
+                charged += 1
+            except ledger.InsufficientFunds:
+                db.rollback()
+                ra.active = False
+                db.commit()
+                deactivated += 1
+                try:
+                    from . import emails
+                    emails.send(user.email, "Функция отключена — недостаточно средств",
+                                f"<p>Функция «{meta['name']}» отключена: не хватило средств на "
+                                f"помесячное продление ({meta['price'] // 100} ₽). "
+                                f"Пополните баланс и включите снова.</p>")
+                except Exception:
+                    log.warning("[addons] письмо о деактивации не ушло", exc_info=True)
+        if charged or deactivated:
+            log.info("[addons] recurring: списано=%d деактивировано=%d", charged, deactivated)
+    except Exception:
+        log.warning("[addons] recurring-чардж упал", exc_info=True)
+    finally:
+        db.close()
+    return {"charged": charged, "deactivated": deactivated}
 
 
 @router.post("/{repo_id}/addons/{addon_id}")
