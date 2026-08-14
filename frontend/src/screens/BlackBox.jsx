@@ -20,6 +20,14 @@ export default function BlackBox({ user, go, onHome }) {
   const [busyAddon, setBusyAddon] = React.useState("");
   const [bb, setBb] = React.useState(null);              // {scan, findings}
   const [bbBusy, setBbBusy] = React.useState(false);
+  const [openF, setOpenF] = React.useState(-1);          // раскрытая находка (детали по клику)
+
+  const stat = (label, value, color) => (
+    <div style={{ padding: "18px 20px", borderLeft: "1px solid var(--border-1)", flex: 1 }}>
+      <Caps>{label}</Caps>
+      <div style={{ font: "400 24px var(--font-mono)", letterSpacing: "-0.03em", color: color || "var(--text-1)", marginTop: 10 }}>{value}</div>
+    </div>
+  );
   // add-flow
   const [val, setVal] = React.useState("");
   const [method, setMethod] = React.useState("dns-txt");
@@ -211,7 +219,7 @@ export default function BlackBox({ user, go, onHome }) {
   return (
     <div>
       <AuthNav go={go} active="blackbox" user={user} />
-      <div style={{ maxWidth: 820, margin: "0 auto", padding: "28px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
+      <div style={{ maxWidth: step === "done" ? 1180 : 820, margin: "0 auto", padding: "28px 24px 64px", animation: "rt-up 0.4s ease-out" }}>
         <a href="#" onClick={e => { e.preventDefault(); goList(); }} style={{ font: "13px var(--font-ui)", color: "var(--text-3)" }}>← Мои домены</a>
         <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "12px 0 22px" }}>
           <span style={{ fontSize: 17 }}>👁</span>
@@ -258,62 +266,98 @@ export default function BlackBox({ user, go, onHome }) {
         ) : null}
 
         {step === "done" ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            {/* Аргус-скан + результаты */}
-            <Card pad={20}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: (bb && bb.scan) ? 14 : 0, flexWrap: "wrap" }}>
-                <Caps style={{ flex: 1 }}>Скан внешней поверхности</Caps>
+          <div style={{ display: "grid", gridTemplateColumns: mob ? "1fr" : "1fr 340px", gap: 20, alignItems: "start" }}>
+            {/* ЛЕВО: счётчики + находки (паттерн RepoDetail) */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+              <Card pad={0}>
+                <div style={{ display: "flex" }}>
+                  <div style={{ padding: "18px 20px", flex: 1 }}>
+                    <Caps>Хостов</Caps>
+                    <div style={{ font: "400 24px var(--font-mono)", letterSpacing: "-0.03em", color: "var(--text-1)", marginTop: 10 }}>
+                      {bb && bb.scan ? bb.scan.n_hosts : "—"}</div>
+                  </div>
+                  {stat("Находок", bb && bb.scan ? (bb.scan.n_findings || "0") : "—", (bb && bb.scan && bb.scan.n_findings) ? "var(--sev-critical)" : "var(--confirm)")}
+                  {stat("Функций", active.size || "—")}
+                </div>
+              </Card>
+
+              <Card pad={0}>
+                {bb && bb.scan && (bb.scan.status === "running" || bb.scan.status === "queued") ? (
+                  <div style={{ padding: "26px 20px", font: "13px var(--font-mono)", color: "var(--accent)" }}>
+                    ⟳ Аргус сканирует внешнюю поверхность…</div>
+                ) : bb && bb.findings && bb.findings.length ? bb.findings.map((f, i) => (
+                  <div key={i}>
+                    <div onClick={() => setOpenF(openF === i ? -1 : i)}
+                      style={{ display: "flex", alignItems: "center", gap: 12, padding: "13px 18px", cursor: "pointer",
+                        borderTop: i ? "1px solid var(--border-1)" : "none" }}
+                      onMouseEnter={e => e.currentTarget.style.background = "var(--bg-2)"}
+                      onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                      <UI.SevDot level={f.severity} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ font: "13.5px var(--font-ui)", color: "var(--text-1)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.title || f.kind}</div>
+                        <div style={{ font: "11.5px var(--font-mono)", color: "var(--text-3)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.url} · {f.kind}</div>
+                      </div>
+                      <span style={{ font: "10px var(--font-mono)", textTransform: "uppercase", color: sevColor(f.severity), flex: "none" }}>{f.severity}</span>
+                    </div>
+                    {openF === i ? (
+                      <div style={{ padding: "2px 18px 16px 42px", background: "var(--bg-2)" }}>
+                        <div style={{ font: "11.5px var(--font-mono)", color: "var(--text-2)", wordBreak: "break-all", paddingTop: 8 }}>{f.url}</div>
+                        {f.evidence ? <div style={{ font: "12.5px/1.6 var(--font-ui)", color: "var(--text-2)", marginTop: 8 }}>{f.evidence}</div> : null}
+                        {f.tags && f.tags.length ? (
+                          <div style={{ marginTop: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            {f.tags.map((t, j) => <span key={j} style={{ font: "10px var(--font-mono)", color: "var(--text-3)", border: "1px solid var(--border-1)", borderRadius: 4, padding: "1px 6px" }}>{t}</span>)}</div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                )) : (
+                  <div style={{ padding: "26px 20px", font: "13px var(--font-ui)", color: (bb && bb.scan) ? "var(--confirm)" : "var(--text-3)" }}>
+                    {bb && bb.scan ? "Внешних экспозиций не найдено — чисто." : "Ещё не сканировался — запусти Аргус справа."}</div>
+                )}
+              </Card>
+            </div>
+
+            {/* ПРАВО: скан-контролы + функции этого домена */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <Card pad={18}>
+                <Caps style={{ marginBottom: 12 }}>Скан внешней поверхности</Caps>
                 {(!bb || !bb.scan || bb.scan.status === "done" || bb.scan.status === "failed") ? (
                   <>
-                    <Button onClick={() => startBB(false)} disabled={bbBusy}>{bbBusy ? "…" : (bb && bb.scan ? "Пересканировать" : "Запустить Аргус")}</Button>
-                    <Button variant="secondary" onClick={() => startBB(true)} disabled={bbBusy} title="Amass: активный перебор сабдоменов + ASN/netblock">Глубокий</Button>
+                    <Button block onClick={() => startBB(false)} disabled={bbBusy}>{bbBusy ? "…" : (bb && bb.scan ? "Пересканировать ▶" : "Запустить Аргус ▶")}</Button>
+                    <Button block variant="secondary" size="sm" style={{ marginTop: 10 }} onClick={() => startBB(true)} disabled={bbBusy}>Глубокий (Amass)</Button>
                   </>
-                ) : <span style={{ font: "13px var(--font-mono)", color: "var(--accent)" }}>⟳ {bb.scan.status === "queued" ? "в очереди…" : "сканирую…"}</span>}
-              </div>
-              {bb && bb.scan && bb.scan.status === "failed" ? <div style={{ color: "var(--sev-critical)", font: "13px var(--font-ui)" }}>Ошибка: {bb.scan.error || "скан не удался"}</div> : null}
-              {bb && bb.scan && bb.scan.status === "done" ? (
-                <div>
-                  <div style={{ font: "12px var(--font-mono)", color: "var(--text-3)", marginBottom: 10 }}>хостов: {bb.scan.n_hosts} · находок: {bb.scan.n_findings} · {bb.scan.deep ? "глубокий (Amass)" : "быстрый"}</div>
-                  {bb.findings.length ? bb.findings.map((f, i) => (
-                    <div key={i} style={{ display: "flex", gap: 10, padding: "8px 0", borderTop: i ? "1px solid var(--border-1)" : "none", alignItems: "baseline" }}>
-                      <span style={{ width: 62, flex: "none", font: "10px var(--font-mono)", textTransform: "uppercase", color: sevColor(f.severity) }}>{f.severity}</span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ font: "13px var(--font-ui)", color: "var(--text-1)" }}>{f.title || f.kind}</div>
-                        <div style={{ font: "11.5px var(--font-mono)", color: "var(--text-3)", wordBreak: "break-all" }}>{f.url}{f.evidence ? " · " + f.evidence : ""}</div>
-                      </div>
-                    </div>
-                  )) : <div style={{ color: "var(--confirm)", font: "13px var(--font-ui)" }}>✓ Внешних экспозиций не найдено.</div>}
-                </div>
-              ) : null}
-            </Card>
+                ) : <div style={{ font: "13px var(--font-mono)", color: "var(--accent)" }}>⟳ {bb.scan.status === "queued" ? "в очереди…" : "сканирую…"}</div>}
+                {bb && bb.scan && bb.scan.status === "failed" ? <div style={{ color: "var(--sev-critical)", font: "12px var(--font-ui)", marginTop: 10 }}>Ошибка: {bb.scan.error || "скан не удался"}</div> : null}
+                {bb && bb.scan && bb.scan.status === "done" ? <div style={{ font: "11.5px var(--font-mono)", color: "var(--text-3)", marginTop: 10 }}>{bb.scan.deep ? "глубокий (Amass)" : "быстрый"} · {bb.scan.n_hosts} хостов</div> : null}
+              </Card>
 
-            {/* Функции домена — тоглы (как у репозитория) */}
-            <Card pad={18}>
-              <div style={{ display: "flex", alignItems: "center", marginBottom: 12 }}>
-                <Caps style={{ flex: 1 }}>Функции этого домена</Caps>
-                {monthly ? <span style={{ font: "12px var(--font-mono)", color: "var(--text-2)" }}>{rub(monthly)} / мес</span> : null}
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                {catalog.map(a => {
-                  const on = active.has(a.id);
-                  return (
-                    <div key={a.id} style={{ display: "flex", gap: 14, alignItems: "flex-start", padding: "12px 0", borderTop: "1px solid var(--border-1)" }}>
-                      <span style={{ fontSize: 16, width: 22, textAlign: "center", flex: "none" }}>{a.icon}</span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                          <span style={{ font: "510 14px var(--font-ui)", color: "var(--text-1)" }}>{a.name}</span>
-                          <span style={{ font: "12px var(--font-mono)", color: "var(--text-3)" }}>{rub(a.price)}/мес</span>
+              <Card pad={18}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
+                  <Caps style={{ flex: 1 }}>Функции этого домена</Caps>
+                  <span style={{ font: "11.5px var(--font-mono)", color: "var(--text-2)" }}>{rub(monthly)}/мес</span>
+                </div>
+                <div style={{ font: "11.5px/1.5 var(--font-ui)", color: "var(--text-3)", marginBottom: 14 }}>
+                  Помесячные списываются с баланса при включении. Работает только по подтверждённому домену.</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  {catalog.map(a => {
+                    const on = active.has(a.id);
+                    return (
+                      <div key={a.id} style={{ display: "flex", gap: 11, alignItems: "flex-start" }}>
+                        <Toggle on={on} disabled={busyAddon === a.id} onClick={() => toggle(a)} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ display: "flex", alignItems: "baseline", gap: 7, flexWrap: "wrap" }}>
+                            <span style={{ fontSize: 12 }}>{a.icon}</span>
+                            <span style={{ font: "510 13px var(--font-ui)", color: on ? "var(--text-1)" : "var(--text-2)" }}>{a.name}</span>
+                          </div>
+                          <div style={{ font: "11.5px/1.5 var(--font-ui)", color: "var(--text-3)", marginTop: 4 }}>{a.desc}</div>
+                          <div style={{ font: "11.5px var(--font-mono)", color: "var(--text-3)", marginTop: 4 }}>{rub(a.price)} / мес</div>
                         </div>
-                        <div style={{ font: "12.5px/1.5 var(--font-ui)", color: "var(--text-2)", marginTop: 4 }}>{a.desc}</div>
                       </div>
-                      <Toggle on={on} disabled={busyAddon === a.id} onClick={() => toggle(a)} />
-                    </div>
-                  );
-                })}
-              </div>
-              <div style={{ font: "11.5px var(--font-ui)", color: "var(--text-3)", marginTop: 12 }}>
-                Помесячно, списываются в день подключения, отключаются в один клик. Работает только по подтверждённому домену (RoE).</div>
-            </Card>
+                    );
+                  })}
+                </div>
+              </Card>
+            </div>
           </div>
         ) : null}
       </div>

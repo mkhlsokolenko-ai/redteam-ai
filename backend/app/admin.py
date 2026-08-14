@@ -245,20 +245,26 @@ def list_users(db: DbSession = Depends(get_db)):
 def delete_user(user_id: int, sess: Session = Depends(require_admin), db: DbSession = Depends(get_db)):
     """Удалить юзера и ВСЕ его данные (чистка мёртвых душ). Каскад вручную (FK-safe order). Админа удалить нельзя."""
     from sqlalchemy import delete as sa_delete
-    from .models import (BillingLedger, ChatMessage, Domain, Finding, FindingHistory,
-                         MagicToken, Payment, RepoAddon, Refund, Scan)
+    from .models import (BillingLedger, BlackboxFinding, BlackboxScan, ChatMessage, Domain,
+                         DomainAddon, Finding, FindingHistory, MagicToken, Payment, Repo,
+                         RepoAddon, Refund, Scan)
     u = db.get(User, user_id)
     if not u:
         raise HTTPException(status_code=404, detail="Юзер не найден")
     if settings.is_admin(u.email) or u.role == "admin":
         raise HTTPException(status_code=403, detail="Нельзя удалить админа — снимите права сначала")
-    scan_ids = [r for r in db.scalars(select(Scan.id).where(Scan.user_id == user_id)).all()]
-    repo_ids = [r for r in db.scalars(select(Repo.id).where(Repo.user_id == user_id)).all()]
+    scan_ids = list(db.scalars(select(Scan.id).where(Scan.user_id == user_id)).all())
+    repo_ids = list(db.scalars(select(Repo.id).where(Repo.user_id == user_id)).all())
+    bb_ids = list(db.scalars(select(BlackboxScan.id).where(BlackboxScan.user_id == user_id)).all())
     if scan_ids:
         db.execute(sa_delete(Finding).where(Finding.scan_id.in_(scan_ids)))
     if repo_ids:
         db.execute(sa_delete(RepoAddon).where(RepoAddon.repo_id.in_(repo_ids)))
-    for Model in (FindingHistory, Scan, Repo, BillingLedger, Payment, Refund, Domain, Session, MagicToken, ChatMessage):
+    if bb_ids:
+        db.execute(sa_delete(BlackboxFinding).where(BlackboxFinding.scan_id.in_(bb_ids)))
+    # FK-safe: сперва дети доменов (blackbox_scans, domain_addons), потом сами домены
+    for Model in (FindingHistory, Scan, BlackboxScan, DomainAddon, Repo, BillingLedger,
+                  Payment, Refund, Domain, Session, MagicToken, ChatMessage):
         db.execute(sa_delete(Model).where(Model.user_id == user_id))
     email = u.email
     db.delete(u)
