@@ -72,6 +72,17 @@
      "targets": [
        {"expr": "redteam_gpu_mem_used_mb", "legendFormat": "used {{gpu}}", "refId": "A"},
        {"expr": "redteam_gpu_mem_total_mb", "legendFormat": "total {{gpu}}", "refId": "B"}
-     ]}
+     ]},
+
+    {"type": "row", "title": "Маховик (Аргус/Мутант)", "gridPos": {"h": 1, "w": 24, "x": 0, "y": 30}},
+    {"type": "timeseries", "title": "Реальные сиды датасета (накопление из прод-трафика)", "gridPos": {"h": 7, "w": 16, "x": 0, "y": 31},
+     "datasource": {"type": "prometheus", "uid": "prometheus"},
+     "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "fillOpacity": 15, "stepInterval": ""}, "thresholds": {"steps": [{"color": "text", "value": null}, {"color": "green", "value": 40}]}}},
+     "targets": [{"expr": "redteam_flywheel_seeds", "legendFormat": "{{source}}", "refId": "A"}]},
+    {"type": "stat", "title": "Аргус confirmed-seeds", "gridPos": {"h": 7, "w": 8, "x": 16, "y": 31},
+     "datasource": {"type": "prometheus", "uid": "prometheus"},
+     "fieldConfig": {"defaults": {"thresholds": {"steps": [{"color": "text", "value": null}, {"color": "green", "value": 40}]}, "color": {"mode": "thresholds"}}},
+     "options": {"colorMode": "value", "graphMode": "area", "textMode": "value_and_name"},
+     "targets": [{"expr": "redteam_flywheel_seeds{source=\"argus_confirmed\"}", "legendFormat": "готов к ретрейну ≥40", "refId": "A"}]}
   ]
 }

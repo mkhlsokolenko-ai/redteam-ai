@@ -66,6 +66,17 @@ def metrics():
         except Exception:
             up = 0
         out.append(f'redteam_service_up{{service="{name}"}} {up}')
+    # 🧬👁 маховик: сколько реальных сидов накоплено (Аргус-harvest из прод) + Мутант-gold
+    out.append("# TYPE redteam_flywheel_seeds gauge")
+    for name, path in (("argus_confirmed", _SEED_POOL),
+                       ("mutant_gold", "/root/RedTeam/data/mutant/mutant_gold.jsonl")):
+        n = 0
+        try:
+            with open(path, encoding="utf-8") as fp:
+                n = sum(1 for ln in fp if ln.strip())
+        except Exception:
+            n = 0
+        out.append(f'redteam_flywheel_seeds{{source="{name}"}} {n}')
     return _R("\n".join(out) + "\n", mimetype="text/plain")
 
 
@@ -131,6 +142,24 @@ def _ctx_for(repo_dir: str, cand: dict) -> str:
         return ""
 
 
+_SEED_POOL = os.environ.get("SEED_POOL", "/root/RedTeam/data/argus/confirmed_seeds.jsonl")
+_HARVEST = os.environ.get("HARVEST_SEEDS", "1") == "1"
+
+
+def _harvest_seed(cls, code, repo, file, line):
+    """👁 Аргус-интейк из живого прод-трафика: каждая confirmed mapped-находка → seed-пул с lineage.
+    Кормит маховик (argus_cycle GATHER читает {code,cls}, дедуп по code-hash). Append-only, best-effort."""
+    if not _HARVEST or not code or not cls:
+        return
+    try:
+        os.makedirs(os.path.dirname(_SEED_POOL), exist_ok=True)
+        with open(_SEED_POOL, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"code": code[:6000], "cls": cls, "repo": repo, "path": file,
+                                "line": line, "src": "prod-scan"}, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
 @app.post("/scan")
 def scan():
     d = request.get_json(force=True) or {}
@@ -194,6 +223,8 @@ def scan():
                 if v.get("class"):                           # ПЕРЕКЛАССИФИКАЦИЯ судьёй (детектор мог ошибиться)
                     cls = v["class"]
                 conf = "confirmed" if v.get("exploitable") else "uncertain"
+                if conf == "confirmed":                        # 👁 Аргус: живой confirmed → seed-пул маховика
+                    _harvest_seed(cls, c.get("code", ""), d.get("repo_url", ""), c.get("file", ""), c.get("line", 0))
                 chain = v.get("attack_chain") or v.get("chain", "")
                 rich = {"why": v.get("why", ""), "poc": v.get("poc", ""),
                         "fix": v.get("fix", ""), "fix_prompt": v.get("fix_prompt", ""),
