@@ -106,8 +106,31 @@ def handle_update(db: DbSession, update: dict) -> None:
             send(cid, "🔕 Отписано — уведомления больше не приходят. Снова подключить: «Подключить Telegram» в кабинете.")
         else:
             send(cid, "Вы и так не подписаны.")
+    elif cmd == "/balance":
+        user = db.scalar(select(User).where(User.telegram_chat_id == cid))
+        if user:
+            bal = f"{user.balance_kopecks / 100:,.0f}".replace(",", " ")
+            send(cid, f"💰 Баланс: <b>{bal} ₽</b>")
+        else:
+            send(cid, "❌ Не подключено. «Подключить Telegram» в кабинете red-team.tech.")
+    elif cmd == "/scans":
+        import re as _re
+        from sqlalchemy import func as _func
+        from .models import Finding, Scan
+        user = db.scalar(select(User).where(User.telegram_chat_id == cid))
+        if not user:
+            send(cid, "❌ Не подключено. «Подключить Telegram» в кабинете."); return
+        rows = db.scalars(select(Scan).where(Scan.user_id == user.id).order_by(Scan.id.desc()).limit(5)).all()
+        if not rows:
+            send(cid, "Сканов пока нет — запусти скан в кабинете."); return
+        lines = ["<b>Последние сканы:</b>"]
+        for s in rows:
+            repo = _re.sub(r"//[^@/]+@", "//", s.repo_url or "").replace("https://github.com/", "")
+            nf = db.scalar(select(_func.count(Finding.id)).where(Finding.scan_id == s.id)) or 0
+            lines.append(f"• <code>{repo}</code> — {s.grade or '—'} · {nf} нах. · {s.status}")
+        send(cid, "\n".join(lines))
     elif cmd == "/help":
-        send(cid, "<b>Команды:</b>\n/start — привязать аккаунт\n/status — статус подключения\n/stop — отписаться от уведомлений\n/help — эта справка\n\nБот шлёт: ✅ готовые сканы · ↩ регресс (возврат дыры) · ⚠️ падения сервиса.")
+        send(cid, "<b>Команды:</b>\n/start — привязать аккаунт\n/status — статус подключения\n/balance — баланс аккаунта\n/scans — последние 5 сканов\n/stop — отписаться\n/help — справка\n\nБот шлёт: ✅ готовые сканы · ↩ регресс (возврат дыры) · ⚠️ падения сервиса.")
     else:
         send(cid, "Не понял 🤔 /help — список команд.")
 
