@@ -10,7 +10,7 @@ set -u
 ROOT="${ROOT:-/root/RedTeam}"
 CONF="$ROOT/data/argus/confirmed_seeds.jsonl"
 MUT="$ROOT/data/mutant/mutant_gold.jsonl"
-MIN_NEW="${MIN_NEW:-40}"          # порог argus_cycle: меньше — тонкий срез, не двигает метрику
+MIN_NEW="${MIN_NEW:-100}"          # порог argus_cycle: меньше — тонкий срез, не двигает метрику
 
 cnt(){ [ -f "$1" ] && grep -c . "$1" 2>/dev/null || echo 0; }
 c_conf=$(cnt "$CONF"); c_mut=$(cnt "$MUT"); total=$((c_conf + c_mut))
