@@ -101,7 +101,10 @@ def handle_update(db: DbSession, update: dict) -> None:
                 db.commit()
                 send(cid, "✅ <b>Telegram подключён.</b> Сюда будут приходить уведомления мониторинга red-team.tech.\n\n/help — команды.")
                 return
-            send(cid, "⚠️ Ссылка привязки недействительна или устарела. Возьмите новую в кабинете (Профиль → «Подключить Telegram»).")
+            if db.scalar(select(User).where(User.telegram_chat_id == cid)):
+                send(cid, "✅ <b>Вы уже подключены.</b> Уведомления приходят сюда. /help — команды.")
+            else:
+                send(cid, "⚠️ Ссылка привязки недействительна или устарела (она одноразовая). Возьмите новую в кабинете: Профиль → «Подключить Telegram».")
             return
         send(cid, "Привет! Это бот уведомлений <b>red-team.tech</b>. Чтобы подключить аккаунт — откройте «Подключить Telegram» в кабинете сканера.\n\n/status · /stop · /help")
     elif cmd == "/status":
