@@ -153,8 +153,9 @@ def _harvest_seed(cls, code, repo, file, line):
         return
     try:
         os.makedirs(os.path.dirname(_SEED_POOL), exist_ok=True)
+        safe_repo = re.sub(r"//[^@/\s]+@", "//", repo or "")   # вырезать github-токен из auth-clone URL
         with open(_SEED_POOL, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"code": code[:6000], "cls": cls, "repo": repo, "path": file,
+            f.write(json.dumps({"code": code[:6000], "cls": cls, "repo": safe_repo, "path": file,
                                 "line": line, "src": "prod-scan"}, ensure_ascii=False) + "\n")
     except Exception:
         pass
