@@ -78,21 +78,38 @@ def handle_update(db: DbSession, update: dict) -> None:
     chat_id = chat.get("id")
     if not (text and chat_id):
         return
-    if text.startswith("/start"):
+    cid = str(chat_id)
+    cmd = text.split()[0].lower().split("@")[0]         # «/status@redteamtech_bot» → «/status»
+    if cmd == "/start":
         parts = text.split(maxsplit=1)
         token = parts[1].strip() if len(parts) > 1 else ""
         if token:
             user = db.scalar(select(User).where(User.telegram_bind_token == token))
             if user:
-                user.telegram_chat_id = str(chat_id)
+                user.telegram_chat_id = cid
                 user.telegram_bind_token = None
                 db.commit()
-                send(str(chat_id), "✅ <b>Telegram подключён.</b> Сюда будут приходить уведомления мониторинга red-team.tech.")
+                send(cid, "✅ <b>Telegram подключён.</b> Сюда будут приходить уведомления мониторинга red-team.tech.\n\n/help — команды.")
                 return
-        send(str(chat_id), "Привет! Это бот уведомлений <b>red-team.tech</b>. "
-                           "Чтобы подключить аккаунт — откройте ссылку «Подключить Telegram» в кабинете сканера.")
+            send(cid, "⚠️ Ссылка привязки недействительна или устарела. Возьмите новую в кабинете (Профиль → «Подключить Telegram»).")
+            return
+        send(cid, "Привет! Это бот уведомлений <b>red-team.tech</b>. Чтобы подключить аккаунт — откройте «Подключить Telegram» в кабинете сканера.\n\n/status · /stop · /help")
+    elif cmd == "/status":
+        user = db.scalar(select(User).where(User.telegram_chat_id == cid))
+        send(cid, f"✅ Подключено к <b>{user.email}</b>. Уведомления включены." if user
+              else "❌ Не подключено. Откройте «Подключить Telegram» в кабинете red-team.tech.")
+    elif cmd == "/stop":
+        user = db.scalar(select(User).where(User.telegram_chat_id == cid))
+        if user:
+            user.telegram_chat_id = None
+            db.commit()
+            send(cid, "🔕 Отписано — уведомления больше не приходят. Снова подключить: «Подключить Telegram» в кабинете.")
+        else:
+            send(cid, "Вы и так не подписаны.")
+    elif cmd == "/help":
+        send(cid, "<b>Команды:</b>\n/start — привязать аккаунт\n/status — статус подключения\n/stop — отписаться от уведомлений\n/help — эта справка\n\nБот шлёт: ✅ готовые сканы · ↩ регресс (возврат дыры) · ⚠️ падения сервиса.")
     else:
-        send(str(chat_id), "Я шлю уведомления мониторинга red-team.tech. Управление — в кабинете на red-team.tech.")
+        send(cid, "Не понял 🤔 /help — список команд.")
 
 
 def set_webhook() -> dict | None:
