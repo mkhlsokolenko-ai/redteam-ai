@@ -251,10 +251,8 @@ def _run_scan_job(scan_id: int, repo_url: str, tier: str, loc: int, github_token
         scan.status = "done"; scan.grade = result["grade"]; scan.finished_at = utcnow()
         db.commit(); db.refresh(scan)
         _notify_after_scan(db, user, repo_url, scan, result["findings"], regress_on=("regress" in addons))
-        if user.balance_kopecks < settings.min_scan_kopecks:
-            from . import emails
-            try: emails.send_low_balance(user.email, user.balance_kopecks)
-            except Exception: _log.warning("[scan job %s] low_balance email FAIL", scan_id, exc_info=True)
+        try: ledger.check_low_balance(db, user)      # алерт (телега+почта) при падении ниже пользоват. порога
+        except Exception: _log.warning("[scan job %s] low_balance check FAIL", scan_id, exc_info=True)
     except Exception:
         _log.exception("[scan job %s] UNEXPECTED repo=%s tier=%s", scan_id, repo_url, tier)
         try:

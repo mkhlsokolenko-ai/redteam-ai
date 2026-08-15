@@ -53,6 +53,16 @@ def send(chat_id: str, text: str) -> bool:
     return bool(data and data.get("ok"))
 
 
+def send_buttons(chat_id: str, text: str, rows: list) -> bool:
+    """Сообщение с inline-кнопками. rows = [[{text,url}], ...] (каждый список = строка кнопок)."""
+    if not (settings.telegram_enabled and chat_id):
+        return False
+    data = _api("sendMessage", {"chat_id": chat_id, "text": text, "parse_mode": "HTML",
+                                "disable_web_page_preview": True,
+                                "reply_markup": {"inline_keyboard": rows}})
+    return bool(data and data.get("ok"))
+
+
 def notify_user(user: User, text: str) -> bool:
     """Уведомить пользователя, если он привязал Telegram."""
     if not (settings.telegram_enabled and user and user.telegram_chat_id):
@@ -129,8 +139,26 @@ def handle_update(db: DbSession, update: dict) -> None:
             nf = db.scalar(select(_func.count(Finding.id)).where(Finding.scan_id == s.id)) or 0
             lines.append(f"• <code>{repo}</code> — {s.grade or '—'} · {nf} нах. · {s.status}")
         send(cid, "\n".join(lines))
+    elif cmd == "/topup":
+        user = db.scalar(select(User).where(User.telegram_chat_id == cid))
+        if not user:
+            send(cid, "❌ Не подключено. «Подключить Telegram» в кабинете."); return
+        from . import robokassa
+        rows = []
+        for r in (100, 500, 1000, 3000):
+            try:
+                p = robokassa.create_topup(db, user, r * 100)
+                if p.get("confirmation_url"):
+                    rows.append([{"text": f"{r} ₽", "url": p["confirmation_url"]}])
+            except Exception as e:
+                print(f"[telegram topup] {r}₽ fail: {e}")
+        rows.append([{"text": "Своя сумма на сайте →", "url": f"{settings.base_url.rstrip('/')}/"}])
+        if len(rows) > 1:
+            send_buttons(cid, "💳 <b>Пополнить баланс</b>\nВыбери сумму — откроется страница оплаты (Робокасса: СБП/карта, чек НПД на почту):", rows)
+        else:
+            send(cid, "Оплата временно недоступна — попробуй в кабинете на red-team.tech.")
     elif cmd == "/help":
-        send(cid, "<b>Команды:</b>\n/start — привязать аккаунт\n/status — статус подключения\n/balance — баланс аккаунта\n/scans — последние 5 сканов\n/stop — отписаться\n/help — справка\n\nБот шлёт: ✅ готовые сканы · ↩ регресс (возврат дыры) · ⚠️ падения сервиса.")
+        send(cid, "<b>Команды:</b>\n/start — привязать аккаунт\n/status — статус подключения\n/balance — баланс аккаунта\n/topup — пополнить баланс\n/scans — последние 5 сканов\n/stop — отписаться\n/help — справка\n\nБот шлёт: ✅ готовые сканы · ↩ регресс (возврат дыры) · ⚠️ низкий баланс · падения сервиса.")
     else:
         send(cid, "Не понял 🤔 /help — список команд.")
 

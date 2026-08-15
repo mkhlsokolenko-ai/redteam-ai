@@ -26,6 +26,8 @@ class User(Base):
     pdn_consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     role: Mapped[str] = mapped_column(String(16), default="user")          # user | admin
     balance_kopecks: Mapped[int] = mapped_column(BigInteger, default=0)    # денормализ. кэш леджера
+    low_balance_kopecks: Mapped[int] = mapped_column(BigInteger, default=0)  # порог алерта «баланс на исходе» (0=выкл)
+    low_balance_alerted: Mapped[bool] = mapped_column(Boolean, default=False)  # чтобы не спамить (сброс при пополнении выше порога)
     demo_used: Mapped[bool] = mapped_column(Boolean, default=False)        # бесплатный демо-скан (1 на аккаунт)
     report_logo: Mapped[str | None] = mapped_column(Text, nullable=True)   # co-branding: data:image/... URI для шапки PDF
     telegram_chat_id: Mapped[str | None] = mapped_column(String(32), nullable=True)    # привязан после /start бота

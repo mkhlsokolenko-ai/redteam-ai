@@ -53,6 +53,7 @@ export const api = {
   balance: () => req("/billing/balance"),
   history: () => req("/billing/history"),
   topup: (amount_kopecks) => req("/billing/topup", { method: "POST", body: JSON.stringify({ amount_kopecks }) }),
+  setLowBalance: (threshold_kopecks) => req("/billing/low-balance", { method: "POST", body: JSON.stringify({ threshold_kopecks }) }),
   // scans
   demoScan: (repo_url, tier = "fast") => req("/scans/demo", { method: "POST", timeout: 600000, body: JSON.stringify({ repo_url, tier }) }),
   estimate: (repo_url, tier = "fast") => req("/scans/estimate", { method: "POST", body: JSON.stringify({ repo_url, tier }) }),

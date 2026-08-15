@@ -24,3 +24,27 @@ def apply(db: DbSession, user: User, delta_kopecks: int, reason: str, ref: str |
     db.add(BillingLedger(user_id=user.id, delta_kopecks=delta_kopecks,
                          reason=reason, ref=ref, balance_after=new_balance))
     return new_balance
+
+
+def check_low_balance(db, user) -> None:
+    """Алерт «баланс на исходе» при падении ниже порога (раз; сброс при пополнении выше). Вызывать после commit."""
+    thr = getattr(user, "low_balance_kopecks", 0) or 0
+    if thr <= 0:
+        return
+    if user.balance_kopecks < thr and not user.low_balance_alerted:
+        user.low_balance_alerted = True
+        db.commit()
+        try:
+            from . import telegram
+            telegram.notify_user(user, f"⚠️ <b>Баланс на исходе</b>\nОсталось <b>{user.balance_kopecks / 100:.0f} ₽</b> "
+                                       f"(порог {thr / 100:.0f} ₽). Пополнить — /topup")
+        except Exception:
+            pass
+        try:
+            from . import emails
+            emails.send_low_balance(user.email, user.balance_kopecks)
+        except Exception:
+            pass
+    elif user.balance_kopecks >= thr and user.low_balance_alerted:
+        user.low_balance_alerted = False
+        db.commit()

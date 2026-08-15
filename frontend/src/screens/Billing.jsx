@@ -9,12 +9,19 @@ export default function Billing({ onHome, user, go }) {
   const [amount, setAmount] = React.useState(50000);
   const [hist, setHist] = React.useState([]);
   const [err, setErr] = React.useState("");
+  const [lowThr, setLowThr] = React.useState(0);       // порог алерта «баланс на исходе» (₽)
+  const [lowSaved, setLowSaved] = React.useState(false);
 
   const load = async () => {
-    try { setBalance((await api.balance()).balance_kopecks); } catch {}
+    try { const b = await api.balance(); setBalance(b.balance_kopecks); setLowThr(Math.round((b.low_balance_kopecks || 0) / 100)); } catch {}
     try { setHist(await api.history()); } catch {}
   };
   React.useEffect(() => { load(); }, []);
+
+  const saveLow = async () => {
+    try { await api.setLowBalance(Math.max(0, Math.round((parseFloat(lowThr) || 0) * 100))); setLowSaved(true); UI.toast("Порог сохранён", "info"); setTimeout(() => setLowSaved(false), 2500); }
+    catch (e) { UI.toast(e.message || "Ошибка", "err"); }
+  };
 
   const topup = async () => {
     setErr("");
@@ -37,10 +44,10 @@ export default function Billing({ onHome, user, go }) {
             <span style={{ font: "590 22px var(--font-mono)", color: "var(--text-1)" }}>{rub(balance)}</span>
           </div>
           <Caps style={{ marginBottom: 10 }}>Пополнить</Caps>
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            {[10000, 50000, 100000, 300000].map(a => (
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            {[10000, 50000, 100000].map(a => (
               <button key={a} onClick={() => setAmount(a)}
-                style={{ padding: "10px 18px", borderRadius: "var(--radius-m)", cursor: "pointer",
+                style={{ padding: "10px 14px", borderRadius: "var(--radius-m)", cursor: "pointer",
                 font: "510 15px var(--font-mono)", transition: "all var(--transition-fast)",
                 border: "1px solid " + (amount === a ? "var(--accent-border)" : "var(--border-2)"),
                 background: amount === a ? "var(--accent-bg)" : "var(--bg-2)",
@@ -49,14 +56,31 @@ export default function Billing({ onHome, user, go }) {
             <input type="number" min="50" step="10" placeholder="Своя сумма, ₽" inputMode="numeric"
               value={amount ? Math.round(amount / 100) : ""}
               onChange={e => { const v = parseFloat(e.target.value); setAmount(v > 0 ? Math.round(v * 100) : 0); }}
-              style={{ width: 140, height: 42, padding: "0 12px", borderRadius: "var(--radius-m)",
+              style={{ width: 118, height: 42, padding: "0 10px", borderRadius: "var(--radius-m)",
                 border: "1px solid var(--border-2)", background: "var(--bg-2)", color: "var(--text-1)",
-                font: "510 15px var(--font-mono)", outline: "none" }} />
-            <Button style={{ marginLeft: "auto", height: 42 }} onClick={topup}>Пополнить · СБП/карта</Button>
+                font: "510 14px var(--font-mono)", outline: "none" }} />
+            <Button style={{ marginLeft: "auto", height: 42 }} onClick={topup}>Пополнить</Button>
           </div>
           {err ? <div style={{ color: "var(--accent)", font: "13px var(--font-ui)", marginTop: 10 }}>{err}</div> : null}
           <div style={{ font: "12px var(--font-ui)", color: "var(--text-3)", marginTop: 10 }}>
-            Оплата через Робокассу (СБП, карта). Чек НПД придёт на почту. Возврат остатка — по запросу.</div>
+            Оплата через Робокассу (СБП, карта). Чек НПД придёт на почту. Возврат остатка — по запросу.
+            {user && user.telegram_connected ? <> · Пополнять можно и из Telegram: команда <b>/topup</b>.</> : null}</div>
+        </Card>
+
+        <Card pad={24} style={{ marginBottom: 20 }}>
+          <Caps style={{ marginBottom: 10 }}>Уведомление о низком балансе</Caps>
+          <div style={{ font: "13px/1.5 var(--font-ui)", color: "var(--text-2)", marginBottom: 12 }}>
+            Пришлём алерт в Telegram и на почту, когда баланс упадёт ниже порога. <b>0</b> — выключено.</div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <input type="number" min="0" step="50" inputMode="numeric" value={lowThr}
+              onChange={e => setLowThr(e.target.value)} placeholder="Порог, ₽"
+              style={{ width: 140, height: 42, padding: "0 12px", borderRadius: "var(--radius-m)",
+                border: "1px solid var(--border-2)", background: "var(--bg-2)", color: "var(--text-1)",
+                font: "510 15px var(--font-mono)", outline: "none" }} />
+            <span style={{ font: "13px var(--font-ui)", color: "var(--text-3)" }}>₽</span>
+            <Button variant="secondary" style={{ marginLeft: "auto", height: 42 }} onClick={saveLow}>
+              {lowSaved ? "✓ Сохранено" : "Сохранить"}</Button>
+          </div>
         </Card>
 
         <Card pad={24}>

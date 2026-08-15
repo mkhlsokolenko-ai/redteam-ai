@@ -26,7 +26,21 @@ YK_API = "https://api.yookassa.ru/v3"
 
 @router.get("/balance")
 def balance(user: User = Depends(current_user)):
-    return {"balance_kopecks": user.balance_kopecks}
+    return {"balance_kopecks": user.balance_kopecks,
+            "low_balance_kopecks": getattr(user, "low_balance_kopecks", 0) or 0}
+
+
+class LowBalanceRequest(BaseModel):
+    threshold_kopecks: int = Field(ge=0, le=100000000)
+
+
+@router.post("/low-balance")
+def set_low_balance(body: LowBalanceRequest, db: DbSession = Depends(get_db), user: User = Depends(current_user)):
+    """Порог алерта «баланс на исходе» (0=выкл). Придёт в Telegram + на почту при падении ниже."""
+    user.low_balance_kopecks = int(body.threshold_kopecks)
+    user.low_balance_alerted = False
+    db.commit()
+    return {"ok": True, "low_balance_kopecks": user.low_balance_kopecks}
 
 
 @router.get("/history")
