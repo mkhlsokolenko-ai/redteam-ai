@@ -104,3 +104,36 @@ def set_webhook() -> dict | None:
     if settings.telegram_webhook_secret:
         payload["secret_token"] = settings.telegram_webhook_secret
     return _api("setWebhook", payload)
+
+
+def delete_webhook() -> dict | None:
+    """Снять вебхук — нужно перед long-polling (режимы взаимоисключающие)."""
+    return _api("deleteWebhook", {"drop_pending_updates": False})
+
+
+_POLL = {"offset": 0}
+
+
+def poll_once(db: DbSession) -> int:
+    """Long-poll getUpdates ЧЕРЕЗ ПРОКСИ (Telegram недоступен по вебхуку с RU-IP: входящее в РФ
+    таймаутит; исходящее через SOCKS работает) → handle_update. Блокируется до ~30с."""
+    if not settings.telegram_enabled:
+        return 0
+    try:
+        with httpx.Client(timeout=40, proxy=_proxy()) as c:
+            data = c.post(f"{API}/bot{settings.telegram_bot_token}/getUpdates",
+                          json={"offset": _POLL["offset"], "timeout": 30, "allowed_updates": ["message"]}).json()
+    except Exception as e:
+        print(f"[telegram poll] {e}")
+        return 0
+    if not data.get("ok"):
+        return 0
+    n = 0
+    for upd in data.get("result", []):
+        _POLL["offset"] = upd["update_id"] + 1
+        try:
+            handle_update(db, upd)
+        except Exception as e:
+            print(f"[telegram poll] handle err: {e}")
+        n += 1
+    return n

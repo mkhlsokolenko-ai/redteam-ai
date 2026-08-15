@@ -55,9 +55,33 @@ async def charge_addons_task(ctx):
     _log.info("[arq] recurring-addons: %s", res)
 
 
+async def _telegram_poll_loop():
+    """Long-poll Telegram через прокси (вебхук не работает с RU-IP). Один поллер = scan-worker (single-proc)."""
+    from . import telegram
+    from .config import settings
+    from .db import SessionLocal
+    telegram.delete_webhook()                          # снять вебхук перед getUpdates
+    _log.info("[telegram] long-polling запущен (bot=%s)", settings.telegram_bot_username)
+    loop = asyncio.get_event_loop()
+    while True:
+        try:
+            db = SessionLocal()
+            await loop.run_in_executor(None, telegram.poll_once, db)
+            db.close()
+        except Exception as e:
+            _log.warning("[telegram] poll loop err: %s", e)
+            await asyncio.sleep(3)
+
+
 async def _startup(ctx):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     _cleanup_stuck_scans()
+    try:
+        from .config import settings
+        if settings.telegram_enabled:
+            asyncio.create_task(_telegram_poll_loop())
+    except Exception:
+        _log.warning("[telegram] poll start FAIL", exc_info=True)
     _log.info("[arq] воркер поднят (max_jobs=1)")
 
 
