@@ -123,3 +123,4 @@ data/distill/gpt_target.jsonl
 data/distill/broaden_target.jsonl
 data/distill/round2_target.jsonl
 !data/labeled/supply_gold.jsonl
+deploy/.box-secrets

@@ -29,12 +29,14 @@ services:
 
   # SSH-туннель до GPU-воркера (qudata): worker-tunnel:8910 → каскад на боксе.
   # Ключ qkey монтируется (в git не коммитим); наружу порт не публикуем — только внутри сети compose.
+  # Хост/порт бокса — из .env (BOX_SSH_HOST/BOX_SSH_PORT). Смена бокса = правка .env + up -d worker-tunnel
+  # (или ./deploy/new-box.sh <host> <port> делает это сам). Compose больше не редактируем.
   worker-tunnel:
     image: alpine:3.20
     restart: unless-stopped
     volumes:
       - ./qkey:/qkey:ro
-    command: ["sh","-c","apk add --no-cache openssh-client >/dev/null 2>&1; cp /qkey /tmp/k && chmod 600 /tmp/k; while true; do ssh -N -L 0.0.0.0:8910:127.0.0.1:8910 -D 0.0.0.0:1080 -p 16398 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes -i /tmp/k root@ssh6.qudata.ai; echo reconnect; sleep 3; done"]
+    command: ["sh","-c","apk add --no-cache openssh-client >/dev/null 2>&1; cp /qkey /tmp/k && chmod 600 /tmp/k; while true; do ssh -N -L 0.0.0.0:8910:127.0.0.1:8910 -D 0.0.0.0:1080 -p ${BOX_SSH_PORT:-16398} -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes -i /tmp/k root@${BOX_SSH_HOST:-ssh6.qudata.ai}; echo reconnect; sleep 3; done"]
 
   backend:
     build:

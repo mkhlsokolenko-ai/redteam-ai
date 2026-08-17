@@ -4,16 +4,39 @@
 Собран и выверен 13.08.2026 после падения qudata. Два пути: **provision.sh** (свежий бокс за ~15-20 мин)
 и **Docker-образ** (мгновенный `docker run`).
 
+## ⚡ Переезд ОДНОЙ КОМАНДОЙ (рекомендуется)
+
+Бокс qudata эфемерный (падает с ошибкой → аренда нового). Скрипт делает весь переезд сам —
+заливка кода+адаптера, provision, `.easm_secret`, **перецелка worker-tunnel** и smoke-тест:
+
+```bash
+./deploy/new-box.sh <ssh_host> <ssh_port>     # напр. ./deploy/new-box.sh ssh4.qudata.ai 17952
+```
+Секреты — в `deploy/.box-secrets` (не в git): `SERPER_KEY=…` (доркинг L2b), `HARVEST_SINK_SECRET=…`
+(тот же, что в app-tier `.env`). Пути ключей/хоста переопределяются env (`BOX_KEY`/`APP_HOST`/`APP_KEY`).
+Тоннель читает `BOX_SSH_HOST`/`BOX_SSH_PORT` из app-tier `.env` — **compose руками больше не правим**.
+
+> **Durable-маховик:** confirmed-метки теперь льются в app-tier (postgres, `POST /internal/harvest-seed`,
+> секрет-гейт), не только в файл на боксе → падёж бокса больше НЕ теряет накопленные метки.
+> Мониторинг накопления: `GET /internal/harvest-seed/count` (с заголовком `X-Sink-Secret`).
+
+Ниже — ручной путь (что скрипт делает по шагам) для отладки.
+
 ## Архитектура (что крутится)
 
 | Порт | Сервис | Модель | venv | VRAM |
 |------|--------|--------|------|------|
-| 8902 | Гончая — ai-native **детектор** | Qwen2.5-Coder-3B + LoRA v312ds (merged) | vllm-env | ~7.5 ГБ |
-| 8903 | Гемма — классик **детектор** | gemma-4-12B (bnb-4bit) | .venv | ~10 ГБ |
+| 8902 | Гончая — ai-native **детектор** | Qwen2.5-Coder-3B + LoRA v312ds (merged) | vllm-env | ~7 ГБ |
+| 8903 | Codestral — классик **детектор** | Codestral-22B-v0.1-AWQ | vllm-env | ~15 ГБ |
 | 8904 | Экзекьютер — **Верификатор+судья** | Mistral-Small-24B-AWQ | vllm-env | ~19 ГБ |
 | 8910 | **serve_scan** — оркестратор | — (Semgrep/CodeQL/supply/isolation/gitleaks → recall-гейт → Экзекьютер) | .venv | 0 |
 
-Итого VRAM ~43/46 ГБ (запас ~2.6 ГБ — плотно). Поток: `/scan` → `full_gate` (сканеры-фильтр + recall-гейт Гончая‖Гемма) → Экзекьютер (вердикт+PoC+fix).
+Итого VRAM ~41/46 ГБ. Поток: `/scan` → `full_gate` (сканеры-фильтр + recall-гейт Гончая‖Codestral) → Экзекьютер (вердикт+PoC+fix).
+
+> ⚠️ **VRAM ПЛОТНО (3 модели на 46ГБ).** Гончая util = **0.16** (`HOUND_UTIL`, было 0.18 — при рестарте
+> не хватало ~0.12ГБ из-за фрагментации: остальные грузятся первыми и съедают чуть больше). При частичных
+> рестартах возможна гонка за память → **чистый путь: погасить весь vLLM и `start_all.sh` с нуля** (Гончая
+> стартует первой и берёт свою долю до остальных). `pkill -9 -f "serve_.*_vllm|VLLM::EngineCore"` → start_all.
 
 > ⚠️ Слой **Контекста** (`tools/context/crossfile_context.py`) на входе Мистраля пока НЕ подключён (задача #7 / Контекст 2.0).
 
