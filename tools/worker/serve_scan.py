@@ -144,19 +144,29 @@ def _ctx_for(repo_dir: str, cand: dict) -> str:
 
 _SEED_POOL = os.environ.get("SEED_POOL", "/root/RedTeam/data/argus/confirmed_seeds.jsonl")
 _HARVEST = os.environ.get("HARVEST_SEEDS", "1") == "1"
+_SINK_URL = os.environ.get("HARVEST_SINK_URL", "")        # напр. https://red-team.tech/internal/harvest-seed
+_SINK_SECRET = os.environ.get("HARVEST_SINK_SECRET", "")  # общий секрет гейта (в .easm_secret на боксе)
 
 
 def _harvest_seed(cls, code, repo, file, line):
     """👁 Аргус-интейк из живого прод-трафика: каждая confirmed mapped-находка → seed-пул с lineage.
-    Кормит маховик (argus_cycle GATHER читает {code,cls}, дедуп по code-hash). Append-only, best-effort."""
+    DURABLE: шлём на app-tier (переживает падёж бокса) + локальный файл как кэш. Best-effort."""
     if not _HARVEST or not code or not cls:
         return
+    safe_repo = re.sub(r"//[^@/\s]+@", "//", repo or "")       # вырезать github-токен из auth-clone URL
+    seed = {"code": code[:6000], "cls": cls, "repo": safe_repo, "path": file, "line": line, "src": "prod-scan"}
+    # 1) durable-сток на app-tier (главное хранилище — не теряется при падеже бокса)
+    if _SINK_URL and _SINK_SECRET:
+        try:
+            import httpx
+            httpx.post(_SINK_URL, json=seed, headers={"X-Sink-Secret": _SINK_SECRET}, timeout=8)
+        except Exception:
+            pass
+    # 2) локальный файл-кэш (fallback, если сток недоступен)
     try:
         os.makedirs(os.path.dirname(_SEED_POOL), exist_ok=True)
-        safe_repo = re.sub(r"//[^@/\s]+@", "//", repo or "")   # вырезать github-токен из auth-clone URL
         with open(_SEED_POOL, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"code": code[:6000], "cls": cls, "repo": safe_repo, "path": file,
-                                "line": line, "src": "prod-scan"}, ensure_ascii=False) + "\n")
+            f.write(json.dumps(seed, ensure_ascii=False) + "\n")
     except Exception:
         pass
 
@@ -338,6 +348,43 @@ def _cloc(path: str) -> int:
                 except Exception:
                     pass
     return total
+
+
+@app.post("/scan-file")
+def scan_file():
+    """Fast-path одного файла/diff для CLI · IDE · Claude Code hook · CI.
+    {code, filename, deep} → детекторы (Гончая-surface + классик + сканеры), БЕЗ тяжёлого судьи (fast, ~секунды).
+    deep=true → + Экзекьютер-подтверждение эксплуатируемости (медленнее, но precision). Возвращает {file,line,cls}."""
+    import time as _t, shutil as _sh
+    d = request.get_json(force=True) or {}
+    code = d.get("code") or ""
+    fname = os.path.basename((d.get("filename") or "snippet.py").replace("..", "_"))
+    deep = bool(d.get("deep"))
+    if not code.strip():
+        return jsonify({"error": "code required"}), 422
+    t0 = _t.time()
+    tmp = tempfile.mkdtemp(prefix="rtfile_")
+    try:
+        with open(os.path.join(tmp, fname), "w", encoding="utf-8") as f:
+            f.write(code)
+        import full_gate as fg
+        cands = fg.full_gate(tmp, codeql=False)                 # детекторный слой = fast-path
+        if deep and cands:                                      # опц. подтверждение судьёй
+            ex_url = os.environ.get("EXECUTOR_URL", "http://127.0.0.1:8904") + "/executor"
+            for c in cands:
+                if not c.get("mapped", True):
+                    continue
+                try:
+                    r = fg._post_json(ex_url, {"class": c["cls"], "code": (c.get("code") or "")[:11000]})
+                    c["confirmed"] = bool(r.get("exploitable"))
+                except Exception:
+                    c["confirmed"] = None
+        findings = [{"cls": c.get("cls"), "line": c.get("line"), "gate": c.get("gate"),
+                     "confirmed": c.get("confirmed"), "code": (c.get("code") or "")[:300]} for c in cands]
+        return jsonify({"file": fname, "n": len(findings), "findings": findings,
+                        "mode": "deep" if deep else "fast", "elapsed_sec": round(_t.time() - t0, 2)})
+    finally:
+        _sh.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

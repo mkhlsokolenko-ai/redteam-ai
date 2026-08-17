@@ -12,6 +12,7 @@ export PATH="/usr/local/bin:/root/.local/bin:$PATH"
 export VLLM_USE_FLASHINFER_SAMPLER=0   # без nvcc/JIT: greedy-семплинг нативный (flashinfer требует CUDA-toolkit)
 export HOUND_URL=http://127.0.0.1:8902 GEMMA_URL=http://127.0.0.1:8903 EXECUTOR_URL=http://127.0.0.1:8904
 export RECALL_ENABLE=1 CODEQL_ENABLE=1
+export RECALL_MAX_CHUNKS=${RECALL_MAX_CHUNKS:-200}   # SLA-кап: режет хвост больших репо (300→200); tunable
 export SEMGREP_BIN=$ROOT/.venv/bin/semgrep
 export RULES_DIR=$ROOT/tools/semgrep-rules
 export GITLEAKS_BIN=/usr/local/bin/gitleaks
@@ -25,7 +26,7 @@ for p in 8902 8903 8904 8910; do kill_port $p; done
 
 echo "=== [1/4] Гончая vLLM :8902 ==="
 cd $ROOT/tools/cascade
-VLLM_GPU_UTIL=0.18 VLLM_MAXLEN=2048 setsid $VLLM serve_hound_vllm.py --port 8902 >"$LOG/hound.log" 2>&1 &
+VLLM_GPU_UTIL=${HOUND_UTIL:-0.16} VLLM_MAXLEN=2048 setsid $VLLM serve_hound_vllm.py --port 8902 >"$LOG/hound.log" 2>&1 &
 wait_health http://127.0.0.1:8902/health "Гончая" 160 || true
 
 echo "=== [2/4] Экзекьютер vLLM-AWQ :8904 ==="

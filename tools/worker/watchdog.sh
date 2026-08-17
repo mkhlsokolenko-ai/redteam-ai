@@ -13,12 +13,13 @@ export HOME=/root PATH="/usr/local/bin:/root/.local/bin:$PATH"
 export VLLM_USE_FLASHINFER_SAMPLER=0
 export HOUND_URL=http://127.0.0.1:8902 GEMMA_URL=http://127.0.0.1:8903 EXECUTOR_URL=http://127.0.0.1:8904
 export RECALL_ENABLE=1 CODEQL_ENABLE=1 SEMGREP_BIN=$ROOT/.venv/bin/semgrep RULES_DIR=$ROOT/tools/semgrep-rules
+export RECALL_MAX_CHUNKS=${RECALL_MAX_CHUNKS:-200}   # SLA-кап больших репо (durable в watchdog-родителе serve_scan)
 export GITLEAKS_BIN=/usr/local/bin/gitleaks CODEQL_BIN=/opt/codeql/codeql
 [ -f "$ROOT/.easm_secret" ] && . "$ROOT/.easm_secret"   # L2b доркинг: SERPER_KEY/BRAVE_KEY/GOOGLE_CSE_* (не в git)
 
 log(){ echo "$(date +%H:%M:%S) $*"; }
 
-launch_hound(){ cd $ROOT/tools/cascade; VLLM_GPU_UTIL=0.18 VLLM_MAXLEN=2048 setsid nohup $VLLM serve_hound_vllm.py --port 8902 >"$LOG/hound.log" 2>&1 </dev/null & }
+launch_hound(){ cd $ROOT/tools/cascade; VLLM_GPU_UTIL=${HOUND_UTIL:-0.16} VLLM_MAXLEN=2048 setsid nohup $VLLM serve_hound_vllm.py --port 8902 >"$LOG/hound.log" 2>&1 </dev/null & }
 launch_codestral(){ cd $ROOT/tools/cascade; GEMMA_BASE="${CLASSIC_MODEL:-TechxGenus/Codestral-22B-v0.1-AWQ}" GEMMA_QUANT=awq VLLM_EAGER=1 VLLM_GPU_UTIL=0.30 VLLM_MAXLEN=4096 setsid nohup $VLLM serve_gemma_vllm.py --port 8903 >"$LOG/codestral.log" 2>&1 </dev/null & }
 launch_executor(){ cd $ROOT/tools/executor; VLLM_GPU_UTIL=0.42 VLLM_MAXLEN=8192 EXECUTOR_MODE=fewshot EXECUTOR_EAGER=1 setsid nohup $VLLM serve_executor_vllm.py --port 8904 >"$LOG/executor.log" 2>&1 </dev/null & }
 launch_scan(){ cd $ROOT/tools/worker; setsid nohup $VENV serve_scan.py >"$LOG/scan.log" 2>&1 </dev/null & }

@@ -40,6 +40,22 @@ def scan_cost_kopecks(loc: int, tier: str = "thorough") -> int:
     return max(settings.min_scan_kopecks, cost)
 
 
+def estimate_eta_sec(loc: int, tier: str = "thorough") -> int:
+    """Оценка времени скана по объёму (эмпирика: mira 200 LOC→114с fast, redteam-ai 73k LOC→310с fast+cap).
+    Растёт с LOC, но плоско на огромных репо (кап чанков RECALL_MAX_CHUNKS)."""
+    base = 100 + min(loc, 90000) * 0.0028          # фикс.оверхед (clone/semgrep/warmup/латентность) + рост
+    if tier == "thorough":
+        base *= 1.3
+    return int(min(base, 420))
+
+
+def eta_human(sec: int) -> str:
+    m = sec / 60
+    if m < 1.5:
+        return "~1 мин"
+    return f"~{round(m)} мин"
+
+
 class ScanRequest(BaseModel):
     repo_url: str
     tier: str = "fast"
@@ -116,6 +132,8 @@ def estimate_public(body: ScanRequest, user: User | None = Depends(optional_user
     return {"repo_url": body.repo_url, "loc": loc,
             "cost_fast_kopecks": scan_cost_kopecks(loc, "fast"),
             "cost_thorough_kopecks": scan_cost_kopecks(loc, "thorough"),
+            "eta_fast_sec": estimate_eta_sec(loc, "fast"), "eta_fast_human": eta_human(estimate_eta_sec(loc, "fast")),
+            "eta_thorough_sec": estimate_eta_sec(loc, "thorough"), "eta_thorough_human": eta_human(estimate_eta_sec(loc, "thorough")),
             "demo_eligible": loc <= settings.demo_max_loc, "demo_max_loc": settings.demo_max_loc}
 
 
@@ -129,6 +147,7 @@ def estimate(body: ScanRequest, user: User = Depends(current_user)):
         "cost_kopecks": cost, "balance_kopecks": user.balance_kopecks,
         "enough": user.balance_kopecks >= cost,
         "topup_needed_kopecks": max(0, cost - user.balance_kopecks),
+        "eta_sec": estimate_eta_sec(loc, body.tier), "eta_human": eta_human(estimate_eta_sec(loc, body.tier)),
     }
 
 

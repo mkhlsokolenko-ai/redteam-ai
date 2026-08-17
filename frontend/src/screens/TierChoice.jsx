@@ -93,7 +93,8 @@ export default function TierChoice({ repo, user, onPick, onBack, onLogin, onBill
                 </div>
                 <div style={{ font: "13px/1.5 var(--font-ui)", color: "var(--text-2)", marginTop: 12 }}>{t.what}</div>
                 <div style={{ font: "12px/1.9 var(--font-mono)", color: "var(--text-3)", marginTop: 12 }}>
-                  <div>время <span style={{ color: "var(--text-body)" }}>{t.time}</span></div>
+                  <div>время <span style={{ color: "var(--text-body)" }}>
+                    {est ? (k === "fast" ? est.eta_fast_human : est.eta_thorough_human) : t.time}</span></div>
                   <div>судьи <span style={{ color: "var(--text-body)" }}>{t.judge}</span></div>
                   <div>цепочка атаки <span style={{ color: k === "fast" ? "var(--text-3)" : "var(--confirm)" }}>
                     {k === "fast" ? "у части находок" : "у каждой находки"}</span></div>
