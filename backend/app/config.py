@@ -25,6 +25,14 @@ class Settings(BaseSettings):
     # Поддержка: куда шлются письма из формы (до Яндекс 360 — на Gmail, потом support@red-team.tech)
     support_email: str = "support@red-team.tech"
 
+    # Корпоративные / on-prem заявки → на личный адрес владельца. ТОЛЬКО server-side,
+    # НЕ отдаётся в браузер/HTML (не светим личную почту). Переопределяется через .env.
+    enterprise_lead_email: str = "mkhlsokolenko@gmail.com"
+
+    # Durable-сток меток маховика (Аргус/Мутант). Общий секрет для /internal/harvest-seed
+    # (GPU-воркер шлёт метки на app-tier). Пустой → эндпоинт закрыт (fail-closed). Значение — в .env.
+    harvest_sink_secret: str = ""
+
     # Auth / почта
     smtp_host: str = ""
     smtp_port: int = 587

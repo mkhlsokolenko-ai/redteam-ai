@@ -75,7 +75,18 @@ def _render() -> str:
             paid = db.scalar(select(func.count(Payment.id))) or 0
         gauge("redteam_payments_total", paid, "Успешных платежей")
 
-    for fn in (scans_by_status, scan_durations, findings_by_severity, addons_active, business):
+    def flywheel():
+        # 👁 Метки маховика — из DURABLE-стока (app-tier БД), не из файла на эфемерном боксе.
+        from .models import HarvestSeed
+        total = db.scalar(select(func.count(HarvestSeed.id))) or 0
+        gauge("redteam_flywheel_seeds", total, "Метки маховика в durable-стоке (переживают падёж бокса)")
+        rows = db.execute(select(HarvestSeed.cls, func.count()).group_by(HarvestSeed.cls)).all()
+        out.append("# HELP redteam_flywheel_seeds_by_class Метки маховика по классам (durable-сток)")
+        out.append("# TYPE redteam_flywheel_seeds_by_class gauge")
+        for cls, c in rows:
+            out.append(f'redteam_flywheel_seeds_by_class{{cls="{cls}"}} {c}')
+
+    for fn in (scans_by_status, scan_durations, findings_by_severity, addons_active, business, flywheel):
         safe(fn)
     db.close()
     out.append("redteam_up 1")

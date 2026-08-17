@@ -102,6 +102,24 @@ def load_candidates(findings_json, prefilter=True):
     return [{"path": p, "cls": c, "line": ln} for (p, c), ln in pairs.items()]
 
 
+_SINK_URL = os.environ.get("HARVEST_SINK_URL", "")        # durable-сток на app-tier
+_SINK_SECRET = os.environ.get("HARVEST_SINK_SECRET", "")
+
+
+def sink_push(cls, code, path, line):
+    """Confirmed-seed → durable-сток app-tier (переживает падёж бокса). Best-effort, дедуп на той стороне."""
+    if not (_SINK_URL and _SINK_SECRET):
+        return
+    try:
+        body = json.dumps({"code": code[:6000], "cls": cls, "path": path, "line": line,
+                           "src": "argus_harvest"}).encode()
+        req = urllib.request.Request(_SINK_URL, data=body, method="POST",
+                                     headers={"Content-Type": "application/json", "X-Sink-Secret": _SINK_SECRET})
+        urllib.request.urlopen(req, timeout=8).read()
+    except Exception:
+        pass
+
+
 def judge(url, cls, code, timeout=180):
     body = json.dumps({"class": cls, "code": code[:11000]}).encode()
     req = urllib.request.Request(url.rstrip("/") + "/executor", data=body,
@@ -121,6 +139,8 @@ def main():
     ap.add_argument("--executor-url", default="http://127.0.0.1:8904")
     ap.add_argument("--out", default=str(ROOT / "data" / "argus" / "confirmed_seeds.jsonl"))
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--cap-per-class", type=int, default=0,
+                    help="макс. confirmed-сидов на класс (0=без лимита) — против перекоса/переобучения")
     ap.add_argument("--ref", default="HEAD", help="метка версии кода (commit/HEAD) в lineage")
     ap.add_argument("--no-prefilter", action="store_true", help="отключить Layer-0 path-prefilter")
     ap.add_argument("--context", action="store_true", help="#1: обогащать file-контекстом (источник ввода) — precision")
@@ -162,11 +182,11 @@ def main():
 
     # дедуп против уже собранного
     outp = Path(a.out); outp.parent.mkdir(parents=True, exist_ok=True)
-    seen = set()
+    seen = set(); existing_cls = collections.Counter()
     if outp.exists():
         for l in open(outp, encoding="utf-8"):
             try:
-                r = json.loads(l); seen.add((r["path"], r["cls"], r["line"]))
+                r = json.loads(l); seen.add((r["path"], r["cls"], r["line"])); existing_cls[r["cls"]] += 1
             except Exception:
                 pass
 
@@ -189,6 +209,8 @@ def main():
         key = (c["path"], c["cls"], c["line"])
         if key in seen:
             return None
+        if a.cap_per_class and (existing_cls[c["cls"]] + kept[c["cls"]]) >= a.cap_per_class:
+            return None                       # класс уже добрал кап — не тратим Экзекьютер (баланс)
         fpath = resolve_path(c["path"], a.src_prefix)
         code = enclosing(fpath, c["line"])
         if not code or len(code.strip()) < 40:
@@ -217,6 +239,8 @@ def main():
             c, code, expl = res
             per[c["cls"]] += 1
             if expl:  # РЕАЛЬНАЯ подтверждённая находка → сид для Мутанта
+                if a.cap_per_class and (existing_cls[c["cls"]] + kept[c["cls"]]) >= a.cap_per_class:
+                    continue                  # класс добрал кап — не пишем (баланс перед дообучением)
                 kept[c["cls"]] += 1; n_new += 1
                 f.write(json.dumps({
                     "path": c["path"], "line": c["line"], "cls": c["cls"], "code": code,
@@ -224,6 +248,7 @@ def main():
                     "lineage": {"repo_ref": a.ref, "path": c["path"], "line": c["line"], "class": c["cls"]},
                 }, ensure_ascii=False) + "\n")
                 f.flush()
+                sink_push(c["cls"], code, c["path"], c["line"])   # + durable-сток app-tier
 
     print(f"\n[argus] confirmed real-seeds +{n_new} → {outp}")
     for cl in sorted(per):

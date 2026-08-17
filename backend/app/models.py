@@ -181,6 +181,38 @@ class News(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class HarvestSeed(Base):
+    """👁 Маховик Аргус/Мутант: confirmed-находка из живого прод-скана → durable-пул для дообучения.
+    ЖИВЁТ НА APP-TIER (не на эфемерном GPU-боксе), чтобы падёж бокса не терял накопленные метки.
+    Дедуп по code_hash. Пополняется через POST /internal/harvest-seed (секрет-гейт с воркера)."""
+    __tablename__ = "harvest_seeds"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)   # sha256(code) — дедуп
+    cls: Mapped[str] = mapped_column(String(64), index=True)
+    code: Mapped[str] = mapped_column(Text)
+    repo: Mapped[str | None] = mapped_column(String(512), nullable=True)          # без github-токена
+    path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    line: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    src: Mapped[str] = mapped_column(String(32), default="prod-scan")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class EnterpriseLead(Base):
+    """Заявка с корпоративной / on-prem страницы. Сохраняется ВСЕГДА (даже если почта лежит),
+    чтобы не терять лид при падении почтового транспорта; уведомление на почту — best-effort."""
+    __tablename__ = "enterprise_leads"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    company: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    email: Mapped[str] = mapped_column(String(160), index=True)
+    phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    team: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    deployment: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    emailed: Mapped[bool] = mapped_column(Boolean, default=False)           # ушло ли уведомление
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class FindingHistory(Base):
     """Регресс-сторож: fingerprint находки (устойчив к рефакторингу — cls+file+нормализованный sink,
     БЕЗ номера строки) → отслеживаем New / Unchanged / Closed / Reintroduced между сканами репо.
