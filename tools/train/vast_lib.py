@@ -63,7 +63,7 @@ def destroy(key, instance_id):
     """Уничтожить инстанс (идемпотентно, 3 попытки). Провал → громкий лог (тратит деньги)."""
     for attempt in range(3):
         try:
-            vast(key, "DELETE", f"/v1/instances/{instance_id}/")
+            vast(key, "DELETE", f"/v0/instances/{instance_id}/")   # снос = v0 (v1 даёт 404!)
             log(f"инстанс {instance_id} УНИЧТОЖЕН"); return True
         except Exception as e:
             log(f"destroy {instance_id} попытка {attempt+1}: {e}"); time.sleep(5)
@@ -82,8 +82,11 @@ def reaper(key, label, max_hours):
     return killed
 
 
-def wait_ssh(key, instance_id, timeout=600):
-    """Ждём running + ssh_host/port. Возвращает (host, port)."""
+def wait_ssh(key, instance_id, timeout=None):
+    """Ждём running + ssh_host/port. Возвращает (host, port). timeout из VAST_WAIT_SSH_SEC (дефолт 600)."""
+    import os
+    if timeout is None:
+        timeout = int(os.environ.get("VAST_WAIT_SSH_SEC", "600"))
     t0 = time.time()
     while time.time() - t0 < timeout:
         for i in vast(key, "GET", "/v1/instances/").get("instances", []):

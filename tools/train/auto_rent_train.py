@@ -72,6 +72,7 @@ def notify(text):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--live", action="store_true", help="боевой (иначе DRY-RUN)")
+    ap.add_argument("--smoke", action="store_true", help="live lifecycle-тест: аренда→verify→СНОС (без обучения, ~копейки)")
     a = ap.parse_args()
     if not KEY:
         die("нет VAST_API_KEY")
@@ -87,29 +88,44 @@ def main():
         return
 
     max_runtime = min(MAX_HOURS, MAX_SESSION_USD / max(offers[0].get("dph_total", 0.01), 0.01)) * 3600
-    signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError("хард-таймаут сессии")))
-    signal.alarm(int(max_runtime))                         # правило #4
+    _has_alarm = hasattr(signal, "SIGALRM")                 # правило #4: стенной киллсвитч (Unix; на app-tier есть)
+    if _has_alarm:
+        signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError("хард-таймаут сессии")))
+        signal.alarm(int(max_runtime))
+    else:
+        log("⚠ SIGALRM недоступен (Windows) — хард-таймаут off; держимся на try/finally+рипере")
 
     inst = None
     try:
-        for o in offers:                                   # verify, иначе следующий
+        picked = None
+        for o in offers:                                   # любой сбой оффера → снос + следующий
             log("аренда: " + V.offer_line(o))
-            inst = V.rent(KEY, o["id"], LABEL)
-            host, port = V.wait_ssh(KEY, inst)
-            if V.smoke_verify(BOX_KEY, host, port, VRAM_FLOOR_MB):
-                log("verify OK → провижн + обучение"); break
-            log("verify провален → снос, следующий"); V.destroy(KEY, inst); inst = None
-        else:
-            die("ни один оффер не прошёл verify")
+            try:
+                inst = V.rent(KEY, o["id"], LABEL)
+                host, port = V.wait_ssh(KEY, inst)
+                if V.smoke_verify(BOX_KEY, host, port, VRAM_FLOOR_MB):
+                    picked = (host, port); log("verify OK → провижн + обучение"); break
+                log("verify провален → снос, следующий")
+            except Exception as e:
+                log(f"оффер не годится ({e}) → снос, следующий")
+            if inst:
+                V.destroy(KEY, inst); inst = None
+        if not picked:
+            die("ни один оффер не поднялся/прошёл verify")
+        host, port = picked
 
-        report = provision_and_train(host, port)
-        promoted = report.get("promoted")
-        notify(f"🧠 <b>Обучение Гончей</b>\nПромоут: <b>{'ДА ✅' if promoted else 'нет (≤ чемпиона)'}</b>\n"
-               f"{json.dumps({k: report.get(k) for k in ('macro_before','macro_after','new_pos') if k in report}, ensure_ascii=False)}\nИнстанс уничтожен.")
+        if a.smoke:
+            log("SMOKE: аренда+verify прошли — сношу (проверка teardown, без обучения)")
+        else:
+            report = provision_and_train(host, port)
+            promoted = report.get("promoted")
+            notify(f"🧠 <b>Обучение Гончей</b>\nПромоут: <b>{'ДА ✅' if promoted else 'нет (≤ чемпиона)'}</b>\n"
+                   f"{json.dumps({k: report.get(k) for k in ('macro_before','macro_after','new_pos') if k in report}, ensure_ascii=False)}\nИнстанс уничтожен.")
     except Exception as e:
         log(f"СБОЙ: {e}"); notify(f"⚠️ Авто-обучение упало: {str(e)[:200]}. Инстанс сношу.")
     finally:
-        signal.alarm(0)
+        if _has_alarm:
+            signal.alarm(0)
         if inst:
             V.destroy(KEY, inst)                           # правило #3
         V.reaper(KEY, LABEL, MAX_HOURS)                    # добить остатки
