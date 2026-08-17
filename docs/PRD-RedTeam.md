@@ -86,12 +86,15 @@ prompt-injection, отравление RAG, утечки vector-store/эмбед
 - **FR-M4-3.** Blocking gate: PR падает на новой EXPLOITABLE (настраиваемо; `strict`-режим).
 - **FR-M4-4.** Дашборд: risk-posture во времени, introduced-vs-fixed, MTTR, разбивка по классу/репо/команде, SLA, AI-native-долг отдельно.
 
-### M5 — Интеграции
-- **FR-M5-1.** CI/CD: GitHub Actions / GitLab CI / Jenkins — PR-чек и/или недельный полный скан.
-- **FR-M5-2.** Pre-commit hook (быстрый Гончая-гейт).
-- **FR-M5-3.** CLI `redteam scan <repo>` с exit-code для гейта.
-- **FR-M5-4.** SARIF-экспорт (нативно в GitHub Security tab); REST API + webhook на новые EXPLOITABLE.
-- **FR-M5-5.** IDE-плагин (фаза 2).
+### M5 — Интеграции *(дистрибуция готовой детекции — фундамент CLI+fast-path ГОТОВ 08.2026)*
+- **FR-M5-1.** CI/CD: GitHub Actions / GitLab CI / Jenkins — PR-чек и/или недельный полный скан. *(pending — на базе CLI)*
+- **FR-M5-2.** Pre-commit hook (быстрый Гончая-гейт). *(pending — на базе CLI)*
+- **FR-M5-3.** CLI `rt-scan <file|--diff>` с exit-code для гейта. *(✅ ГОТОВ: `tools/cli/rt_scan.py` + box `POST /scan-file` = детекторы fast-path ~2.75с; `--deep` судья; `--fail-on`.)*
+- **FR-M5-4.** SARIF-экспорт (нативно в GitHub Security tab). *(✅ ГОТОВ: `rt-scan --sarif`.)* REST API + webhook на новые EXPLOITABLE *(pending)*.
+- **FR-M5-5.** Claude Code hook / MCP-сервер (агент правит файл → хук зовёт скан → находки в сессии). *(pending — #2 роадмапа, дёшево+в moat)*
+- **FR-M5-6.** IDE-плагин VSCode/JetBrains (inline Гончая + судья по клику; нужен fast-path). *(pending — фаза 2)*
+- **FR-M5-7.** Другие VCS: GitLab self-hosted (КИИ) / Bitbucket. *(pending — реактивно под клиента)*
+- ⚠ **Компут-гейт:** хук/CI/IDE = поток мелких сканов → конкуренция за судью; нужен fast-path без судьи (есть) ИЛИ авто-скейл (см. §8.1 / M10).
 
 ### M6 — Деплой (no-egress-first)
 - **FR-M6-A.** Self-hosted appliance: весь каскад + локальный дашборд в Docker-compose на GPU клиента; air-gap-совместимо. *(deploy/ готов.)*
@@ -262,10 +265,43 @@ M3 findings-DB (fingerprint + lifecycle) + локальный дашборд →
 
 **Поддержка:** ящик support@red-team.tech (Яндекс 360) + RAG-бот (Мистраль + эмбеддинги + 👍/👎-маховик + очередь). **Биллинг:** Robokassa (СБП/карты) + авточек НПД + возвраты (RefundOperation) + оферта §5. **Админка (2FA):** P&L, юзеры, затраты, новости, FAQ, возвраты. **GEO:** `bot.html` AI-краулерам + robots/sitemap/llms/FAQPage.
 
-**Бенчмарк (held-out n=226, ДВЕ ОСИ):** (A) многоклассовая детекция mF1 **0.402**, **LOAD 0.212 (лучший)**, exact 0.575 — precision-first, recall-провал на taint (a3/a5/b2/d2 закрывает CodeQL); (B) exploit-верификация Экзекьютера macro-F1 **0.81** (moat, на лендинг честно это).
+**Бенчмарк (held-out n=226, ТРИ ХАРНЕССА — не смешивать; обезличенный набор перезалит на HF, 53 dl):**
+(1) голые детекторы холодно macro-F1 **0.44**; (2) **полный пайплайн** (Гончая+Codestral→контекст→Mistral-судья) **0.72**, ai-native **0.82**; (3) exploit-confirm **0.81**. Бьём фронтир в **12/17 классов**, precision **0.84 vs 0.44-0.51**. Слайды: `docs/MARKETING-BENCHMARK-SLIDES.md`.
 
-**Масштаб (TODO):** Экзекьютер serial → **vLLM** (10-30x); сканы синхронны → **arq-очередь** (в deps); app-tier 2 воркера (RAM с twenty CRM) → свой бокс.
+**Масштаб (✅ сделано 08.2026):** Экзекьютер+детекторы на **vLLM** (continuous batching); сканы через **arq-очередь**; классик-детектор Гемма→**Codestral-22B-AWQ**; GPU-бокс = A40 46GB (переезд одной командой `deploy/new-box.sh`, тоннель параметризован). SLA: типичный репо ~150с (fast 114с), большие — `RECALL_MAX_CHUNKS=200` (616→310с), ETA на UI. **Осталось:** авто-скейл overflow-боксов под поток мелких сканов (§M10).
+
+## 14. Roadmap реализации — оставшиеся фичи (определено 15-17.08.2026)
+
+Moat = детекция, она ГОТОВА. Дальше строим ДИСТРИБУЦИЮ + автоматизацию + масштаб. Детали в `docs/BACKLOG-PRODUCT.md`.
+
+### 14.1 Дистрибуция детекции (M5)
+1. ✅ **CLI + fast-path** (`rt-scan` + `/scan-file`) — СДЕЛАНО. Сквозной фундамент под 2/3/4.
+2. **Claude Code hook / MCP-сервер** — агент правит файл → хук зовёт скан → находки в сессии. Дёшево + точно в moat. *(#2, next)*
+3. **CI/CD + SARIF + GitHub Action / GitLab CI** — командное внедрение (SARIF→GitHub code-scanning). *(на базе CLI)*
+4. **VSCode/JetBrains плагин** — inline Гончая + судья по клику. *(фаза 2, нужен fast-path — есть)*
+5. **Другие VCS** — GitLab self-hosted (КИИ) / Bitbucket. *(реактивно)*
+- **Техдолг CLI:** пер-строчный маппинг находок (сейчас `line=1` — surface классифицирует файл целиком) → «большое обновление функционала».
+
+### M10 — Маховик автоматизации (самоулучшение детектора)
+- **FR-M10-1.** ✅ Durable-сток меток (postgres app-tier `POST /internal/harvest-seed`, дедуп, секрет-гейт) — падёж бокса не теряет метки.
+- **FR-M10-2.** ✅ Ежедневный харвест-крон (02-06 MSK, `--cap-per-class` баланс, seen-репо, тайм-бокс).
+- **FR-M10-3.** **Vast авто-аренда обучения** — `tools/train/auto_rent_train.py` + `vast_lib.py` готовы (6 правил денег, DRY-RUN ✅). Осталось: `train_remote.sh` (env+argus_cycle) + live-тест (~$1) + arq-cron Сб. Гейт-авто-промоут (бьёт чемпиона на held-out + нет коллапса). **226 held-out НЕ в трейне** (surface_train 13755/val 2046, anti-leak гард).
+- **FR-M10-4.** argus_cycle retrain-prep баланс (Уровень-2 cap-per-class в GATHER).
+
+### M11 — Модуль нагрузки / автоскейл (compute-gate)
+Дизайн: memory `load-autoscale-design`. Три потока (fast-path CLI/IDE/CI · веб-сканы · обучение) на разном железе.
+- **FR-M11-1.** Автоскейлер на app-tier: сигнал (arq-очередь + RPS/латентность + GPU-util из Prometheus) → авто-аренда дешёвого Vast-бокса (`vast_lib`) → пул → destroy при спаде. Те же 6 правил денег.
+- **FR-M11-2.** Фазы: Ф1 метрики+**ручной** scale (валидировать пороги) → Ф2 авто scale-up/down → Ф3 пул+роутинг+дедик-боксы под поток.
+
+### 14.2 Инфра-гигиена (P1/P2)
+- **pg-бэкап app-tier** по крону → РФ-сервер *(#27, нас жгло потерей данных)*.
+- **Rate-limiting** `/auth,/scans,/billing` (anti-abuse перед публичным трафиком).
+- **Реальный мониторинг коммитов**: GitHub webhook (push/PR) → diff-скан → алерт (поля `repo.notify_*` есть, событий нет).
+- **Alembic-миграции** вместо ручных ALTER (тех-долг).
+
+**Порядок:** CLI ✅ → Claude Code hook/MCP → авто-обучение live (train_remote.sh) → модуль нагрузки Ф1 → инфра-гигиена.
 
 ---
-Связано: `docs/PRODUCT-PROPOSAL.md` (обоснование фич), `docs/DEPLOYMENT.md` + `docs/RUNBOOK.md`
+Связано: `docs/BACKLOG-PRODUCT.md` (продуктовый бэклог + приоритеты), `docs/MARKETING-BENCHMARK-SLIDES.md` (цифры по классам),
+`docs/PRODUCT-PROPOSAL.md` (обоснование фич), `docs/DEPLOYMENT.md` + `docs/RUNBOOK.md` + `docs/RUNBOOK-GPU-BOX.md`
 (развёртывание), `docs/DEVLOG.md` (движок/гейты), `docs/engagements/consent.md` (RoE).
