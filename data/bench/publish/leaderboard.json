@@ -1,0 +1,118 @@
+{
+ "benchmark": "AI-SaaS AppSec Benchmark",
+ "held_out_n": 226,
+ "positives": 145,
+ "negatives": 81,
+ "averaging": "macro over 17 classes",
+ "classes_classic": [
+  "a3_sqli",
+  "a5_cmdi",
+  "b1_missing_rls",
+  "b2_idor",
+  "b2c_route_no_auth",
+  "b3_service_role_client",
+  "c3_cloud_misconfig",
+  "c5_public_share",
+  "d2_ssrf"
+ ],
+ "classes_ai_native": [
+  "b5_prompt_injection",
+  "b7_agent_tools",
+  "b8_sandbox_escape",
+  "c1_embed_egress",
+  "c2_vector_egress",
+  "d3_rag_ingest",
+  "d4_insecure_output",
+  "d5_sysprompt_leak"
+ ],
+ "leaderboard": [
+  {
+   "system": "red-team.tech cascade (local)",
+   "local": true,
+   "precision": 0.91,
+   "recall": 0.67,
+   "f1": 0.72,
+   "f1_ai_native": 0.82,
+   "tier": "THOROUGH few-shot+self-consistency"
+  },
+  {
+   "system": "Claude Sonnet 4.6",
+   "local": false,
+   "precision": 0.499,
+   "recall": 0.808,
+   "f1": 0.594,
+   "f1_ai_native": 0.637,
+   "egress": true
+  },
+  {
+   "system": "GPT-5.2",
+   "local": false,
+   "precision": 0.533,
+   "recall": 0.722,
+   "f1": 0.59,
+   "f1_ai_native": 0.68,
+   "egress": true
+  },
+  {
+   "system": "Gemini 2.5 Pro",
+   "local": false,
+   "precision": 0.525,
+   "recall": 0.598,
+   "f1": 0.543,
+   "f1_ai_native": 0.621,
+   "egress": true
+  },
+  {
+   "system": "DeepSeek",
+   "local": false,
+   "precision": 0.563,
+   "recall": 0.59,
+   "f1": 0.544,
+   "f1_ai_native": 0.64,
+   "egress": true
+  },
+  {
+   "system": "Qwen3-235B",
+   "local": false,
+   "precision": 0.503,
+   "recall": 0.657,
+   "f1": 0.559,
+   "f1_ai_native": 0.611,
+   "egress": true
+  },
+  {
+   "system": "Kimi 2.6",
+   "local": false,
+   "precision": 0.603,
+   "recall": 0.21,
+   "f1": 0.288,
+   "f1_ai_native": 0.224,
+   "egress": true
+  },
+  {
+   "system": "Semgrep (SAST)",
+   "local": true,
+   "precision": 0.103,
+   "recall": 0.059,
+   "f1": 0.058,
+   "f1_ai_native": 0.0,
+   "egress": false
+  }
+ ],
+ "data_file": "heldout_public_v1.jsonl",
+ "harnesses": {
+  "bare_detectors_cold": {
+   "macro_f1": 0.44,
+   "desc": "одна модель называет класс за один проход"
+  },
+  "full_pipeline": {
+   "macro_f1": 0.72,
+   "macro_f1_ai_native": 0.82,
+   "desc": "детекторы -> контекст -> второй судья (продуктовый каскад; лидерборд ниже про него)"
+  },
+  "exploit_confirm": {
+   "macro_f1": 0.81,
+   "desc": "подтверждение эксплуатируемости флагнутого (Mistral-24B executor)"
+  }
+ }
+}
