@@ -162,6 +162,25 @@ def send_support(user_email: str, name: str, message: str) -> None:
          _wrap("Обращение в поддержку", body), reply_to=user_email)
 
 
+def send_enterprise_lead(lead: dict) -> None:
+    """Заявка с корпоративной / on-prem страницы → на личный адрес владельца (enterprise_lead_email),
+    reply-to на контакт заявителя. Адрес получателя НЕ фигурирует во фронте — только тут, на сервере."""
+    import html as _h
+    def _f(label, val):
+        val = (val or "").strip()
+        return f"<tr><td style='padding:4px 12px 4px 0;color:#8A8F98'>{label}</td><td style='color:#fff'>{_h.escape(val) or '—'}</td></tr>" if val or label in ("Сообщение",) else ""
+    rows = (_f("Имя", lead.get("name")) + _f("Компания", lead.get("company"))
+            + _f("Email", lead.get("email")) + _f("Телефон", lead.get("phone"))
+            + _f("Размер команды", lead.get("team")) + _f("Формат", lead.get("deployment")))
+    msg = _h.escape((lead.get("message") or "").strip()) or "—"
+    body = (f"<table style='border-collapse:collapse;font-size:14px'>{rows}</table>"
+            f"<div style='margin-top:14px;color:#8A8F98'>Сообщение:</div>"
+            f"<div style='white-space:pre-line;color:#fff;margin-top:4px'>{msg}</div>")
+    send(settings.enterprise_lead_email,
+         f"On-prem заявка · {(lead.get('company') or lead.get('name') or lead.get('email') or 'без имени')}",
+         _wrap("Новая корпоративная заявка", body), reply_to=(lead.get("email") or None))
+
+
 def send_regress_alert(email: str, repo_url: str, reintroduced: list) -> None:
     """Регресс-сторож: ранее закрытая уязвимость вернулась после рефакторинга."""
     import html as _h

@@ -177,7 +177,7 @@ export default function Landing({ onScan, onLogin, onSupport }) {
         <Wordmark />
         {!mob && (
           <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-            {[["Цены", "/pricing"], ["Методология", "/methodology"], ["О нас", "/about"], ["Правила", "/terms"]].map(([l, h]) => (
+            {[["Цены", "/pricing"], ["Методология", "/methodology"], ["Бизнесу", "/enterprise"], ["О нас", "/about"], ["Правила", "/terms"]].map(([l, h]) => (
               <a key={h} href={h} style={{ padding: "7px 12px", borderRadius: "var(--radius-m)",
                 color: "var(--text-2)", font: "400 13.5px var(--font-ui)" }}>{l}</a>
             ))}

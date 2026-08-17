@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>On-prem и корпоративам — red-team.tech внутри вашего периметра</title>
+  <meta name="description" content="AI-native AppSec-сканер red-team.tech в on-prem / air-gapped развёртывании: весь каскад детекции (17 классов, OWASP LLM Top-10 + классика) работает внутри вашего контура, код не покидает периметр. Для банков, КИИ, госсектора и приватного кода. Оставьте заявку — рассчитаем внедрение." />
+  <link rel="canonical" href="https://red-team.tech/enterprise" />
+  <link rel="icon" href="/assets/logo-a-blindspot.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="red-team.tech для корпораций — on-prem AppSec для AI-кода" />
+  <meta property="og:description" content="Весь каскад детекции внутри вашего периметра. Код не уходит наружу. Для КИИ, банков и приватного кода." />
+  <meta property="og:url" content="https://red-team.tech/enterprise" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "name": "red-team.tech On-Premise",
+    "description": "AI-native AppSec-сканер в on-prem / air-gapped развёртывании: детекция 17 классов уязвимостей AI-кода (OWASP LLM Top-10 + классика) полностью внутри периметра заказчика, без egress кода.",
+    "brand": { "@type": "Organization", "name": "red-team.tech" },
+    "offers": { "@type": "Offer", "priceCurrency": "RUB", "availability": "https://schema.org/InStock", "url": "https://red-team.tech/enterprise" }
+  }
+  </script>
+  <style>
+    body { margin: 0; background: var(--bg-0); color: var(--text-body); font-family: var(--font-ui); line-height: 1.6; }
+    a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    header { display: flex; align-items: center; gap: 24px; padding: 0 32px; height: 60px; border-bottom: 1px solid var(--border-1); position: sticky; top: 0; background: rgba(8,9,10,0.86); backdrop-filter: blur(12px); z-index: 20; }
+    .wm { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-weight: 510; font-size: 15px; color: #EF1735; }
+    .wm .tld { color: #EDE5E7; }
+    nav { display: flex; gap: 4px; }
+    nav a { color: var(--text-2); font: 400 13.5px var(--font-ui); padding: 7px 12px; border-radius: 8px; }
+    nav a:hover { color: var(--text-1); text-decoration: none; background: rgba(255,255,255,0.05); }
+    nav a.on { color: var(--text-1); }
+    .cta { margin-left: auto; color: var(--text-1); font: 510 13px var(--font-ui); border: 1px solid var(--border-2); padding: 7px 14px; border-radius: 8px; }
+    .cta:hover { text-decoration: none; background: var(--bg-2); }
+    main { max-width: 960px; margin: 0 auto; padding: 56px 24px 72px; }
+    .hero { text-align: center; max-width: 760px; margin: 0 auto 8px; }
+    .kicker { font-family: var(--font-mono); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
+    h1 { font: 590 46px/1.1 var(--font-ui); letter-spacing: -0.02em; color: var(--text-1); margin: 12px 0 14px; }
+    .lead { font-size: 19px; color: var(--text-1); }
+    .sub { font-size: 15.5px; color: var(--text-2); margin-top: 10px; }
+    h2 { font: 510 25px var(--font-ui); color: var(--text-1); margin: 52px 0 16px; text-align: center; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 20px 0; }
+    .card { padding: 20px; border-radius: 14px; border: 1px solid var(--border-1); background: var(--bg-1); }
+    .card .ic { font-size: 22px; }
+    .card h3 { font: 510 16px var(--font-ui); color: var(--text-1); margin: 10px 0 6px; }
+    .card p { font-size: 14px; color: var(--text-2); margin: 0; }
+    .proof { margin: 20px 0; padding: 22px 24px; border-radius: 14px; border: 1px solid var(--accent-border); background: var(--accent-bg); }
+    .proof .row { display: flex; flex-wrap: wrap; gap: 26px; justify-content: center; text-align: center; }
+    .proof .m { min-width: 110px; }
+    .proof .m b { display: block; font: 590 30px var(--font-mono); color: var(--text-1); letter-spacing: -0.02em; }
+    .proof .m span { font-size: 12.5px; color: var(--text-2); }
+    .proof .cap { text-align: center; color: var(--text-2); font-size: 13px; margin-top: 14px; }
+    ul.inc { list-style: none; padding: 0; max-width: 720px; margin: 18px auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 26px; }
+    ul.inc li { font-size: 15px; padding-left: 26px; position: relative; }
+    ul.inc li::before { content: "✓"; position: absolute; left: 0; color: var(--sev-low); font-weight: 700; }
+    /* Форма заявки */
+    .lead-wrap { max-width: 640px; margin: 24px auto 0; padding: 28px; border-radius: 16px; border: 1.5px solid var(--accent-border); background: var(--bg-1); }
+    .lead-wrap h2 { margin: 0 0 6px; text-align: left; font-size: 22px; }
+    .lead-wrap .fnote { color: var(--text-2); font-size: 14px; margin: 0 0 18px; }
+    .frow { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    .field { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 6px; }
+    .field.full { flex-basis: 100%; }
+    label { font-size: 12.5px; color: var(--text-2); font-family: var(--font-mono); }
+    label .req { color: var(--accent); }
+    input, select, textarea { width: 100%; box-sizing: border-box; height: 44px; padding: 0 13px; border-radius: 10px;
+      border: 1px solid var(--border-2); background: var(--bg-2); color: var(--text-1); font: 15px var(--font-ui); outline: none; }
+    textarea { height: 96px; padding: 11px 13px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    .submit { width: 100%; height: 50px; margin-top: 6px; border: none; border-radius: 12px; cursor: pointer;
+      background: var(--accent); color: #fff; font: 510 16px var(--font-ui); transition: filter .15s ease; }
+    .submit:hover { filter: brightness(1.08); }
+    .submit:disabled { opacity: .6; cursor: default; }
+    .formmsg { text-align: center; font-size: 14.5px; margin-top: 14px; }
+    .formmsg.ok { color: var(--sev-low); } .formmsg.err { color: var(--sev-critical); }
+    .priv { color: var(--text-3); font-size: 12px; text-align: center; margin-top: 12px; }
+    footer { border-top: 1px solid var(--border-1); padding: 24px 32px; text-align: center; color: var(--text-3); font-size: 12px; margin-top: 40px; }
+    @media (max-width: 680px) {
+      header { padding: 0 16px; gap: 12px; } nav { display: none; }
+      main { padding: 36px 18px 56px; } h1 { font-size: 32px; } h2 { font-size: 21px; margin-top: 40px; }
+      .grid { grid-template-columns: 1fr; } ul.inc { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="wm" href="/"><img src="/assets/logo-a-blindspot.svg" width="20" height="20" alt="" />red-team<span class="tld">.tech</span></a>
+    <nav><a href="/pricing">Цены</a><a href="/methodology">Методология</a><a href="/enterprise" class="on">Бизнесу</a><a href="/about">О нас</a><a href="/terms">Правила</a></nav>
+    <a class="cta" href="#lead">Оставить заявку →</a>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="kicker">On-premise · Air-gapped · Private cloud</div>
+      <h1>Весь наш сканер — внутри вашего периметра</h1>
+      <p class="lead">red-team.tech находит уязвимости в AI-коде (17 классов: OWASP LLM Top-10 + классика) полным локальным каскадом. В корпоративной поставке он разворачивается <strong>в вашем контуре</strong> — код не покидает инфраструктуру.</p>
+      <p class="sub">Для банков, КИИ, госсектора и продуктовых команд, которым нельзя отправлять исходники во внешний API.</p>
+    </section>
+
+    <div class="proof">
+      <div class="row">
+        <div class="m"><b>0.72</b><span>macro-F1 полного пайплайна</span></div>
+        <div class="m"><b>0.82</b><span>F1 на AI-native классах</span></div>
+        <div class="m"><b>0.91</b><span>precision — минимум ложных тревог</span></div>
+        <div class="m"><b>0%</b><span>egress кода наружу</span></div>
+      </div>
+      <div class="cap">Проверяемо на открытом held-out (n=226): мы ведём по F1 и precision против Sonnet 4.6, GPT-5.2, Gemini 2.5 и Semgrep. <a href="/methodology">Методика и цифры →</a></div>
+    </div>
+
+    <h2>Почему on-prem</h2>
+    <div class="grid">
+      <div class="card"><div class="ic">🔒</div><h3>Код не уходит наружу</h3><p>Детекторы, контекст и судья работают на ваших GPU. Ни один фрагмент исходника не отправляется в облако — в отличие от фронтир-API (Claude, GPT, Gemini).</p></div>
+      <div class="card"><div class="ic">🏛</div><h3>КИИ и 152-ФЗ</h3><p>Развёртывание в закрытом контуре снимает вопрос трансграничной передачи и требований к значимым объектам КИИ. Данные и модели — под вашим контролем.</p></div>
+      <div class="card"><div class="ic">✈</div><h3>Air-gapped</h3><p>Работает без доступа в интернет. Модели и базы уязвимостей поставляются образом; обновления — контролируемым каналом.</p></div>
+      <div class="card"><div class="ic">🧠</div><h3>AI-native, не только SAST</h3><p>Prompt injection, утечки в embeddings, RAG-poisoning, insecure output. Классический SAST (Semgrep) на этих классах = F1 0.00. Мы — 0.82.</p></div>
+      <div class="card"><div class="ic">🔗</div><h3>В ваш пайплайн</h3><p>CI/CD-гейт, self-hosted GitLab/GitHub Enterprise/Bitbucket, SARIF-выгрузка, интеграция с вашим трекером и SIEM.</p></div>
+      <div class="card"><div class="ic">🛡</div><h3>Свой каскад, свои модели</h3><p>Специализированные локальные модели без safety-guardrails фронтира — доходят до PoC там, где публичные API «из осторожности» отказывают.</p></div>
+    </div>
+
+    <h2>Что входит в поставку</h2>
+    <ul class="inc">
+      <li>Полный каскад: детекторы → контекст → судья с PoC</li>
+      <li>Все 17 классов (классика + AI-native)</li>
+      <li>Docker / on-prem образ, разворачивается за часы</li>
+      <li>Интеграция с self-hosted VCS и CI/CD</li>
+      <li>SARIF / API / отчёты под ваш бренд</li>
+      <li>Регресс-сторож: возврат закрытых дыр</li>
+      <li>Приоритетная поддержка и SLA</li>
+      <li>Пилот на вашем репозитории перед покупкой</li>
+    </ul>
+
+    <section class="lead-wrap" id="lead">
+      <h2>Оставьте заявку на внедрение</h2>
+      <p class="fnote">Расскажите про контур и стек — вернёмся с расчётом внедрения и предложением пилота. Обычно отвечаем в течение рабочего дня.</p>
+      <form id="leadForm" autocomplete="on">
+        <div class="frow">
+          <div class="field"><label>Имя <span class="req">*</span></label><input name="name" required maxlength="120" placeholder="Как к вам обращаться" /></div>
+          <div class="field"><label>Компания</label><input name="company" maxlength="160" placeholder="Организация" /></div>
+        </div>
+        <div class="frow">
+          <div class="field"><label>Рабочий email <span class="req">*</span></label><input name="email" type="email" required maxlength="160" placeholder="you@company.ru" /></div>
+          <div class="field"><label>Телефон</label><input name="phone" maxlength="40" placeholder="+7 …" /></div>
+        </div>
+        <div class="frow">
+          <div class="field"><label>Размер команды разработки</label>
+            <select name="team"><option value="">— не указывать —</option><option>1–10</option><option>10–50</option><option>50–200</option><option>200+</option></select></div>
+          <div class="field"><label>Формат развёртывания</label>
+            <select name="deployment"><option value="">— не определились —</option><option>On-premise (наши серверы)</option><option>Air-gapped (закрытый контур)</option><option>Private cloud</option><option>Пока изучаем</option></select></div>
+        </div>
+        <div class="frow"><div class="field full"><label>Задача / стек / комментарий</label>
+          <textarea name="message" maxlength="5000" placeholder="Какой стек, сколько репозиториев, какие требования к безопасности, сроки…"></textarea></div></div>
+        <button type="submit" class="submit" id="leadBtn">Отправить заявку</button>
+        <div class="formmsg" id="leadMsg"></div>
+        <div class="priv">Отправляя форму, вы соглашаетесь на обработку контактных данных для связи по вашему запросу. Мы не передаём их третьим лицам.</div>
+      </form>
+    </section>
+  </main>
+  <footer>© 2026 red-team.tech · Самозанятый Соколенко Михаил Вячеславович · ИНН 772374232935</footer>
+  <script>
+    (function () {
+      var form = document.getElementById("leadForm");
+      var btn = document.getElementById("leadBtn");
+      var msg = document.getElementById("leadMsg");
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        msg.textContent = ""; msg.className = "formmsg";
+        var data = {};
+        new FormData(form).forEach(function (v, k) { v = (v || "").toString().trim(); if (v) data[k] = v; });
+        if (!data.name || !data.email) { msg.textContent = "Заполните имя и рабочий email."; msg.className = "formmsg err"; return; }
+        btn.disabled = true; btn.textContent = "Отправляем…";
+        fetch("/enterprise/lead", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (res) {
+            if (res.ok) {
+              form.reset();
+              msg.textContent = (res.j && res.j.message) || "Заявка отправлена. Свяжемся с вами.";
+              msg.className = "formmsg ok"; btn.textContent = "✓ Отправлено";
+              setTimeout(function () { btn.disabled = false; btn.textContent = "Отправить заявку"; }, 4000);
+            } else {
+              msg.textContent = (res.j && res.j.detail) || "Не удалось отправить. Напишите на support@red-team.tech.";
+              msg.className = "formmsg err"; btn.disabled = false; btn.textContent = "Отправить заявку";
+            }
+          }).catch(function () {
+            msg.textContent = "Нет связи с сервером. Напишите на support@red-team.tech.";
+            msg.className = "formmsg err"; btn.disabled = false; btn.textContent = "Отправить заявку";
+          });
+      });
+    })();
+  </script>
+  <a href="mailto:support@red-team.tech" title="Поддержка" aria-label="Поддержка" style="position:fixed;right:20px;bottom:20px;width:56px;height:56px;border-radius:50%;background:#08090A;border:2px solid #EF1735;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(239,23,53,.35);z-index:9998;text-decoration:none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#EF1735" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M12 8V4.5"/><circle cx="12" cy="3" r="1.25" fill="#EF1735" stroke="none"/><circle cx="9" cy="13" r="1.35" fill="#EF1735" stroke="none"/><circle cx="15" cy="13" r="1.35" fill="#EF1735" stroke="none"/><path d="M9.5 16.4h5"/><path d="M2 12v3"/><path d="M22 12v3"/></svg></a>
+</body>
+</html>
