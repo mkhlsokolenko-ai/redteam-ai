@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""vast_lib — общий модуль аренды Vast.ai (фундамент для авто-обучения И авто-скейла нагрузки).
+
+Параметризован (ключ/пороги передаются в функции — без глобального состояния), чтобы одинаково
+использовать из auto_rent_train.py (недельное обучение) и из будущего автоскейлера (overflow-боксы).
+
+Vast API (проверено 17.08.2026): офферы = /v0/bundles, инстансы = /v1/instances (v0 устарел, 410).
+Правила денег — В ВЫЗЫВАЮЩЕМ коде (кэпы/таймауты/teardown): тут только механика, политику не зашиваем.
+"""
+import json, subprocess, time, urllib.parse, urllib.request
+
+API = "https://console.vast.ai/api"
+
+
+def log(m):
+    print(f"[vast {time.strftime('%H:%M:%S')}] {m}", flush=True)
+
+
+def vast(key, method, path, body=None):
+    """Сырой вызов Vast API. path включает версию: '/v0/bundles/...' или '/v1/instances/...'."""
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(API + path, data=data, method=method,
+                                 headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        return json.loads(r.read() or "{}")
+
+
+# ── ПОИСК ОФФЕРА ─────────────────────────────────────────────────────────────
+def find_offers(key, vram_floor_mb, max_dph, min_cuda=12.4, min_rel=0.97, limit=5,
+                order="dlperf_per_dphtotal"):
+    """Кандидаты: VRAM≥флор, цена≤кэп, cuda ok, надёжные, on-demand, 1 GPU; ранжир по `order`.
+    Возвращает до `limit` офферов (после доп. страховки на цену)."""
+    q = {"gpu_ram": {"gte": vram_floor_mb}, "num_gpus": {"eq": 1}, "rentable": {"eq": True},
+         "dph_total": {"lte": max_dph}, "cuda_max_good": {"gte": min_cuda},
+         "reliability2": {"gte": min_rel}, "type": "on-demand",
+         "order": [[order, "desc"]], "limit": 20}
+    offs = vast(key, "GET", "/v0/bundles/?q=" + urllib.parse.quote(json.dumps(q))).get("offers", [])
+    return [o for o in offs if (o.get("dph_total") or 99) <= max_dph][:limit]
+
+
+def offer_line(o):
+    return (f"{(o.get('gpu_name') or '')[:14]:14} {(o.get('gpu_ram',0)/1024):4.0f}G "
+            f"${o.get('dph_total',0):.3f}/ч dlperf={o.get('dlperf',0) or 0:.0f} "
+            f"cuda={o.get('cuda_max_good')} rel={o.get('reliability2',0):.2f} {o.get('geolocation')}")
+
+
+# ── ЖИЗНЕННЫЙ ЦИКЛ ИНСТАНСА ──────────────────────────────────────────────────
+def our_instances(key, label):
+    ins = vast(key, "GET", "/v1/instances/").get("instances", [])
+    return [i for i in ins if (i.get("label") or "") == label]
+
+
+def rent(key, offer_id, label, image="nvidia/cuda:12.8.0-devel-ubuntu22.04", disk=60):
+    """Арендовать оффер. label — метка НАШИХ инстансов (для рипера/скейлера). runtype=ssh."""
+    r = vast(key, "PUT", f"/v0/asks/{offer_id}/",
+             {"client_id": "me", "image": image, "label": label, "disk": disk, "runtype": "ssh"})
+    if not r.get("success"):
+        raise RuntimeError(f"аренда не удалась: {r}")
+    return r.get("new_contract")
+
+
+def destroy(key, instance_id):
+    """Уничтожить инстанс (идемпотентно, 3 попытки). Провал → громкий лог (тратит деньги)."""
+    for attempt in range(3):
+        try:
+            vast(key, "DELETE", f"/v1/instances/{instance_id}/")
+            log(f"инстанс {instance_id} УНИЧТОЖЕН"); return True
+        except Exception as e:
+            log(f"destroy {instance_id} попытка {attempt+1}: {e}"); time.sleep(5)
+    log(f"!!! НЕ СМОГ уничтожить {instance_id} — ПРОВЕРЬ ВРУЧНУЮ в панели Vast (капает биллинг)")
+    return False
+
+
+def reaper(key, label, max_hours):
+    """Backstop денег: снести ЛЮБОЙ наш инстанс (по label) старше max_hours (утечка упавшего прогона)."""
+    now = time.time(); killed = 0
+    for i in our_instances(key, label):
+        age_h = (now - (i.get("start_date") or now)) / 3600
+        if age_h >= max_hours:
+            log(f"РИПЕР: {i.get('id')} возраст {age_h:.1f}ч ≥ {max_hours}ч → снос")
+            destroy(key, i.get("id")); killed += 1
+    return killed
+
+
+def wait_ssh(key, instance_id, timeout=600):
+    """Ждём running + ssh_host/port. Возвращает (host, port)."""
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        for i in vast(key, "GET", "/v1/instances/").get("instances", []):
+            if i.get("id") == instance_id and i.get("actual_status") == "running" and i.get("ssh_host"):
+                return i.get("ssh_host"), int(i.get("ssh_port"))
+        time.sleep(15)
+    raise TimeoutError("инстанс не поднялся за отведённое время")
+
+
+# ── SSH + VERIFY ─────────────────────────────────────────────────────────────
+def ssh_run(box_key, host, port, cmd, timeout=1800):
+    full = ["ssh", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+            "-o", "IdentitiesOnly=yes", "-i", box_key, "-p", str(port), f"root@{host}", cmd]
+    return subprocess.run(full, capture_output=True, text=True, timeout=timeout)
+
+
+def smoke_verify(box_key, host, port, vram_floor_mb):
+    """Оффер может врать / бокс битый (ловили ghost-VRAM). Проверяем ДО работы: nvidia-smi + free VRAM."""
+    r = ssh_run(box_key, host, port, "nvidia-smi --query-gpu=name,memory.free,driver_version --format=csv,noheader")
+    if r.returncode != 0:
+        log(f"verify: nvidia-smi нет: {r.stderr[:150]}"); return False
+    log(f"verify GPU: {r.stdout.strip()}")
+    try:
+        free_mb = int(r.stdout.split(",")[1].strip().split()[0])
+    except Exception:
+        free_mb = 0
+    if free_mb < vram_floor_mb * 0.8:
+        log(f"verify: свободно {free_mb}MB < флора (призраки?) → отвергаем"); return False
+    return True

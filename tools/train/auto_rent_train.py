@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Авто-аренда GPU на Vast.ai → дообучение Гончей → гейт-авто-промоут → ГАРАНТИРОВАННЫЙ снос.
+
+Тонкий оркестратор: механика аренды — в vast_lib (общий с автоскейлером), здесь ТОЛЬКО политика
+(правила денег) и флоу обучения.
+
+╔═══════════════════════════════════════════════════════════════════════════════════╗
+║ ЖЁСТКИЕ ПРАВИЛА ДЕНЕГ (нельзя обойти):                                             ║
+║  1. MAX_DPH — не арендуем дороже.  2. MAX_SESSION_USD — хард-таймаут по нему.       ║
+║  3. try/finally — teardown ВСЕГДА.  4. signal.alarm — стенной киллсвитч.            ║
+║  5. РИПЕР на старте — сносит наш инстанс старше MAX_HOURS (backstop утечки).        ║
+║  6. DRY-RUN по умолчанию — боевое только --live.                                   ║
+╚═══════════════════════════════════════════════════════════════════════════════════╝
+
+  python tools/train/auto_rent_train.py            # DRY-RUN (ноль трат)
+  python tools/train/auto_rent_train.py --live      # боевой
+"""
+import argparse, json, os, signal, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vast_lib as V
+
+# ── ПОЛИТИКА (env переопределяет) ────────────────────────────────────────────
+KEY            = os.environ.get("VAST_API_KEY", "")
+VRAM_FLOOR_MB  = int(os.environ.get("TRAIN_VRAM_FLOOR_MB", "24000"))
+MAX_DPH        = float(os.environ.get("TRAIN_MAX_DPH", "0.40"))
+MAX_SESSION_USD= float(os.environ.get("TRAIN_MAX_SESSION_USD", "4.0"))
+MAX_HOURS      = float(os.environ.get("TRAIN_MAX_HOURS", "8"))
+N_OFFER_TRIES  = int(os.environ.get("TRAIN_N_OFFER_TRIES", "5"))
+LABEL          = "redteam-train"
+BOX_KEY        = os.environ.get("BOX_KEY", "/tmp/rtkey/id")
+log = V.log
+def die(m): log("ОШИБКА: " + m); sys.exit(1)
+
+
+def provision_and_train(host, port):
+    """Залить код+данные+адаптер+held-out (эталон гейта) → env → argus_cycle (train→gate→promote)."""
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    log("заливаю код + тренировочные данные + прод-адаптер...")
+    tar = subprocess.Popen(["tar", "czf", "-", "--exclude=__pycache__", "tools",
+                            "data/training/surface_train.jsonl", "data/training/surface_val.jsonl",
+                            "data/models/hound-surface-adapter-v312ds", "data/argus/confirmed_seeds.jsonl",
+                            "data/bench/heldout_ALL.bench.jsonl"], cwd=root, stdout=subprocess.PIPE)
+    ssh = subprocess.Popen(["ssh", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+                            "-o", "IdentitiesOnly=yes", "-i", BOX_KEY, "-p", str(port), f"root@{host}",
+                            "mkdir -p /root/RedTeam && tar xzf - -C /root/RedTeam"], stdin=tar.stdout)
+    tar.stdout.close(); ssh.communicate()
+    log("env + argus_cycle (train→gate→promote) на боксе...")
+    r = V.ssh_run(BOX_KEY, host, port, "bash /root/RedTeam/tools/train/train_remote.sh 2>&1 | tail -40",
+                  timeout=int(MAX_HOURS * 3600 * 0.9))
+    log("хвост:\n" + (r.stdout or r.stderr)[-1200:])
+    rep = V.ssh_run(BOX_KEY, host, port, "cat /root/RedTeam/data/argus/cycle/last_report.json 2>/dev/null || echo '{}'")
+    try:
+        return json.loads(rep.stdout.strip() or "{}")
+    except Exception:
+        return {"raw": (r.stdout or "")[-400:]}
+
+
+def notify(text):
+    tok = os.environ.get("TELEGRAM_BOT_TOKEN", ""); chat = os.environ.get("ADMIN_CHAT_ID", "")
+    if not (tok and chat):
+        log("Telegram не сконфигурен — отчёт только в лог"); return
+    import urllib.request
+    try:
+        urllib.request.urlopen(urllib.request.Request(
+            f"https://api.telegram.org/bot{tok}/sendMessage",
+            data=json.dumps({"chat_id": chat, "text": text, "parse_mode": "HTML"}).encode(),
+            headers={"Content-Type": "application/json"}), timeout=15)
+    except Exception as e:
+        log(f"Telegram fail: {e}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--live", action="store_true", help="боевой (иначе DRY-RUN)")
+    a = ap.parse_args()
+    if not KEY:
+        die("нет VAST_API_KEY")
+
+    V.reaper(KEY, LABEL, MAX_HOURS)                         # правило #5
+    offers = V.find_offers(KEY, VRAM_FLOOR_MB, MAX_DPH, limit=N_OFFER_TRIES)
+    if not offers:
+        die(f"нет офферов ≥{VRAM_FLOOR_MB//1024}GB ≤${MAX_DPH}/ч — подними кэп или позже")
+    log(f"кандидаты (цена/скорость), пробуем до {len(offers)}:")
+    for o in offers: log("  " + V.offer_line(o))
+    if not a.live:
+        log("DRY-RUN: аренду НЕ запускаю. Взял бы первый прошедший verify. Боевое: --live.")
+        return
+
+    max_runtime = min(MAX_HOURS, MAX_SESSION_USD / max(offers[0].get("dph_total", 0.01), 0.01)) * 3600
+    signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError("хард-таймаут сессии")))
+    signal.alarm(int(max_runtime))                         # правило #4
+
+    inst = None
+    try:
+        for o in offers:                                   # verify, иначе следующий
+            log("аренда: " + V.offer_line(o))
+            inst = V.rent(KEY, o["id"], LABEL)
+            host, port = V.wait_ssh(KEY, inst)
+            if V.smoke_verify(BOX_KEY, host, port, VRAM_FLOOR_MB):
+                log("verify OK → провижн + обучение"); break
+            log("verify провален → снос, следующий"); V.destroy(KEY, inst); inst = None
+        else:
+            die("ни один оффер не прошёл verify")
+
+        report = provision_and_train(host, port)
+        promoted = report.get("promoted")
+        notify(f"🧠 <b>Обучение Гончей</b>\nПромоут: <b>{'ДА ✅' if promoted else 'нет (≤ чемпиона)'}</b>\n"
+               f"{json.dumps({k: report.get(k) for k in ('macro_before','macro_after','new_pos') if k in report}, ensure_ascii=False)}\nИнстанс уничтожен.")
+    except Exception as e:
+        log(f"СБОЙ: {e}"); notify(f"⚠️ Авто-обучение упало: {str(e)[:200]}. Инстанс сношу.")
+    finally:
+        signal.alarm(0)
+        if inst:
+            V.destroy(KEY, inst)                           # правило #3
+        V.reaper(KEY, LABEL, MAX_HOURS)                    # добить остатки
+
+
+if __name__ == "__main__":
+    main()
