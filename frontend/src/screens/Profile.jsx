@@ -23,7 +23,7 @@ export default function Profile({ user, go, onHome, onLogout, onBilling }) {
     rd.onload = async () => {
       const dataUri = String(rd.result);
       setLogoBusy(true);
-      try { await api.setReportLogo(dataUri); setLogo(dataUri); UI.toast("Логотип сохранён — будет в шапке PDF"); }
+      try { await api.setReportLogo(dataUri); setLogo(dataUri); UI.toast("Логотип сохранён — появится в PDF при аддоне «Отчёт под клиента»"); }
       catch (e) { UI.toast(e.message || "Не удалось сохранить", "err"); }
       finally { setLogoBusy(false); }
     };
@@ -64,7 +64,8 @@ export default function Profile({ user, go, onHome, onLogout, onBilling }) {
         <Card pad={22} style={{ marginBottom: 16 }}>
           <Caps style={{ marginBottom: 6 }}>Логотип в отчётах (co-branding)</Caps>
           <div style={{ font: "12.5px/1.6 var(--font-ui)", color: "var(--text-2)", marginBottom: 14 }}>
-            Ваш логотип встанет в шапку PDF-отчёта рядом с red-team.tech — удобно показывать команде или заказчику. PNG, JPEG или SVG, до 280 КБ.</div>
+            Ваш логотип встанет в шапку PDF-отчёта рядом с red-team.tech — удобно показывать команде или заказчику. PNG, JPEG или SVG, до 280 КБ.
+            <br /><span style={{ color: "var(--text-3)" }}>Co-branding появляется в отчёте, когда на репозитории включён аддон «Отчёт под клиента».</span></div>
           <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: "var(--radius-m)",
               background: "#fff", border: "1px solid var(--border-2)", minHeight: 34 }}>

@@ -590,7 +590,10 @@ def scan_report(scan_id: int, format: str = "html",
     if scan is None or scan.user_id != user.id:
         raise HTTPException(status_code=404, detail="Скан не найден")
     if format == "pdf":
-        return Response(_render_pdf_best(scan, user.report_logo), media_type="application/pdf",
+        # co-branding (лого клиента) — только если на репо скана включён аддон `brand`;
+        # иначе дефолтный брендинг red-team.tech (закрывает бесплатное кобрендирование).
+        logo = user.report_logo if "brand" in _repo_addons(db, user.id, scan.repo_url) else None
+        return Response(_render_pdf_best(scan, logo), media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="red-team-report-{scan_id}.pdf"'})
     return Response(_render_report(scan), media_type="text/html; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="red-team-report-{scan_id}.html"'})
