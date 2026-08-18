@@ -48,13 +48,18 @@ export default function FindingDetail({ finding: x, scanId, onBack, onUnlock }) 
   const [status, setStatus] = React.useState(x.status || "open");
   const [statusBusy, setStatusBusy] = React.useState("");
 
+  const STATUS_RU = { open: "открыта", fixed: "починена", snoozed: "отложена", false_positive: "ложное" };
   const mark = async (action) => {
     if (!scanId || !x.id) return;
     setStatusBusy(action);
-    try { const r = await api.setFindingStatus(scanId, x.id, action); setStatus(r.status); }
-    catch {} finally { setStatusBusy(""); }
+    try {
+      const r = await api.setFindingStatus(scanId, x.id, action);
+      setStatus(r.status);
+      UI.toast(action === "reopen" ? "Находка снова открыта" : `Статус обновлён: ${STATUS_RU[r.status] || r.status}`);
+    } catch {
+      UI.toast("Не удалось сохранить статус — попробуйте ещё раз", "err");
+    } finally { setStatusBusy(""); }
   };
-  const STATUS_RU = { open: "открыта", fixed: "починена", snoozed: "отложена", false_positive: "ложное" };
   const chain = buildChain(x);
   const callers = (x.taint_path || "").split(/\s*(?:→|—>|->|—)\s*/).map(s => s.trim()).filter(Boolean);
   const isAi = /^[bd]/.test(x.cls || "");

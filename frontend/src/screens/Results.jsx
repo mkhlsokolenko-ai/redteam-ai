@@ -60,7 +60,25 @@ export default function Results({ result, onNewScan, onAuth, onOpenFinding, onRe
         ) : null}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {list.map((x, i) => (
+          {list.length === 0 ? (
+            <div style={{ padding: "40px 18px", textAlign: "center", background: "var(--bg-1)",
+                border: "1px solid var(--border-1)", borderRadius: "var(--radius-l)" }}>
+              {findings.length === 0 ? (
+                <>
+                  <div style={{ font: "30px var(--font-ui)", marginBottom: 8 }}>✓</div>
+                  <div style={{ font: "510 16px var(--font-ui)", color: "var(--confirm)", marginBottom: 4 }}>Чисто — уязвимостей не найдено</div>
+                  <div style={{ font: "13.5px/1.5 var(--font-ui)", color: "var(--text-3)", maxWidth: 380, margin: "0 auto" }}>
+                    Каскад прошёл по коду и не нашёл эксплуатируемых дыр. Это хороший знак.</div>
+                </>
+              ) : (
+                <>
+                  <div style={{ font: "510 15px var(--font-ui)", color: "var(--text-2)", marginBottom: 6 }}>В группе «{filter}» находок нет</div>
+                  <a href="#" onClick={e => { e.preventDefault(); setFilter("Все"); }}
+                    style={{ color: "var(--accent)", font: "13px var(--font-ui)" }}>Показать все находки</a>
+                </>
+              )}
+            </div>
+          ) : list.map((x, i) => (
             <div key={i} onClick={() => onOpenFinding(x)}
               style={{ display: "flex", gap: 14, alignItems: "flex-start", padding: "14px 18px",
                 background: "var(--bg-1)", border: "1px solid var(--border-1)", borderRadius: "var(--radius-l)", cursor: "pointer" }}
