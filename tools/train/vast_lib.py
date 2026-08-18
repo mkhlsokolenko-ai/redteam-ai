@@ -27,15 +27,19 @@ def vast(key, method, path, body=None):
 
 # ── ПОИСК ОФФЕРА ─────────────────────────────────────────────────────────────
 def find_offers(key, vram_floor_mb, max_dph, min_cuda=12.4, min_rel=0.97, limit=5,
-                order="dlperf_per_dphtotal"):
+                order="dlperf_per_dphtotal", min_duration_sec=0):
     """Кандидаты: VRAM≥флор, цена≤кэп, cuda ok, надёжные, on-demand, 1 GPU; ранжир по `order`.
-    Возвращает до `limit` офферов (после доп. страховки на цену)."""
+    `min_duration_sec` — жизненный цикл пода (Vast `duration`): для ПРОДА берём долгоживущие (не умрёт
+    через 10ч), для ОБУЧЕНИЯ хватает короткоживущих (дешевле). Возвращает до `limit` офферов."""
     q = {"gpu_ram": {"gte": vram_floor_mb}, "num_gpus": {"eq": 1}, "rentable": {"eq": True},
          "dph_total": {"lte": max_dph}, "cuda_max_good": {"gte": min_cuda},
          "reliability2": {"gte": min_rel}, "type": "on-demand",
-         "order": [[order, "desc"]], "limit": 20}
+         "order": [[order, "desc"]], "limit": 30}
+    if min_duration_sec:
+        q["duration"] = {"gte": min_duration_sec}
     offs = vast(key, "GET", "/v0/bundles/?q=" + urllib.parse.quote(json.dumps(q))).get("offers", [])
-    return [o for o in offs if (o.get("dph_total") or 99) <= max_dph][:limit]
+    return [o for o in offs if (o.get("dph_total") or 99) <= max_dph
+            and (o.get("duration") or 0) >= min_duration_sec][:limit]
 
 
 def offer_line(o):
@@ -103,16 +107,25 @@ def ssh_run(box_key, host, port, cmd, timeout=1800):
     return subprocess.run(full, capture_output=True, text=True, timeout=timeout)
 
 
-def smoke_verify(box_key, host, port, vram_floor_mb):
-    """Оффер может врать / бокс битый (ловили ghost-VRAM). Проверяем ДО работы: nvidia-smi + free VRAM."""
-    r = ssh_run(box_key, host, port, "nvidia-smi --query-gpu=name,memory.free,driver_version --format=csv,noheader")
-    if r.returncode != 0:
-        log(f"verify: nvidia-smi нет: {r.stderr[:150]}"); return False
-    log(f"verify GPU: {r.stdout.strip()}")
-    try:
-        free_mb = int(r.stdout.split(",")[1].strip().split()[0])
-    except Exception:
-        free_mb = 0
-    if free_mb < vram_floor_mb * 0.8:
-        log(f"verify: свободно {free_mb}MB < флора (призраки?) → отвергаем"); return False
-    return True
+def smoke_verify(box_key, host, port, vram_floor_mb, disk_floor_gb=55, tries=8):
+    """Оффер может врать (ghost/shared VRAM, мелкий диск) ИЛИ ssh/nvidia не готовы сразу после `running`
+    (→ ложный 0). РЕТРАИМ: отличаем «не готов» (пусто/ошибка → ждём) от реальных цифр. Проверяем VRAM И диск."""
+    for i in range(tries):
+        r = ssh_run(box_key, host, port,
+                    "nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits; echo '|'; "
+                    "df -BG --output=avail / | tail -1 | tr -dc '0-9'")
+        out = (r.stdout or "").strip()
+        if r.returncode == 0 and "|" in out:
+            try:
+                vram_s, disk_s = out.split("|")
+                free_mb = int(vram_s.strip().split()[0]); free_gb = int(disk_s.strip() or 0)
+            except Exception:
+                free_mb = free_gb = 0
+            if free_mb > 0:                                   # ssh+nvidia реально ответили
+                ok_v = free_mb >= vram_floor_mb; ok_d = free_gb >= disk_floor_gb
+                log(f"verify: VRAM free {free_mb}MiB (нужно {vram_floor_mb}), диск free {free_gb}GB "
+                    f"(нужно {disk_floor_gb}) → {'✅ ГОДЕН' if ok_v and ok_d else '⚠ НЕ годен'}")
+                return ok_v and ok_d
+        log(f"verify попытка {i+1}/{tries}: ssh/nvidia не готовы ({(r.stderr or '')[:50].strip()}) — жду 15с")
+        time.sleep(15)
+    log("verify: бокс так и не ответил валидно — отвергаем"); return False

@@ -78,7 +78,8 @@ def main():
         die("нет VAST_API_KEY")
 
     V.reaper(KEY, LABEL, MAX_HOURS)                         # правило #5
-    offers = V.find_offers(KEY, VRAM_FLOOR_MB, MAX_DPH, limit=N_OFFER_TRIES)
+    # ОБУЧЕНИЕ: дешёвые (часто короткоживущие — ок), но ≥12ч чтоб не умер посреди 7ч-трейна
+    offers = V.find_offers(KEY, VRAM_FLOOR_MB, MAX_DPH, limit=N_OFFER_TRIES, min_duration_sec=43200)
     if not offers:
         die(f"нет офферов ≥{VRAM_FLOOR_MB//1024}GB ≤${MAX_DPH}/ч — подними кэп или позже")
     log(f"кандидаты (цена/скорость), пробуем до {len(offers)}:")

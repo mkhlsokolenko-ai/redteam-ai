@@ -44,8 +44,10 @@ die(){ printf '\033[1;31mОШИБКА: %s\033[0m\n' "$*" >&2; exit 1; }
 [ -f "$BOX_KEY" ] || die "нет ключа бокса $BOX_KEY"
 [ -f data/models/hound-surface-adapter-v312ds/adapter_model.safetensors ] || die "нет адаптера Гончей (git lfs pull)"
 
-say "0/6 Проверка связи с боксом $HOST:$PORT"
-$BOX 'echo ok; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader' || die "бокс недоступен"
+say "0/6 Проверка связи + СВОБОДНОЙ VRAM (шаренный/зомби GPU → OOM на мерже)"
+$BOX 'echo ok; nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader' || die "бокс недоступен"
+FREE=$($BOX 'nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits' 2>/dev/null | tr -dc '0-9')
+[ "${FREE:-0}" -ge 40000 ] || die "свободно ${FREE:-0}MiB < 40GB — шаренный GPU (gpu_frac<1) или зомби. Возьми dedicated (gpu_frac=1), не провижу."
 
 say "1/6 Заливка кода + адаптера"
 tar czf - --exclude=__pycache__ --exclude='sandbox/gen' tools | $BOX 'mkdir -p /root/RedTeam && tar xzf - -C /root/RedTeam'
