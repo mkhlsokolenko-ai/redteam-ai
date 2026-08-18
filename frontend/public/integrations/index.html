@@ -77,6 +77,7 @@
     <div class="cards">
       <a class="jump" href="#cli">⌨ CLI<span>rt-scan за 30 секунд</span></a>
       <a class="jump" href="#claude">🤖 Claude Code<span>скан кода агента</span></a>
+      <a class="jump" href="#mcp">🧩 MCP<span>Cursor · Codex</span></a>
       <a class="jump" href="#ci">⚙ CI/CD<span>гейт в PR</span></a>
       <a class="jump" href="#precommit">🪝 pre-commit<span>перед коммитом</span></a>
       <a class="jump" href="#sarif">📋 SARIF<span>GitHub Security</span></a>
@@ -105,6 +106,20 @@
   }
 }</pre></div>
     <p class="note">Чисто или скан недоступен → хук молчит, поток агента не ломается. Есть находки → агент видит их как фидбек к своей правке. Cursor/Codex — через тот же CLI в pre-commit или task.</p>
+
+    <h2 id="mcp"><span class="ic">🧩</span> MCP-сервер — Cursor · Codex · Claude Desktop <span class="tag">в moat</span></h2>
+    <p class="sub">Инструмент <code>scan_code</code> для любого MCP-агента: агент сам зовёт скан после генерации кода и чинит находки. Один stdlib-файл, без зависимостей.</p>
+    <div class="code"><button class="cp">копировать</button><pre>curl -fsSL https://red-team.tech/cli/rt-mcp-server.py -o rt-mcp-server.py</pre></div>
+    <p class="sub">Cursor (<code>~/.cursor/mcp.json</code>) или Claude Desktop (<code>claude_desktop_config.json</code>):</p>
+    <div class="code"><button class="cp">копировать</button><pre>{
+  "mcpServers": {
+    "red-team-tech": {
+      "command": "python3",
+      "args": ["/ABS/PATH/rt-mcp-server.py"]
+    }
+  }
+}</pre></div>
+    <p class="note">Claude Code: <code>claude mcp add red-team-tech -- python3 /ABS/PATH/rt-mcp-server.py</code>. On-prem — задай <code>RT_API</code>/<code>RT_KEY</code> в блоке <code>"env"</code> конфига.</p>
 
     <h2 id="ci"><span class="ic">⚙</span> CI/CD — GitHub Actions</h2>
     <p class="sub">Скан изменённых файлов на каждый PR; сборка падает на эксплуатируемой находке. SARIF — прямо в GitHub Security.</p>
