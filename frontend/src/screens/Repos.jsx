@@ -6,6 +6,23 @@ import { api } from "../api.js";
 
 const rub = k => (k / 100).toLocaleString("ru-RU") + " ₽";
 
+// Мини-тренд открытых находок по репо (хронологич. ряд по сканам). Тренд вниз = зелёный (стало
+// безопаснее), вверх = красный. Без осей/подписей — компактный индикатор на карточке.
+function Sparkline({ values, w = 76, h = 22 }) {
+  if (!values || values.length < 2) return null;
+  const max = Math.max(...values), min = Math.min(...values), span = (max - min) || 1;
+  const step = w / (values.length - 1);
+  const pts = values.map((v, i) =>
+    `${(i * step).toFixed(1)},${(h - 3 - ((v - min) / span) * (h - 6)).toFixed(1)}`).join(" ");
+  const down = values[values.length - 1] <= values[0];      // меньше дыр к концу = хорошо
+  const col = down ? "var(--confirm)" : "var(--sev-critical)";
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: "block", flex: "none" }} aria-hidden="true">
+      <polyline points={pts} fill="none" stroke={col} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlackBox }) {
   const { AuthNav, Card, Button, Caps, Grade } = UI;
   const mob = UI.useIsMobile(760);
@@ -13,6 +30,7 @@ export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlac
   const [ghRepos, setGhRepos] = React.useState(null);   // null=не грузили
   const [ghErr, setGhErr] = React.useState("");
   const [scanMap, setScanMap] = React.useState({});     // full_name → {grade, open, loc}
+  const [histMap, setHistMap] = React.useState({});     // full_name → [open,...] хронологич. (sparkline)
   const [langMap, setLangMap] = React.useState({});     // full_name → язык
   const [panel, setPanel] = React.useState(false);
   const [msg, setMsg] = React.useState("");
@@ -39,13 +57,16 @@ export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlac
       const conn = await api.connectedRepos();
       setConnected(conn);
       const scans = await api.listScans();
-      const m = {};
+      const m = {}, hraw = {};
       for (const s of scans) {
         const key = (s.repo_url || "").replace(/^https?:\/\//, "").replace(/^github\.com\//, "");
         // берём последний (самый свежий id) скан на каждый репо
         if (!m[key]) m[key] = { grade: s.grade, open: s.findings_count, loc: s.loc };
+        (hraw[key] || (hraw[key] = [])).push({ id: s.id, open: s.findings_count || 0 });
       }
-      setScanMap(m);
+      const h = {};                                          // хронологич. ряд (последние 10 сканов)
+      for (const k in hraw) h[k] = hraw[k].sort((a, b) => a.id - b.id).slice(-10).map(x => x.open);
+      setScanMap(m); setHistMap(h);
     } catch {}
   };
   React.useEffect(() => { load(); loadGithub(); }, []);
@@ -187,6 +208,11 @@ export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlac
                       <div style={{ font: "11.5px var(--font-ui)", color: "var(--text-3)", marginTop: 3 }}>
                         {sc.grade ? "открыто" : "нет сканов"}</div>
                     </div>
+                    {(histMap[r.full_name] || []).length > 1 ? (
+                      <div title="тренд открытых находок по последним сканам" style={{ alignSelf: "flex-end", paddingBottom: 2 }}>
+                        <Sparkline values={histMap[r.full_name]} />
+                      </div>
+                    ) : null}
                     <button onClick={e => { e.stopPropagation(); onScanRepo("https://github.com/" + r.full_name); }}
                       style={{ background: "transparent", border: "1px solid var(--border-2)", borderRadius: "var(--radius-s)",
                         color: "var(--text-2)", font: "11.5px var(--font-mono)", padding: "4px 10px", cursor: "pointer", flex: "none" }}>
