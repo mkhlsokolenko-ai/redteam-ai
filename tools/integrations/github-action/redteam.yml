@@ -1,0 +1,31 @@
+# red-team.tech — AI-native AppSec в GitHub Actions.
+# Копировать в .github/workflows/redteam.yml. Сканирует изменённые файлы на каждый PR,
+# грузит SARIF в GitHub Security и валит сборку на эксплуатируемой находке.
+#
+# Приватный/on-prem контур: задай секреты RT_API (напр. https://твой-хост/scans/file) и RT_KEY
+# в Settings → Secrets, и раскомментируй блок env ниже — код уйдёт только на твой воркер.
+name: red-team.tech AppSec
+on: [pull_request]
+permissions:
+  contents: read
+  security-events: write        # для upload-sarif
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # нужен для --diff (git diff HEAD)
+      - name: Получить rt-scan
+        run: curl -fsSL https://red-team.tech/cli/rt-scan -o rt-scan
+      - name: Скан изменённых файлов → SARIF
+        # env:
+        #   RT_API: ${{ secrets.RT_API }}
+        #   RT_KEY: ${{ secrets.RT_KEY }}
+        run: python3 rt-scan . --diff --sarif > rt.sarif
+      - name: Загрузить SARIF в GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: rt.sarif
+      - name: Гейт — валим PR на high-находке
+        run: python3 rt-scan . --diff --fail-on high

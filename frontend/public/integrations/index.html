@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Подключить red-team.tech — CLI, Claude Code, CI/CD, IDE</title>
+  <meta name="description" content="Встройте AI-native security-скан в свой поток: CLI rt-scan, хук Claude Code (скан кода, что пишет агент), GitHub Actions CI-гейт, pre-commit, SARIF в GitHub Security. Локально/on-prem, без egress кода наружу." />
+  <link rel="canonical" href="https://red-team.tech/integrations" />
+  <link rel="icon" href="/assets/logo-a-blindspot.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Подключить red-team.tech — CLI, Claude Code, CI/CD" />
+  <meta property="og:description" content="AI-native AppSec в твоём потоке: CLI, хук Claude Code, GitHub Actions, pre-commit, SARIF. Копируй-вставляй." />
+  <meta property="og:url" content="https://red-team.tech/integrations" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    "name": "Подключить red-team.tech в свой поток разработки",
+    "description": "Встроить AI-native security-скан через CLI, хук Claude Code, GitHub Actions CI, pre-commit или SARIF.",
+    "step": [
+      { "@type": "HowToStep", "name": "CLI", "text": "Скачать rt-scan и запустить на файле/каталоге или git diff." },
+      { "@type": "HowToStep", "name": "Claude Code hook", "text": "PostToolUse-хук сканирует код, который пишет AI-агент, и возвращает находки в сессию." },
+      { "@type": "HowToStep", "name": "CI/CD", "text": "GitHub Actions запускает rt-scan на PR и валит сборку на эксплуатируемой находке." }
+    ]
+  }
+  </script>
+  <style>
+    body { margin: 0; background: var(--bg-0); color: var(--text-body); font-family: var(--font-ui); line-height: 1.6; }
+    a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    header { display: flex; align-items: center; gap: 24px; padding: 0 32px; height: 60px; border-bottom: 1px solid var(--border-1); position: sticky; top: 0; background: rgba(8,9,10,0.86); backdrop-filter: blur(12px); z-index: 20; }
+    .wm { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-weight: 510; font-size: 15px; color: #EF1735; }
+    .wm .tld { color: #EDE5E7; }
+    nav { display: flex; gap: 4px; }
+    nav a { color: var(--text-2); font: 400 13.5px var(--font-ui); padding: 7px 12px; border-radius: 8px; }
+    nav a:hover { color: var(--text-1); text-decoration: none; background: rgba(255,255,255,0.05); }
+    .cta { margin-left: auto; color: var(--text-1); font: 510 13px var(--font-ui); border: 1px solid var(--border-2); padding: 7px 14px; border-radius: 8px; }
+    .cta:hover { text-decoration: none; background: var(--bg-2); }
+    main { max-width: 860px; margin: 0 auto; padding: 48px 24px 72px; }
+    h1 { font: 590 40px/1.2 var(--font-ui); letter-spacing: -0.02em; color: var(--text-1); margin: 0 0 8px; }
+    h2 { font: 510 23px var(--font-ui); color: var(--text-1); margin: 44px 0 6px; display: flex; align-items: center; gap: 10px; }
+    h2 .ic { font-size: 20px; }
+    p, li { font-size: 15.5px; }
+    .lead { font-size: 18px; color: var(--text-1); }
+    .note { color: var(--text-2); font-size: 13.5px; }
+    .sub { color: var(--text-2); margin: 2px 0 12px; }
+    /* блок кода с копированием */
+    .code { position: relative; margin: 12px 0; border: 1px solid var(--border-1); border-radius: 12px; background: var(--bg-1); overflow: hidden; }
+    .code pre { margin: 0; padding: 16px 18px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.8px; line-height: 1.65; color: var(--text-1); -webkit-overflow-scrolling: touch; }
+    .code .cp { position: absolute; top: 8px; right: 8px; cursor: pointer; font: 510 11.5px var(--font-mono); color: var(--text-2);
+      background: var(--bg-2); border: 1px solid var(--border-2); border-radius: 7px; padding: 4px 9px; transition: all .15s ease; }
+    .code .cp:hover { color: var(--text-1); border-color: var(--accent); }
+    .code .cp.ok { color: var(--sev-low); border-color: var(--sev-low); }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 16px 0 4px; }
+    .jump { display: block; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-1); background: var(--bg-1); color: var(--text-1); font: 510 14px var(--font-ui); }
+    .jump:hover { text-decoration: none; border-color: var(--accent); }
+    .jump span { display: block; font: 400 12px var(--font-ui); color: var(--text-3); margin-top: 3px; }
+    .tag { font-family: var(--font-mono); font-size: 11px; padding: 2px 8px; border-radius: 6px; background: var(--accent-bg); color: var(--accent); }
+    footer { border-top: 1px solid var(--border-1); padding: 24px 32px; text-align: center; color: var(--text-3); font-size: 12px; }
+    @media (max-width: 680px) {
+      header { padding: 0 16px; gap: 12px; } nav { display: none; }
+      main { padding: 32px 18px 56px; } h1 { font-size: 30px; } h2 { font-size: 20px; margin-top: 34px; }
+      .lead { font-size: 16px; } .code pre { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="wm" href="/"><img src="/assets/logo-a-blindspot.svg" width="20" height="20" alt="" />red-team<span class="tld">.tech</span></a>
+    <nav><a href="/pricing">Цены</a><a href="/methodology">Методология</a><a href="/integrations">Интеграции</a><a href="/enterprise">Бизнесу</a><a href="/about">О нас</a></nav>
+    <a class="cta" href="/">Открыть приложение →</a>
+  </header>
+  <main>
+    <h1>Подключить в свой поток</h1>
+    <p class="lead">AI-native security-скан там, где вы уже работаете: терминал, AI-агент (Claude Code / Cursor), CI/CD, IDE. Ловим то, что классический SAST не видит — prompt injection, утечки в embeddings, RAG-poisoning, sandbox-escape — плюс классику. GPU локально не нужен; для полной изоляции — on-prem, код не покидает периметр.</p>
+
+    <div class="cards">
+      <a class="jump" href="#cli">⌨ CLI<span>rt-scan за 30 секунд</span></a>
+      <a class="jump" href="#claude">🤖 Claude Code<span>скан кода агента</span></a>
+      <a class="jump" href="#ci">⚙ CI/CD<span>гейт в PR</span></a>
+      <a class="jump" href="#precommit">🪝 pre-commit<span>перед коммитом</span></a>
+      <a class="jump" href="#sarif">📋 SARIF<span>GitHub Security</span></a>
+    </div>
+
+    <h2 id="cli"><span class="ic">⌨</span> CLI — <code>rt-scan</code></h2>
+    <p class="sub">Один файл на stdlib Python, без зависимостей. Скан файла, каталога или только изменённых строк.</p>
+    <div class="code"><button class="cp">копировать</button><pre>curl -fsSL https://red-team.tech/cli/rt-scan -o rt-scan &amp;&amp; chmod +x rt-scan
+./rt-scan app.py                 # скан файла (fast, ~секунды)
+./rt-scan src/ --diff            # только изменённые файлы (git diff)
+./rt-scan app.py --deep          # + судья: подтверждение эксплуатируемости
+./rt-scan app.py --fail-on high  # exit≠0 при high-находке (гейт)</pre></div>
+    <p class="note">On-prem/приватный контур: <code>RT_API=https://ваш-хост/scans/file RT_KEY=… ./rt-scan …</code> — код уходит только на ваш воркер.</p>
+
+    <h2 id="claude"><span class="ic">🤖</span> Claude Code — хук <span class="tag">в moat</span></h2>
+    <p class="sub">Агент правит файл → хук сканирует его → находки возвращаются в сессию, и агент чинит их сам. Страхует то, что пишет AI.</p>
+    <div class="code"><button class="cp">копировать</button><pre>curl -fsSL https://red-team.tech/cli/rt-scan-hook.py -o ~/.claude/rt-scan-hook.py</pre></div>
+    <p class="sub">Добавьте в <code>~/.claude/settings.json</code> (или <code>.claude/settings.json</code> в проекте):</p>
+    <div class="code"><button class="cp">копировать</button><pre>{
+  "hooks": {
+    "PostToolUse": [{
+      "matcher": "Edit|Write|MultiEdit",
+      "hooks": [{ "type": "command",
+        "command": "python3 ~/.claude/rt-scan-hook.py" }]
+    }]
+  }
+}</pre></div>
+    <p class="note">Чисто или скан недоступен → хук молчит, поток агента не ломается. Есть находки → агент видит их как фидбек к своей правке. Cursor/Codex — через тот же CLI в pre-commit или task.</p>
+
+    <h2 id="ci"><span class="ic">⚙</span> CI/CD — GitHub Actions</h2>
+    <p class="sub">Скан изменённых файлов на каждый PR; сборка падает на эксплуатируемой находке. SARIF — прямо в GitHub Security.</p>
+    <div class="code"><button class="cp">копировать</button><pre># .github/workflows/redteam.yml
+name: red-team.tech AppSec
+on: [pull_request]
+permissions: { contents: read, security-events: write }
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: curl -fsSL https://red-team.tech/cli/rt-scan -o rt-scan
+      - run: python3 rt-scan . --diff --sarif &gt; rt.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        with: { sarif_file: rt.sarif }
+      - run: python3 rt-scan . --diff --fail-on high   # гейт: валим PR на high</pre></div>
+    <p class="note">Приватные репозитории/on-prem: задайте секреты <code>RT_API</code>/<code>RT_KEY</code> и пробросьте их в <code>env:</code> шага.</p>
+
+    <h2 id="precommit"><span class="ic">🪝</span> pre-commit</h2>
+    <p class="sub">Скан только staged-файлов перед коммитом — ловим до того, как ушло в историю.</p>
+    <div class="code"><button class="cp">копировать</button><pre># .git/hooks/pre-commit  (chmod +x)
+#!/usr/bin/env bash
+curl -fsSL https://red-team.tech/cli/rt-scan -o /tmp/rt-scan 2&gt;/dev/null
+python3 /tmp/rt-scan --diff --fail-on high || {
+  echo "red-team.tech: найдены уязвимости высокой важности — коммит остановлен"; exit 1; }</pre></div>
+
+    <h2 id="sarif"><span class="ic">📋</span> SARIF → GitHub Security</h2>
+    <p class="sub">Стандарт SARIF 2.1.0: находки видны на вкладке Security репозитория, с файлом и строкой.</p>
+    <div class="code"><button class="cp">копировать</button><pre>./rt-scan src/ --sarif &gt; rt.sarif
+# загрузить: github/codeql-action/upload-sarif@v3  (см. CI выше)</pre></div>
+
+    <p class="note" style="margin-top:36px">Нужна интеграция, которой тут нет (GitLab CI, Bitbucket, VS Code / JetBrains плагин, MCP-сервер)? <a href="/enterprise">Напишите нам</a> — приоритезируем под ваш стек.</p>
+  </main>
+  <footer>© red-team.tech — AI-native AppSec с exploit-evidence, локально и on-prem.</footer>
+
+  <script>
+    document.querySelectorAll(".code .cp").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var pre = btn.parentElement.querySelector("pre");
+        var text = pre.innerText;
+        navigator.clipboard.writeText(text).then(function () {
+          btn.textContent = "скопировано ✓"; btn.classList.add("ok");
+          setTimeout(function () { btn.textContent = "копировать"; btn.classList.remove("ok"); }, 1600);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
