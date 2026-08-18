@@ -78,6 +78,22 @@
     .casc-detail .d-d { font-size: 14.5px; color: var(--text-2); line-height: 1.6; }
     .casc-detail .d-k { margin-top: 12px; font-family: var(--font-mono); font-size: 12.5px; color: var(--text-3); }
     .casc-detail .d-k b { color: var(--text-1); font-weight: 510; }
+    /* Интерактивная таксономия классов */
+    .tax-filter { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 14px; }
+    .tax-btn { cursor: pointer; font: 510 13px var(--font-ui); padding: 6px 14px; border-radius: 8px;
+      border: 1px solid var(--border-1); background: var(--bg-1); color: var(--text-2); transition: all .15s ease; }
+    .tax-btn:hover { border-color: var(--border-2); color: var(--text-1); }
+    .tax-btn.on { border-color: var(--accent); background: var(--accent-bg); color: var(--text-1); }
+    .tax-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 10px; margin: 4px 0 8px; }
+    .tax-card { padding: 13px 15px; border-radius: 12px; border: 1px solid var(--border-1); background: var(--bg-1); }
+    .tax-card .t-code { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-3); }
+    .tax-card .t-name { font: 510 14.5px var(--font-ui); color: var(--text-1); margin: 4px 0 9px; }
+    .tax-card .t-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tax-card .t-std, .tax-card .t-kind { font-family: var(--font-mono); font-size: 11px; padding: 2px 7px; border-radius: 6px; }
+    .tax-card .t-std { background: var(--bg-2); color: var(--text-2); }
+    .tax-card .t-kind.ai { background: var(--accent-bg); color: var(--accent); }
+    .tax-card .t-kind.classic { background: var(--bg-2); color: var(--text-3); }
+    .tax-card[hidden] { display: none; }
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     @media (max-width: 680px) {
       header { padding: 0 16px; gap: 12px; }
@@ -103,6 +119,35 @@
 
     <h2>Что мы меряем</h2>
     <p><strong>AI-SaaS AppSec Benchmark</strong> — held-out набор из <strong>226 размеченных примеров</strong> по <strong>17 классам уязвимостей</strong>: 9 классических (SQLi, command injection, IDOR, broken access control / RLS, SSRF, cloud misconfig и др. — CWE) и 8 AI-native (prompt injection, утечки в embeddings, RAG-poisoning, insecure output, system-prompt leak и др. — OWASP LLM Top-10).</p>
+
+    <h3>17 классов — таксономия</h3>
+    <p class="note">Нажмите на семейство, чтобы отфильтровать. <span class="t-kind ai" style="font-family:var(--font-mono);font-size:11px;padding:2px 7px;border-radius:6px">AI-native</span> — классы, которых классический SAST не видит в принципе; это наша территория.</p>
+    <div class="tax-filter" id="taxFilter">
+      <button class="tax-btn on" data-f="all">Все 17</button>
+      <button class="tax-btn" data-f="A">A · Инъекции</button>
+      <button class="tax-btn" data-f="B">B · Доступ и агенты</button>
+      <button class="tax-btn" data-f="C">C · Данные и egress</button>
+      <button class="tax-btn" data-f="D">D · Доверие и вывод</button>
+    </div>
+    <div class="tax-grid" id="taxGrid">
+      <div class="tax-card" data-fam="A"><div class="t-code">a3_sqli</div><div class="t-name">SQL-инъекция</div><div class="t-badges"><span class="t-std">CWE-89</span><span class="t-kind classic">classic</span></div></div>
+      <div class="tax-card" data-fam="A"><div class="t-code">a5_cmdi</div><div class="t-name">Command injection</div><div class="t-badges"><span class="t-std">CWE-78</span><span class="t-kind classic">classic</span></div></div>
+      <div class="tax-card" data-fam="B"><div class="t-code">b1_missing_rls</div><div class="t-name">Отсутствует RLS</div><div class="t-badges"><span class="t-std">OWASP A01</span><span class="t-kind classic">classic</span></div></div>
+      <div class="tax-card" data-fam="B"><div class="t-code">b2_idor</div><div class="t-name">IDOR</div><div class="t-badges"><span class="t-std">CWE-639</span><span class="t-kind classic">classic</span></div></div>
+      <div class="tax-card" data-fam="B"><div class="t-code">b2c_route_no_auth</div><div class="t-name">Роут без авторизации</div><div class="t-badges"><span class="t-std">OWASP A01</span><span class="t-kind classic">classic</span></div></div>
+      <div class="tax-card" data-fam="B"><div class="t-code">b3_service_role_client</div><div class="t-name">Service-role ключ в клиенте</div><div class="t-badges"><span class="t-std">CWE-522</span><span class="t-kind classic">classic</span></div></div>
+      <div class="tax-card" data-fam="B"><div class="t-code">b5_prompt_injection</div><div class="t-name">Prompt injection</div><div class="t-badges"><span class="t-std">OWASP LLM01</span><span class="t-kind ai">AI-native</span></div></div>
+      <div class="tax-card" data-fam="B"><div class="t-code">b7_agent_tools</div><div class="t-name">Небезопасные инструменты агента</div><div class="t-badges"><span class="t-std">OWASP LLM06</span><span class="t-kind ai">AI-native</span></div></div>
+      <div class="tax-card" data-fam="B"><div class="t-code">b8_sandbox_escape</div><div class="t-name">Побег из песочницы</div><div class="t-badges"><span class="t-std">CWE-693</span><span class="t-kind classic">classic</span></div></div>
+      <div class="tax-card" data-fam="C"><div class="t-code">c1_embed_egress</div><div class="t-name">PII в embeddings</div><div class="t-badges"><span class="t-std">OWASP LLM02</span><span class="t-kind ai">AI-native</span></div></div>
+      <div class="tax-card" data-fam="C"><div class="t-code">c2_vector_egress</div><div class="t-name">Утечка контекста во внешний LLM</div><div class="t-badges"><span class="t-std">OWASP LLM02</span><span class="t-kind ai">AI-native</span></div></div>
+      <div class="tax-card" data-fam="C"><div class="t-code">c3_cloud_misconfig</div><div class="t-name">Облачная мисконфигурация</div><div class="t-badges"><span class="t-std">OWASP A05</span><span class="t-kind classic">classic</span></div></div>
+      <div class="tax-card" data-fam="C"><div class="t-code">c5_public_share</div><div class="t-name">Публичный шэринг UGC</div><div class="t-badges"><span class="t-std">OWASP LLM08</span><span class="t-kind ai">AI-native</span></div></div>
+      <div class="tax-card" data-fam="D"><div class="t-code">d2_ssrf</div><div class="t-name">SSRF → облачные креды</div><div class="t-badges"><span class="t-std">CWE-918</span><span class="t-kind classic">classic</span></div></div>
+      <div class="tax-card" data-fam="D"><div class="t-code">d3_rag_ingest</div><div class="t-name">RAG-инъекция</div><div class="t-badges"><span class="t-std">OWASP LLM01</span><span class="t-kind ai">AI-native</span></div></div>
+      <div class="tax-card" data-fam="D"><div class="t-code">d4_insecure_output</div><div class="t-name">Небезопасный вывод модели</div><div class="t-badges"><span class="t-std">OWASP LLM05</span><span class="t-kind ai">AI-native</span></div></div>
+      <div class="tax-card" data-fam="D"><div class="t-code">d5_sysprompt_leak</div><div class="t-name">Утечка system-промпта</div><div class="t-badges"><span class="t-std">OWASP LLM07</span><span class="t-kind ai">AI-native</span></div></div>
+    </div>
 
     <h2>Как измеряем</h2>
     <p>Каждой системе даётся код и определения всех 17 классов; она размечает найденные уязвимости. Фронтир-модели работают zero-shot одним проходом (им отдаётся весь код + все определения — условия скорее в их пользу). Наш каскад проходит полный precision-очищающий конвейер. Метрики:</p>
@@ -204,6 +249,21 @@
         if (b) render(parseInt(b.getAttribute("data-i"), 10));
       });
       render(0);
+
+      // Фильтр таксономии по семейству (progressive enhancement: без JS видны все 17)
+      var taxF = document.getElementById("taxFilter");
+      var taxG = document.getElementById("taxGrid");
+      if (taxF && taxG) {
+        taxF.addEventListener("click", function (e) {
+          var b = e.target.closest(".tax-btn"); if (!b) return;
+          var btns = taxF.querySelectorAll(".tax-btn");
+          for (var j = 0; j < btns.length; j++) btns[j].classList.toggle("on", btns[j] === b);
+          var f = b.getAttribute("data-f");
+          var cards = taxG.querySelectorAll(".tax-card");
+          for (var k = 0; k < cards.length; k++)
+            cards[k].hidden = (f !== "all" && cards[k].getAttribute("data-fam") !== f);
+        });
+      }
     })();
   </script>
 <a href="mailto:support@red-team.tech" title="Поддержка" aria-label="Поддержка" style="position:fixed;right:20px;bottom:20px;width:56px;height:56px;border-radius:50%;background:#08090A;border:2px solid #EF1735;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(239,23,53,.35);z-index:9998;text-decoration:none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#EF1735" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M12 8V4.5"/><circle cx="12" cy="3" r="1.25" fill="#EF1735" stroke="none"/><circle cx="9" cy="13" r="1.35" fill="#EF1735" stroke="none"/><circle cx="15" cy="13" r="1.35" fill="#EF1735" stroke="none"/><path d="M9.5 16.4h5"/><path d="M2 12v3"/><path d="M22 12v3"/></svg></a>
