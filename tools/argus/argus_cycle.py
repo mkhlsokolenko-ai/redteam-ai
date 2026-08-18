@@ -79,6 +79,13 @@ def macro_f1(bench_out):
         return None
 
 
+def write_report(wd, **kw):
+    """Машиночитаемый отчёт цикла — читает auto_rent_train (promoted/macro_before/macro_after/new_pos)."""
+    kw.setdefault("ts", time.strftime("%Y-%m-%dT%H:%M:%S"))
+    with open(Path(wd) / "last_report.json", "w", encoding="utf-8") as f:
+        json.dump(kw, f, ensure_ascii=False, indent=2)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--confirmed", default="data/argus/confirmed_seeds.jsonl", help="Аргус real-seeds")
@@ -94,6 +101,8 @@ def main():
     ap.add_argument("--margin", type=float, default=0.0, help="candidate ≥ prod + margin для промоушена")
     ap.add_argument("--min-new", type=int, default=40, help="мин. новых позитивов за неделю для ретрейна "
                     "(меньше → пропуск: тонкий срез не двигает метрику, ждём следующей недели)")
+    ap.add_argument("--cap-per-class", type=int, default=0, help="Level-2 баланс: максимум новых позитивов "
+                    "на класс (0=без капа). Против перекоса маховика (d3_rag_ingest доминирует, губит баланс).")
     ap.add_argument("--promote", action="store_true", help="реально промоутить (иначе dry-run гейта)")
     a = ap.parse_args()
 
@@ -108,7 +117,9 @@ def main():
     base_train = read_jsonl(a.base_train)
     base_hashes = {code_hash(m["content"]) for r in base_train
                    for m in r.get("messages", []) if m.get("role") == "user"}
-    new_recs, added, skip_leak, skip_dup = [], 0, 0, 0
+    import collections
+    new_recs, added, skip_leak, skip_dup, skip_cap = [], 0, 0, 0, 0
+    per_class = collections.Counter()
     for src in (a.confirmed, a.mutant):
         for r in read_jsonl(src):
             code = r.get("code", "")
@@ -121,12 +132,19 @@ def main():
                 skip_leak += 1; continue          # АНТИ-УТЕЧКА: не тащить val-код в train
             if h in base_hashes:
                 skip_dup += 1; continue
-            base_hashes.add(h)
+            primary = classes[0]                  # Level-2 баланс: кап по основному классу
+            if a.cap_per_class and per_class[primary] >= a.cap_per_class:
+                skip_cap += 1; continue
+            base_hashes.add(h); per_class[primary] += 1
             new_recs.append(to_surface_record(system, code, classes)); added += 1
-    log(logf, f"[1/5] GATHER: +{added} новых позитивов (утечка-скип {skip_leak}, дубль-скип {skip_dup})")
+    dist = dict(per_class.most_common())
+    log(logf, f"[1/5] GATHER: +{added} новых позитивов (утечка-скип {skip_leak}, дубль-скип {skip_dup}, "
+              f"кап-скип {skip_cap} @cap={a.cap_per_class or '∞'}) распределение={dist}")
     if added < a.min_new:
         log(logf, f"накоплено {added} < порога --min-new {a.min_new}: тонкий срез не двигает метрику "
-                  f"→ ретрейн ПРОПУЩЕН, ждём следующей недели (harvest продолжает копить)"); return
+                  f"→ ретрейн ПРОПУЩЕН, ждём следующей недели (harvest продолжает копить)")
+        write_report(wd, promoted=False, skipped=True, reason=f"added {added} < min_new {a.min_new}",
+                     new_pos=added, dist=dist); return
 
     # 2) MERGE
     new_train = wd / "surface_train.aug.jsonl"
@@ -156,15 +174,20 @@ def main():
     prod_f1 = bench(a.prod_adapter, "prod")
     log(logf, f"[4/5] EVAL-ГЕЙТ (held-out): candidate macroF1={cand_f1}  prod macroF1={prod_f1}")
     if cand_f1 is None or prod_f1 is None:
-        log(logf, "бенч не дал цифру — откат"); sys.exit(1)
+        log(logf, "бенч не дал цифру — откат")
+        write_report(wd, promoted=False, error="bench_failed", macro_before=prod_f1,
+                     macro_after=cand_f1, new_pos=added, dist=dist); sys.exit(1)
 
     # 5) PROMOTE / ROLLBACK
-    if cand_f1 >= prod_f1 + a.margin:
+    passed = cand_f1 >= prod_f1 + a.margin
+    promoted = False
+    if passed:
         if a.promote:
             import shutil
             bak = Path(str(a.prod_adapter) + f".bak-{int(time.time())}")
             shutil.move(a.prod_adapter, bak)
             shutil.copytree(cand, a.prod_adapter)
+            promoted = True
             log(logf, f"[5/5] ✅ PROMOTE: candidate {cand_f1} ≥ prod {prod_f1} → выкачен. "
                       f"прежний прод → {bak.name} (откат: вернуть каталог назад)")
         else:
@@ -173,6 +196,8 @@ def main():
     else:
         log(logf, f"[5/5] ⛔ ROLLBACK: candidate {cand_f1} < prod {prod_f1}+{a.margin} → прод НЕ тронут "
                   f"(правило маховика сработало — регресс не выкачен)")
+    write_report(wd, promoted=promoted, passed_gate=passed, macro_before=prod_f1, macro_after=cand_f1,
+                 new_pos=added, cap_per_class=a.cap_per_class, dist=dist, dry_run=not a.promote)
     log(logf, "=== ЦИКЛ КОНЕЦ ===")
 
 

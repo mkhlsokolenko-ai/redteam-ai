@@ -26,6 +26,10 @@ MAX_DPH        = float(os.environ.get("TRAIN_MAX_DPH", "0.40"))
 MAX_SESSION_USD= float(os.environ.get("TRAIN_MAX_SESSION_USD", "4.0"))
 MAX_HOURS      = float(os.environ.get("TRAIN_MAX_HOURS", "8"))
 N_OFFER_TRIES  = int(os.environ.get("TRAIN_N_OFFER_TRIES", "5"))
+# egress-гео: HF/red-team.tech должны быть доступны (CN за GFW не тянет huggingface.co → сбой скачки базы).
+# Дефолт — надёжные страны; пусто (TRAIN_GEO=any) → без фильтра.
+_geo_raw       = os.environ.get("TRAIN_GEO", "US,CA,JP,GB,DE,NL,SE,FR,FI,NO")
+GEO_ALLOW      = None if _geo_raw.strip().lower() in ("", "any") else [c for c in _geo_raw.split(",") if c.strip()]
 LABEL          = "redteam-train"
 BOX_KEY        = os.environ.get("BOX_KEY", "/tmp/rtkey/id")
 log = V.log
@@ -44,8 +48,21 @@ def provision_and_train(host, port):
                             "-o", "IdentitiesOnly=yes", "-i", BOX_KEY, "-p", str(port), f"root@{host}",
                             "mkdir -p /root/RedTeam && tar xzf - -C /root/RedTeam"], stdin=tar.stdout)
     tar.stdout.close(); ssh.communicate()
+    # секрет стока: env или deploy/.box-secrets (на голом трейн-боксе .easm_secret нет → прокидываем)
+    sink_url = os.environ.get("HARVEST_SINK_URL", "https://red-team.tech/internal/harvest-seed")
+    sink_sec = os.environ.get("HARVEST_SINK_SECRET", "")
+    if not sink_sec:
+        bs = os.path.join(root, "deploy", ".box-secrets")
+        if os.path.exists(bs):
+            for ln in open(bs, encoding="utf-8"):
+                if "HARVEST_SINK_SECRET" in ln and "=" in ln:
+                    sink_sec = ln.split("=", 1)[1].strip().strip("'\"")
+    env_prefix = (f"export HARVEST_SINK_URL='{sink_url}' HARVEST_SINK_SECRET='{sink_sec}' "
+                  f"CAP_PER_CLASS='{os.environ.get('CAP_PER_CLASS','40')}' "
+                  f"MIN_NEW='{os.environ.get('MIN_NEW','40')}'; ")
     log("env + argus_cycle (train→gate→promote) на боксе...")
-    r = V.ssh_run(BOX_KEY, host, port, "bash /root/RedTeam/tools/train/train_remote.sh 2>&1 | tail -40",
+    r = V.ssh_run(BOX_KEY, host, port,
+                  env_prefix + "bash /root/RedTeam/tools/train/train_remote.sh 2>&1 | tail -40",
                   timeout=int(MAX_HOURS * 3600 * 0.9))
     log("хвост:\n" + (r.stdout or r.stderr)[-1200:])
     rep = V.ssh_run(BOX_KEY, host, port, "cat /root/RedTeam/data/argus/cycle/last_report.json 2>/dev/null || echo '{}'")
@@ -79,9 +96,11 @@ def main():
 
     V.reaper(KEY, LABEL, MAX_HOURS)                         # правило #5
     # ОБУЧЕНИЕ: дешёвые (часто короткоживущие — ок), но ≥12ч чтоб не умер посреди 7ч-трейна
-    offers = V.find_offers(KEY, VRAM_FLOOR_MB, MAX_DPH, limit=N_OFFER_TRIES, min_duration_sec=43200)
+    offers = V.find_offers(KEY, VRAM_FLOOR_MB, MAX_DPH, limit=N_OFFER_TRIES,
+                           min_duration_sec=43200, geo_allow=GEO_ALLOW,
+                           order=os.environ.get("TRAIN_ORDER", "dph_total"))  # дефолт: дешевле-первым
     if not offers:
-        die(f"нет офферов ≥{VRAM_FLOOR_MB//1024}GB ≤${MAX_DPH}/ч — подними кэп или позже")
+        die(f"нет офферов ≥{VRAM_FLOOR_MB//1024}GB ≤${MAX_DPH}/ч гео={GEO_ALLOW or 'any'} — подними кэп/сними гео")
     log(f"кандидаты (цена/скорость), пробуем до {len(offers)}:")
     for o in offers: log("  " + V.offer_line(o))
     if not a.live:
