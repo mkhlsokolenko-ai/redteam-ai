@@ -16,6 +16,7 @@ set -euo pipefail
 export HOME=/root
 export DEBIAN_FRONTEND=noninteractive
 export PATH="/root/.local/bin:/usr/local/bin:$PATH"
+export HF_HUB_DISABLE_XET=1 HF_HUB_ENABLE_HF_TRANSFER=0   # Xet-протокол HF флакает («File reconstruction error») → классическая надёжная скачка
 ROOT="${ROOT:-/root/RedTeam}"
 HOUND_ADAPTER="${HOUND_ADAPTER:-$ROOT/data/models/hound-surface-adapter-v312ds}"
 
