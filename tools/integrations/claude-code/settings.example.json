@@ -1,0 +1,17 @@
+{
+  "//": "Пример фрагмента ~/.claude/settings.json (или .claude/settings.json в проекте).",
+  "//install": "Замените /ABS/PATH на реальный путь к rt_scan_hook.py. Слейте блок hooks с вашим settings.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /ABS/PATH/tools/integrations/claude-code/rt_scan_hook.py"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -8,7 +8,7 @@ import math
 import os
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
@@ -121,6 +121,25 @@ def demo_scan(body: ScanRequest, db: DbSession = Depends(get_db), user: User = D
         "repo_url": body.repo_url, "loc": loc, "tier": "fast", "grade": result["grade"],
         "findings": findings, "summary": {"severity": sev_count, "confidence": conf_count, "total": len(findings)},
     }
+
+
+class FileScanRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=200000)
+    filename: str = Field(default="snippet", max_length=200)
+    deep: bool = False
+
+
+@router.post("/file")
+def scan_file_endpoint(body: FileScanRequest):
+    """Публичный скан одного файла/фрагмента (fast-path детекторы; deep=+судья) — для CLI/хука/IDE.
+    Проксирует на GPU-воркер; клиентский код уходит только на наш воркер (или on-prem). Размер ограничен.
+    Rate-limiting — в беклоге (Redis поднят); fast-path дёшев, judge (deep) тяжелее."""
+    try:
+        return gpu_client.scan_file(body.code, body.filename, body.deep)
+    except Exception as e:
+        print(f"[scan-file failed] {body.filename}: {e}")
+        raise HTTPException(status_code=502, detail={
+            "error": "scan_failed", "message": "Скан не удался — попробуйте позже."})
 
 
 @router.post("/estimate-public")

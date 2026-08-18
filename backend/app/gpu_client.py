@@ -138,6 +138,25 @@ def run_scan(repo_url: str, tier: str, loc: int, github_token: str | None = None
     return _run_mock(repo_url, tier, loc)
 
 
+def scan_file(code: str, filename: str = "snippet", deep: bool = False) -> dict:
+    """Скан одного файла/фрагмента через GPU-воркер (fast-path детекторы; deep=+судья).
+    Для CLI/хука/IDE. Возвращает ответ воркера {findings:[{cls,line,confirmed,...}], ...}.
+    Клиентский код уходит ТОЛЬКО на наш воркер (или on-prem), наружу — нет."""
+    if not settings.gpu_worker_url:                 # dev без воркера — лёгкая эвристика
+        low = (code or "").lower()
+        fs = []
+        if "os.system" in low or "shell=true" in low or "subprocess" in low and "shell=true" in low:
+            fs.append({"cls": "a5_cmdi", "line": 1, "confirmed": None})
+        if "eval(" in low or "exec(" in low:
+            fs.append({"cls": "a5_cmdi", "line": 1, "confirmed": None})
+        return {"file": filename, "findings": fs, "mode": "mock", "n": len(fs)}
+    r = httpx.post(f"{settings.gpu_worker_url}/scan-file",
+                   json={"code": (code or "")[:200000], "filename": filename, "deep": bool(deep)},
+                   timeout=200 if deep else 60)
+    r.raise_for_status()
+    return r.json()
+
+
 def _run_mock(repo_url: str, tier: str, loc: int) -> dict:
     """Детерминированный мок: 3-6 находок из каталога (по URL)."""
     s = _seed(repo_url)
