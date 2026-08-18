@@ -124,7 +124,10 @@ def wait_ssh(key, instance_id, timeout=None):
 def ssh_run(box_key, host, port, cmd, timeout=1800):
     full = ["ssh", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
             "-o", "IdentitiesOnly=yes", "-i", box_key, "-p", str(port), f"root@{host}", cmd]
-    return subprocess.run(full, capture_output=True, text=True, timeout=timeout)
+    # encoding+errors ОБЯЗАТЕЛЬНЫ: бокс шлёт UTF-8 (рус. логи argus_cycle), а Windows-дефолт cp1251
+    # роняет reader-поток UnicodeDecodeError → теряем весь вывод бокса. utf-8/replace = не слепнем.
+    return subprocess.run(full, capture_output=True, text=True, timeout=timeout,
+                          encoding="utf-8", errors="replace")
 
 
 def smoke_verify(box_key, host, port, vram_floor_mb, disk_floor_gb=55, tries=8):

@@ -40,9 +40,10 @@ def provision_and_train(host, port):
     """Залить код+данные+адаптер+held-out (эталон гейта) → env → argus_cycle (train→gate→promote)."""
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     log("заливаю код + тренировочные данные + прод-адаптер...")
+    # confirmed_seeds.jsonl НЕ шлём — train_remote.sh тянет его на боксе через /export (локально его нет)
     tar = subprocess.Popen(["tar", "czf", "-", "--exclude=__pycache__", "tools",
                             "data/training/surface_train.jsonl", "data/training/surface_val.jsonl",
-                            "data/models/hound-surface-adapter-v312ds", "data/argus/confirmed_seeds.jsonl",
+                            "data/models/hound-surface-adapter-v312ds",
                             "data/bench/heldout_ALL.bench.jsonl"], cwd=root, stdout=subprocess.PIPE)
     ssh = subprocess.Popen(["ssh", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
                             "-o", "IdentitiesOnly=yes", "-i", BOX_KEY, "-p", str(port), f"root@{host}",
