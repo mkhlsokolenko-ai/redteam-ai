@@ -324,7 +324,8 @@ def scan():
             _ts["pdn"] = round(_t.time() - _m, 1)
         _ts["total"] = round(_t.time() - _t0, 1)
         return jsonify({"loc": loc, "findings": findings, "n_candidates": len(cands),
-                        "mapped_judged": len(mapped_idx), "timing": _ts})
+                        "judged": len(judge_idx),
+                        "mapped_judged": sum(1 for c in cands if c.get("mapped", True)), "timing": _ts})
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
