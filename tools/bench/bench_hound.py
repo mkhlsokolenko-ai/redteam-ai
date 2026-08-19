@@ -86,12 +86,23 @@ def run_eval(adapter: str, eval_path: str, tag: str, max_new: int = 96, batch: i
     from peft import PeftModel
 
     va = [json.loads(l) for l in open(eval_path, encoding="utf-8") if l.strip()]
-    tok = AutoTokenizer.from_pretrained(MODEL)
+    # База — из adapter_config адаптера (иначе 7B-адаптер грузится на 3B-базу → size mismatch).
+    # Фолбэк: env HOUND_BASE → константа MODEL. Так один бенч работает и для 3B, и для 7B.
+    import os
+    base_id = MODEL
+    if adapter and adapter != "BASE":
+        try:
+            _cfg = json.load(open(f"{adapter}/adapter_config.json", encoding="utf-8"))
+            base_id = _cfg.get("base_model_name_or_path") or os.environ.get("HOUND_BASE", MODEL)
+        except Exception:
+            base_id = os.environ.get("HOUND_BASE", MODEL)
+    print(f"[bench] база: {base_id}", flush=True)
+    tok = AutoTokenizer.from_pretrained(base_id)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     tok.padding_side = "left"   # left-pad обязателен для батч-генерации (срез хвоста единый по строкам)
     base = AutoModelForCausalLM.from_pretrained(
-        MODEL, dtype=torch.bfloat16, device_map="auto", attn_implementation="sdpa")
+        base_id, dtype=torch.bfloat16, device_map="auto", attn_implementation="sdpa")
     model = PeftModel.from_pretrained(base, adapter) if adapter and adapter != "BASE" else base
     model.eval()
     print(f"[bench] tag={tag} adapter={adapter} eval={eval_path} n={len(va)} batch={batch}")
