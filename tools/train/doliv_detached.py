@@ -15,6 +15,14 @@ import subprocess
 import sys
 import time
 
+# stdout фонового процесса на Windows = cp1251 → Unicode-логи (→/✅ из vast_lib) роняют UnicodeEncodeError.
+# Переключаем на utf-8, иначе smoke-лог валит КАЖДЫЙ оффер (аренда→краш→снос по кругу).
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vast_lib as V  # noqa: E402
 
