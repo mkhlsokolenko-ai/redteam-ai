@@ -79,7 +79,7 @@ export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFin
               {repo.monitoring ? "монитор включён · " : ""}{scans.length ? `сканов: ${scans.length}` : "ещё не сканировался"}</div>
           </div>
           <Button variant="ghost" size="sm" onClick={onBack}>← Все репозитории</Button>
-          <Button variant="secondary" size="sm" onClick={() => onRescan("https://github.com/" + short, "thorough")}>Пересканировать</Button>
+          <Button variant="secondary" size="sm" onClick={() => onRescan((repo.url || "https://github.com/" + short), "thorough")}>Пересканировать</Button>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 340px", gap: 20, alignItems: "start" }}>
@@ -250,7 +250,7 @@ export default function RepoDetail({ repo, user, go, onBack, onRescan, onOpenFin
               <Caps style={{ marginBottom: 12 }}>Полный пересчёт</Caps>
               <div style={{ font: "13px/1.6 var(--font-ui)", color: "var(--text-body)" }}>
                 Тщательный скан всего репозитория — 3 ₽ за 500 строк (дисконт выше 100K).</div>
-              <Button block style={{ marginTop: 12 }} onClick={() => onRescan("https://github.com/" + short, "thorough")}>Тщательный скан ▶</Button>
+              <Button block style={{ marginTop: 12 }} onClick={() => onRescan((repo.url || "https://github.com/" + short), "thorough")}>Тщательный скан ▶</Button>
               {last?.id ? (
                 <Button block variant="secondary" size="sm" style={{ marginTop: 10 }} onClick={() => onOpenReport && onOpenReport(last)}>Отчёт по последнему скану →</Button>
               ) : null}

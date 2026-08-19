@@ -227,7 +227,7 @@ def me(rt_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
             "demo_used": user.demo_used,
             "has_report_logo": bool(user.report_logo),
             "telegram_connected": bool(user.telegram_chat_id),
-            "github_login": user.github_login, "role": user.role,
+            "github_login": user.github_login, "gitlab_login": user.gitlab_login, "role": user.role,
             "is_admin": is_admin_email(db, user.email), "admin_2fa": admin_2fa,
             "pdn_consent_at": user.pdn_consent_at.isoformat() if user.pdn_consent_at else None,
             "created_at": user.created_at.isoformat() if user.created_at else None}

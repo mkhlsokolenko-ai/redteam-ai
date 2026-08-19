@@ -73,15 +73,21 @@ export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlac
 
   const loadGithub = async () => {
     setGhErr("");
-    try {
-      const d = await api.githubRepos();
-      setGhRepos(d.repos || []);
-      const lm = {}; (d.repos || []).forEach(g => { if (g.language) lm[g.full_name] = g.language; });
-      setLangMap(lm);
-    } catch (e) { setGhErr(e.status === 400 ? "github" : (e.message || "Ошибка GitHub")); setGhRepos([]); }
+    const merged = [];
+    if (user?.github_login) {                                // GitHub-репо (если вход через GitHub)
+      try { (await api.githubRepos()).repos?.forEach(r => merged.push({ ...r, provider: "github" })); }
+      catch (e) { setGhErr(e.status === 400 ? "github" : (e.message || "Ошибка GitHub")); }
+    }
+    if (user?.gitlab_login) {                                // GitLab-проекты (если вход через GitLab)
+      try { (await api.gitlabRepos()).repos?.forEach(r => merged.push({ ...r, provider: "gitlab" })); }
+      catch { /* gitlab необязателен */ }
+    }
+    setGhRepos(merged);
+    const lm = {}; merged.forEach(g => { if (g.language) lm[g.full_name] = g.language; });
+    setLangMap(lm);
   };
 
-  const connect = async (full_name) => { await api.connectRepo(full_name); setMsg(`Подключён ${full_name}`); load(); };
+  const connect = async (full_name, provider = "github") => { await api.connectRepo(full_name, provider); setMsg(`Подключён ${full_name}`); load(); };
 
   const totalLines = connected.reduce((s, r) => {
     const sc = scanMap[r.full_name]; return s + (sc?.loc || 0);
@@ -149,18 +155,21 @@ export default function Repos({ user, go, onHome, onScanRepo, onOpenRepo, onBlac
             : (
               <div style={{ display: "flex", flexDirection: "column", maxHeight: 360, overflowY: "auto" }}>
                 {ghRepos.map((g, i) => {
-                  const conn = connected.some(c => c.full_name === g.full_name);
+                  const prov = g.provider || "github";
+                  const conn = connected.some(c => c.full_name === g.full_name && (c.provider || "github") === prov);
                   return (
-                    <div key={g.full_name} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0",
+                    <div key={prov + "/" + g.full_name} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0",
                       borderTop: i ? "1px solid var(--border-1)" : "none" }}>
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={{ font: "13px var(--font-mono)", color: "var(--text-1)" }}>{g.full_name}</span>
+                        <span style={{ font: "10px var(--font-mono)", color: prov === "gitlab" ? "#FC6D26" : "var(--text-3)",
+                          border: "1px solid var(--border-1)", borderRadius: 3, padding: "1px 5px", marginLeft: 8 }}>{prov}</span>
                         {g.private ? <span style={{ font: "10.5px var(--font-mono)", color: "var(--text-3)",
-                          border: "1px solid var(--border-1)", borderRadius: 3, padding: "1px 5px", marginLeft: 8 }}>private</span> : null}
+                          border: "1px solid var(--border-1)", borderRadius: 3, padding: "1px 5px", marginLeft: 6 }}>private</span> : null}
                         {g.language ? <div style={{ font: "11.5px var(--font-mono)", color: "var(--text-3)", marginTop: 4 }}>{g.language}</div> : null}
                       </span>
                       {conn ? <span style={{ font: "12px var(--font-mono)", color: "var(--confirm)", flex: "none" }}>подключён</span>
-                        : <Button size="sm" variant="secondary" onClick={() => connect(g.full_name)}>Подключить</Button>}
+                        : <Button size="sm" variant="secondary" onClick={() => connect(g.full_name, prov)}>Подключить</Button>}
                     </div>
                   );
                 })}

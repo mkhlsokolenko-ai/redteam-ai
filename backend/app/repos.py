@@ -43,6 +43,7 @@ def addon_catalog():
 
 class ConnectRepo(BaseModel):
     full_name: str
+    provider: str = "github"       # github | gitlab — иначе gitlab-репо подключится как github (скан на github.com)
 
 
 @router.post("/connect")
@@ -50,10 +51,11 @@ def connect_repo(body: ConnectRepo, db: DbSession = Depends(get_db), user: User 
     fn = body.full_name.strip()
     if "/" not in fn:
         raise HTTPException(status_code=422, detail="Ожидается owner/repo")
-    exists = db.scalar(select(Repo).where(Repo.user_id == user.id, Repo.full_name == fn))
+    prov = "gitlab" if body.provider == "gitlab" else "github"
+    exists = db.scalar(select(Repo).where(Repo.user_id == user.id, Repo.full_name == fn, Repo.provider == prov))
     if exists:
         return _repo_dict(exists)
-    r = Repo(user_id=user.id, full_name=fn)
+    r = Repo(user_id=user.id, full_name=fn, provider=prov)
     db.add(r); db.commit(); db.refresh(r)
     return _repo_dict(r)
 
@@ -216,7 +218,10 @@ def _owned(db: DbSession, repo_id: int, user: User) -> Repo:
 
 
 def _repo_dict(r: Repo) -> dict:
-    return {"id": r.id, "full_name": r.full_name, "monitoring": r.monitoring,
+    host = "gitlab.com" if r.provider == "gitlab" else "github.com"
+    return {"id": r.id, "full_name": r.full_name, "provider": r.provider,
+            "url": f"https://{host}/{r.full_name}",      # готовый scan-URL (провайдер-осознанный)
+            "monitoring": r.monitoring,
             "notify_channel": r.notify_channel, "notify_contact": r.notify_contact,
             "scan_trigger": r.scan_trigger,
             "addons": [a.addon_id for a in r.addons if a.active]}

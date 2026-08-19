@@ -66,9 +66,10 @@ export const api = {
   getScan: (id) => req(`/scans/${id}`),
   // github + репозитории
   githubRepos: () => req("/repos"),                       // все репо из GitHub
+  gitlabRepos: () => req("/gitlab/repos"),                // проекты из GitLab
   connectedRepos: () => req("/repos/connected"),          // подключённые
   addonCatalog: () => req("/repos/addons"),
-  connectRepo: (full_name) => req("/repos/connect", { method: "POST", body: JSON.stringify({ full_name }) }),
+  connectRepo: (full_name, provider = "github") => req("/repos/connect", { method: "POST", body: JSON.stringify({ full_name, provider }) }),
   disconnectRepo: (id) => req(`/repos/${id}/disconnect`, { method: "POST" }),
   toggleAddon: (repoId, addonId, enable) => req(`/repos/${repoId}/addons/${addonId}`, { method: "POST", body: JSON.stringify({ enable }) }),
   setMonitoring: (repoId, cfg) => req(`/repos/${repoId}/monitoring`, { method: "POST", body: JSON.stringify(cfg) }),
