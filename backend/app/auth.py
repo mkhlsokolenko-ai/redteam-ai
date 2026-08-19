@@ -11,12 +11,12 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from .config import settings
 from .db import get_db
-from .models import MagicToken, Session, User, utcnow
+from .models import ApiKey, MagicToken, Session, User, utcnow
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -120,6 +120,55 @@ def optional_user(
     if sess is None or sess.expires_at < utcnow():
         return None
     return db.get(User, sess.user_id)
+
+
+# ── API-ключи (CLI / хук / CI / MCP): авторизуют машинные сканы, привязывают к счёту ──
+def user_by_api_key(db: DbSession, raw: str | None) -> User | None:
+    """Резолв X-RT-Key → юзер (по sha256, не отозван). Обновляет last_used_at (коммит — у вызывающего)."""
+    if not raw or not raw.startswith("rt_"):
+        return None
+    ak = db.scalar(select(ApiKey).where(ApiKey.key_hash == _hash(raw), ApiKey.revoked.is_(False)))
+    if not ak:
+        return None
+    ak.last_used_at = utcnow()
+    return db.get(User, ak.user_id)
+
+
+class ApiKeyCreate(BaseModel):
+    label: str | None = None
+
+
+@router.post("/api-keys")
+def create_api_key(body: ApiKeyCreate, user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    """Создать API-ключ. Плейнтекст возвращается ОДИН раз (храним только хэш). Лимит 10 активных."""
+    active = db.scalar(select(func.count(ApiKey.id)).where(
+        ApiKey.user_id == user.id, ApiKey.revoked.is_(False))) or 0
+    if active >= 10:
+        raise HTTPException(status_code=400, detail="Лимит 10 активных ключей — отзовите лишние")
+    raw = "rt_" + secrets.token_urlsafe(32)
+    ak = ApiKey(user_id=user.id, key_hash=_hash(raw), prefix=raw[:10],
+                label=((body.label or "").strip()[:80] or None))
+    db.add(ak); db.commit()
+    return {"key": raw, "id": ak.id, "prefix": ak.prefix, "label": ak.label,
+            "note": "Сохраните ключ — он показывается один раз. В CLI/CI/MCP: RT_KEY=<ключ>"}
+
+
+@router.get("/api-keys")
+def list_api_keys(user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    rows = db.scalars(select(ApiKey).where(ApiKey.user_id == user.id, ApiKey.revoked.is_(False))
+                      .order_by(ApiKey.id.desc())).all()
+    return [{"id": k.id, "prefix": k.prefix, "label": k.label,
+             "created_at": k.created_at.isoformat() if k.created_at else None,
+             "last_used_at": k.last_used_at.isoformat() if k.last_used_at else None} for k in rows]
+
+
+@router.delete("/api-keys/{key_id}")
+def revoke_api_key(key_id: int, user: User = Depends(current_user), db: DbSession = Depends(get_db)):
+    ak = db.get(ApiKey, key_id)
+    if not ak or ak.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Ключ не найден")
+    ak.revoked = True; db.commit()
+    return {"ok": True}
 
 
 ADMIN_2FA_TTL_HOURS = 12

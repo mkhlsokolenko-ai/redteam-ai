@@ -7,13 +7,13 @@ import html as _html
 import math
 import os
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from . import gpu_client, ledger
-from .auth import current_user, optional_user
+from .auth import current_user, optional_user, user_by_api_key
 from .config import settings
 from .db import get_db
 from .models import Finding, Scan, User, utcnow
@@ -130,16 +130,43 @@ class FileScanRequest(BaseModel):
 
 
 @router.post("/file")
-def scan_file_endpoint(body: FileScanRequest):
-    """Публичный скан одного файла/фрагмента (fast-path детекторы; deep=+судья) — для CLI/хука/IDE.
-    Проксирует на GPU-воркер; клиентский код уходит только на наш воркер (или on-prem). Размер ограничен.
-    Rate-limiting — в беклоге (Redis поднят); fast-path дёшев, judge (deep) тяжелее."""
+def scan_file_endpoint(body: FileScanRequest, x_rt_key: str | None = Header(default=None),
+                       db: DbSession = Depends(get_db)):
+    """Скан одного файла/фрагмента (fast-path детекторы; deep=+судья) — для CLI/хука/CI/MCP.
+    Без ключа — бесплатный триал с капом по строкам (воронка). С API-ключом (X-RT-Key) — списание
+    с баланса юзера: fast 1₽/500 строк, deep 3₽/500. Клиентский код уходит только на наш воркер/on-prem."""
+    loc = (body.code or "").count("\n") + 1
+    user = user_by_api_key(db, x_rt_key)
+    cost = 0
+    if user is None:
+        if loc > settings.file_scan_free_max_loc:
+            raise HTTPException(status_code=402, detail={"error": "key_required", "loc": loc,
+                "message": f"Файл {loc} строк > бесплатного лимита {settings.file_scan_free_max_loc}. "
+                           f"Получите API-ключ в кабинете (Профиль → API-ключи) — скан 1₽ за 500 строк."})
+    else:
+        # ПРЯМОЙ per-line тариф без 50₽-минимума repo-скана: fast 1₽/500, deep 3₽/500.
+        rate = settings.price_kopecks_per_500loc_thorough if body.deep else settings.price_kopecks_per_500loc_fast
+        cost = math.ceil(loc / 500) * rate
+        if user.balance_kopecks < cost:                          # предчек: не сканируем в долг
+            raise HTTPException(status_code=402, detail={"error": "insufficient_funds",
+                "message": f"Нужно {cost/100:.2f}₽ ({loc} строк), на балансе {user.balance_kopecks/100:.2f}₽. "
+                           f"Пополните баланс."})
     try:
-        return gpu_client.scan_file(body.code, body.filename, body.deep)
+        result = gpu_client.scan_file(body.code, body.filename, body.deep)
     except Exception as e:
         print(f"[scan-file failed] {body.filename}: {e}")
         raise HTTPException(status_code=502, detail={
             "error": "scan_failed", "message": "Скан не удался — попробуйте позже."})
+    if user is not None:                                         # списываем ТОЛЬКО после успешного скана
+        try:
+            ledger.apply(db, user, -cost, reason="cli_scan", ref=(body.filename or "")[:60])
+            ledger.check_low_balance(db, user)
+            db.commit()
+            result["charged_kopecks"] = cost
+            result["balance_kopecks"] = user.balance_kopecks
+        except ledger.InsufficientFunds:
+            db.rollback()                                        # гонка: баланс упал — скан уже отдан, не доначисляем
+    return result
 
 
 @router.post("/estimate-public")

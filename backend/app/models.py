@@ -213,6 +213,21 @@ class EnterpriseLead(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class ApiKey(Base):
+    """API-ключ для CLI/хука/CI/MCP: авторизует машинные сканы (X-RT-Key) и привязывает их к счёту
+    юзера (списание с баланса). Храним sha256(ключ); плейнтекст показываем ОДИН раз при создании.
+    prefix (rt_xxxx) — не секрет, для показа в списке ключей."""
+    __tablename__ = "api_keys"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)   # sha256(ключ)
+    prefix: Mapped[str] = mapped_column(String(16))                              # rt_xxxx… (для UI)
+    label: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class FindingHistory(Base):
     """Регресс-сторож: fingerprint находки (устойчив к рефакторингу — cls+file+нормализованный sink,
     БЕЗ номера строки) → отслеживаем New / Unchanged / Closed / Reintroduced между сканами репо.
