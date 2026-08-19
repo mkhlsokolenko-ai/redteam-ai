@@ -53,18 +53,20 @@ PY="$VENV/bin/python"
 "$PY" -c "import torch,trl,datasets,peft;assert torch.cuda.is_available();print('train-venv OK', torch.__version__)" \
   || die "training-venv не поднялся (torch/cuda)"
 
-# ---------- 2. PULL durable-меток ----------
-say "2/4 PULL durable-меток с app-tier ($SINK_URL/export)"
-if [ -n "$SINK_SEC" ]; then
+# ---------- 2. метки: предпочитаем ЗАЛИТЫЙ файл (бокс в сеть не ходит), иначе тянем ----------
+say "2/4 durable-метки"
+if [ -s "$CONF" ]; then
+  echo "  используем залитый $(basename "$CONF") ($(wc -l < "$CONF") меток) — egress бокса не нужен"
+elif [ -n "$SINK_SEC" ]; then
+  echo "  локального файла нет → тяну с $SINK_URL/export"
   curl -sf -H "X-Sink-Secret: $SINK_SEC" "$SINK_URL/export" -o "$CONF" \
-    && echo "  выгружено $(wc -l < "$CONF") меток → $(basename "$CONF")" \
-    || die "export не удался (секрет/сеть)"
-elif [ -s "$CONF" ]; then
-  echo "  секрета нет, но локальный $CONF есть ($(wc -l < "$CONF") строк) — иду на нём"
+    -w "  http=%{http_code} size=%{size_download}b\n" \
+    && echo "  выгружено $(wc -l < "$CONF") меток" \
+    || die "export не удался (http-код выше; секрет/сеть бокса)"
 else
-  die "нет HARVEST_SINK_SECRET и нет локального confirmed_seeds.jsonl — нечем учить"
+  die "нет залитых меток и нет HARVEST_SINK_SECRET — нечем учить"
 fi
-[ -s "$CONF" ] || die "пул меток пуст"
+[ -s "$CONF" ] || die "метки пусты"
 
 # ---------- 3+4. цикл train→gate→promote + отчёт ----------
 say "3/4 argus_cycle (cap=$CAP_PER_CLASS min_new=$MIN_NEW epochs=$EPOCHS promote=$PROMOTE)"

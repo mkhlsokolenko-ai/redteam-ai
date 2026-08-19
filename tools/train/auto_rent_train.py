@@ -40,15 +40,6 @@ def provision_and_train(host, port):
     """Залить код+данные+адаптер+held-out (эталон гейта) → env → argus_cycle (train→gate→promote)."""
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     log("заливаю код + тренировочные данные + прод-адаптер...")
-    # confirmed_seeds.jsonl НЕ шлём — train_remote.sh тянет его на боксе через /export (локально его нет)
-    tar = subprocess.Popen(["tar", "czf", "-", "--exclude=__pycache__", "tools",
-                            "data/training/surface_train.jsonl", "data/training/surface_val.jsonl",
-                            "data/models/hound-surface-adapter-v312ds",
-                            "data/bench/heldout_ALL.bench.jsonl"], cwd=root, stdout=subprocess.PIPE)
-    ssh = subprocess.Popen(["ssh", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-                            "-o", "IdentitiesOnly=yes", "-i", BOX_KEY, "-p", str(port), f"root@{host}",
-                            "mkdir -p /root/RedTeam && tar xzf - -C /root/RedTeam"], stdin=tar.stdout)
-    tar.stdout.close(); ssh.communicate()
     # секрет стока: env или deploy/.box-secrets (на голом трейн-боксе .easm_secret нет → прокидываем)
     sink_url = os.environ.get("HARVEST_SINK_URL", "https://red-team.tech/internal/harvest-seed")
     sink_sec = os.environ.get("HARVEST_SINK_SECRET", "")
@@ -58,6 +49,28 @@ def provision_and_train(host, port):
             for ln in open(bs, encoding="utf-8"):
                 if "HARVEST_SINK_SECRET" in ln and "=" in ln:
                     sink_sec = ln.split("=", 1)[1].strip().strip("'\"")
+    # тянем метки ЛОКАЛЬНО (моя машина достаёт red-team.tech; у трейн-бокса egress может не быть)
+    # → шлём confirmed_seeds.jsonl в тарболе, боксу в сеть ходить НЕ надо (снимает «export не удался»)
+    conf_arg = []
+    try:
+        import urllib.request
+        data = urllib.request.urlopen(urllib.request.Request(
+            f"{sink_url}/export", headers={"X-Sink-Secret": sink_sec}), timeout=60).read()
+        os.makedirs(os.path.join(root, "data", "argus"), exist_ok=True)
+        with open(os.path.join(root, "data", "argus", "confirmed_seeds.jsonl"), "wb") as f:
+            f.write(data)
+        log(f"метки стянуты ЛОКАЛЬНО: {data.count(chr(10).encode()) + 1} → шлём в тарболе")
+        conf_arg = ["data/argus/confirmed_seeds.jsonl"]
+    except Exception as e:
+        log(f"⚠ локальный pull меток не удался ({e}) — train_remote попробует с бокса")
+    tar = subprocess.Popen(["tar", "czf", "-", "--exclude=__pycache__", "tools",
+                            "data/training/surface_train.jsonl", "data/training/surface_val.jsonl",
+                            "data/models/hound-surface-adapter-v312ds",
+                            "data/bench/heldout_ALL.bench.jsonl"] + conf_arg, cwd=root, stdout=subprocess.PIPE)
+    ssh = subprocess.Popen(["ssh", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+                            "-o", "IdentitiesOnly=yes", "-i", BOX_KEY, "-p", str(port), f"root@{host}",
+                            "mkdir -p /root/RedTeam && tar xzf - -C /root/RedTeam"], stdin=tar.stdout)
+    tar.stdout.close(); ssh.communicate()
     env_prefix = (f"export HARVEST_SINK_URL='{sink_url}' HARVEST_SINK_SECRET='{sink_sec}' "
                   f"CAP_PER_CLASS='{os.environ.get('CAP_PER_CLASS','40')}' "
                   f"MIN_NEW='{os.environ.get('MIN_NEW','40')}'; ")
