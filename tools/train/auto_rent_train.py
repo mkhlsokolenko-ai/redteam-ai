@@ -66,6 +66,18 @@ def provision_and_train(host, port):
                   env_prefix + "bash /root/RedTeam/tools/train/train_remote.sh 2>&1 | tail -40",
                   timeout=int(MAX_HOURS * 3600 * 0.9))
     log("хвост:\n" + (r.stdout or r.stderr)[-1200:])
+    # ЗАБРАТЬ обученный кандидат-адаптер НАЗАД (иначе снос бокса потеряет веса)
+    local_dir = os.path.join(root, "data", "models", "hound-candidate-latest")
+    try:
+        os.makedirs(os.path.join(root, "data", "models"), exist_ok=True)
+        pull = subprocess.run(["scp", "-r", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+                               "-o", "IdentitiesOnly=yes", "-i", BOX_KEY, "-P", str(port),
+                               f"root@{host}:/root/RedTeam/data/argus/cycle/candidate-adapter", local_dir],
+                              capture_output=True, text=True, timeout=600)
+        log(f"кандидат-адаптер забран → {local_dir}" if pull.returncode == 0
+            else f"⚠ адаптер не забран (rc={pull.returncode}): {(pull.stderr or '')[:200]}")
+    except Exception as e:
+        log(f"⚠ pull адаптера упал: {e}")
     rep = V.ssh_run(BOX_KEY, host, port, "cat /root/RedTeam/data/argus/cycle/last_report.json 2>/dev/null || echo '{}'")
     try:
         return json.loads(rep.stdout.strip() or "{}")
@@ -99,7 +111,8 @@ def main():
     # ОБУЧЕНИЕ: дешёвые (часто короткоживущие — ок), но ≥12ч чтоб не умер посреди 7ч-трейна
     offers = V.find_offers(KEY, VRAM_FLOOR_MB, MAX_DPH, limit=N_OFFER_TRIES,
                            min_duration_sec=43200, geo_allow=GEO_ALLOW,
-                           order=os.environ.get("TRAIN_ORDER", "dph_total"))  # дефолт: дешевле-первым
+                           min_disk_gb=int(os.environ.get("TRAIN_MIN_DISK_GB", "80")),  # не брать мелкодисковые
+                           order=os.environ.get("TRAIN_ORDER", "dph_total"))  # дефолт: дешевле; TRAIN_ORDER=dlperf → лучший GPU
     if not offers:
         die(f"нет офферов ≥{VRAM_FLOOR_MB//1024}GB ≤${MAX_DPH}/ч гео={GEO_ALLOW or 'any'} — подними кэп/сними гео")
     log(f"кандидаты (цена/скорость), пробуем до {len(offers)}:")

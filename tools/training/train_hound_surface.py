@@ -63,16 +63,31 @@ def main():
     #  - per_device 4→8: крупнее/меньше форвардов → лучше утилизация GPU (была ~32%);
     #  - gradient_checkpointing OFF: не нужен при таком запасе VRAM, снимает ~25-30% пересчёта;
     #  - dataloader_num_workers: 16 простаивавших ядер EPYC кормят GPU без затыка.
-    cfg = SFTConfig(output_dir=args.out + "-ckpt", num_train_epochs=args.epochs,
-                    per_device_train_batch_size=args.batch, gradient_accumulation_steps=args.accum,
-                    learning_rate=2e-4, warmup_ratio=0.03, lr_scheduler_type="cosine",
-                    bf16=True, logging_steps=25, save_strategy="epoch",
-                    max_length=1024, packing=False,
-                    gradient_checkpointing=args.grad_ckpt,
-                    dataloader_num_workers=8,
-                    report_to="none")
-    trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds,
-                         peft_config=lora, processing_class=tok)
+    cfg_kwargs = dict(output_dir=args.out + "-ckpt", num_train_epochs=args.epochs,
+                      per_device_train_batch_size=args.batch, gradient_accumulation_steps=args.accum,
+                      learning_rate=2e-4, warmup_ratio=0.03, lr_scheduler_type="cosine",
+                      bf16=True, logging_steps=25, save_strategy="epoch",
+                      max_length=1024, packing=False,
+                      gradient_checkpointing=args.grad_ckpt,
+                      dataloader_num_workers=8,
+                      report_to="none")
+    # РОБАСТНОСТЬ к API-дрейфу trl/transformers (свежий бокс): SFTConfig может не принять новые/старые
+    # опц. kwargs (warmup_ratio/max_length/packing/…) → авто-стрип неподдерживаемого до успешной сборки.
+    import re as _re
+    while True:
+        try:
+            cfg = SFTConfig(**cfg_kwargs); break
+        except TypeError as _e:
+            _m = _re.search(r"unexpected keyword argument '(\w+)'", str(_e))
+            if _m and _m.group(1) in cfg_kwargs:
+                print(f"[trainer] SFTConfig не принимает '{_m.group(1)}' — убираю (API-дрейф)", flush=True)
+                cfg_kwargs.pop(_m.group(1)); continue
+            raise
+    # SFTTrainer: старый trl хочет tokenizer=, новый — processing_class=
+    try:
+        trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds, peft_config=lora, processing_class=tok)
+    except TypeError:
+        trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds, peft_config=lora, tokenizer=tok)
     trainer.train()
     trainer.save_model(args.out)
     print(f"=== адаптер: {args.out} ===")

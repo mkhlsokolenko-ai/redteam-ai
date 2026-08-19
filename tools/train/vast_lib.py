@@ -38,7 +38,8 @@ NO_BF16 = ("V100", "T4", "P100", "P40", "P4", "M60", "M40", "TITAN V", "TITAN X"
 
 
 def find_offers(key, vram_floor_mb, max_dph, min_cuda=12.4, min_rel=0.97, limit=5,
-                order="dlperf_per_dphtotal", min_duration_sec=0, geo_allow=None, bf16_only=True):
+                order="dlperf_per_dphtotal", min_duration_sec=0, geo_allow=None, bf16_only=True,
+                min_disk_gb=0):
     """Кандидаты: VRAM≥флор, цена≤кэп, cuda ok, надёжные, on-demand, 1 GPU; ранжир по `order`.
     `min_duration_sec` — жизненный цикл пода (Vast `duration`): для ПРОДА берём долгоживущие (не умрёт
     через 10ч), для ОБУЧЕНИЯ хватает короткоживущих (дешевле).
@@ -51,6 +52,8 @@ def find_offers(key, vram_floor_mb, max_dph, min_cuda=12.4, min_rel=0.97, limit=
          "order": [[order, direction]], "limit": 60}
     if min_duration_sec:
         q["duration"] = {"gte": min_duration_sec}
+    if min_disk_gb:
+        q["disk_space"] = {"gte": min_disk_gb}                # физич. диск оффера (мелкодисковые не берём)
     offs = vast(key, "GET", "/v0/bundles/?q=" + urllib.parse.quote(json.dumps(q))).get("offers", [])
     allow = {c.strip().upper() for c in geo_allow} if geo_allow else None
     def bf16_ok(o):
@@ -58,6 +61,7 @@ def find_offers(key, vram_floor_mb, max_dph, min_cuda=12.4, min_rel=0.97, limit=
         return not (bf16_only and any(bad in gn for bad in NO_BF16))
     return [o for o in offs if (o.get("dph_total") or 99) <= max_dph
             and (o.get("duration") or 0) >= min_duration_sec
+            and (o.get("disk_space") or 0) >= min_disk_gb
             and (allow is None or geo_code(o) in allow)
             and bf16_ok(o)][:limit]
 
