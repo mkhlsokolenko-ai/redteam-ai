@@ -102,6 +102,35 @@ def open_fix_pr(token: str, owner: str, repo: str, base: str, head: str, title: 
     return r.json()
 
 
+def _build_sarif(findings: list) -> dict:
+    """SARIF 2.1.0 из находок — для вкладки Security (code-scanning alerts) с файлом и строкой."""
+    rules, results = {}, []
+    for f in findings:
+        rid = f.get("cls") or "issue"
+        level = "error" if f.get("severity") in ("critical", "high") else "warning"
+        rules.setdefault(rid, {"id": rid, "name": rid, "shortDescription": {"text": rid},
+                               "defaultConfiguration": {"level": level}})
+        results.append({"ruleId": rid, "level": level,
+                        "message": {"text": "red-team.tech: " + rid + (" — " + f["teaser"][:160] if f.get("teaser") else "")},
+                        "locations": [{"physicalLocation": {
+                            "artifactLocation": {"uri": (f.get("file") or "").lstrip("/")},
+                            "region": {"startLine": f.get("line") or 1}}}]})
+    return {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
+            "runs": [{"tool": {"driver": {"name": "red-team.tech", "informationUri": "https://red-team.tech",
+                      "rules": list(rules.values())}}, "results": results}]}
+
+
+def post_sarif(token: str, owner: str, repo: str, sha: str, ref: str, sarif: dict) -> None:
+    """Загрузить SARIF в code-scanning (вкладка Security). Требует permission App `security_events: write`."""
+    import base64
+    import gzip
+    packed = base64.b64encode(gzip.compress(json.dumps(sarif).encode())).decode()
+    r = httpx.post(f"{GH}/repos/{owner}/{repo}/code-scanning/sarifs",
+                   headers={**_H, "Authorization": f"token {token}"},
+                   json={"commit_sha": sha, "ref": ref, "sarif": packed}, timeout=30)
+    r.raise_for_status()
+
+
 @router.post("/webhook")
 async def webhook(request: Request, x_github_event: str = Header(default=""),
                   x_hub_signature_256: str = Header(default=""), db: DbSession = Depends(get_db)):
@@ -140,15 +169,24 @@ async def webhook(request: Request, x_github_event: str = Header(default=""),
                            f"Найдено уязвимостей: {len(findings)} (критичных: {crit})",
                            f"Оценка {res.get('grade', '?')}. Полный отчёт — на red-team.tech."
                            + ("" if "gate" in addons else " (информационно; включите аддон «gate» для блокировки PR)"))
-            # autopr: комментарий к PR с находками+фиксами
-            if "autopr" in addons and findings:
+            # findings-комментарий ПО УМОЛЧАНИЮ (не за аддоном); autopr добавляет фикс-промпты
+            if findings:
                 lines = [f"### 🛡 red-team.tech — {len(findings)} находок (critical: {crit})\n"]
                 for f in findings[:15]:
-                    lines.append(f"- **{f.get('cls')}** `{f.get('file')}:{f.get('line')}` — {f.get('teaser','')[:120]}")
-                    if f.get("fixPrompt"):
+                    mark = "🔴" if f.get("severity") in ("critical", "high") else "🟠"
+                    lines.append(f"- {mark} **{f.get('cls')}** `{f.get('file')}:{f.get('line')}` — {f.get('teaser','')[:120]}")
+                    if "autopr" in addons and f.get("fixPrompt"):
                         lines.append(f"  - 🔧 фикс-промпт: `{f['fixPrompt'][:200]}`")
-                lines.append("\n_Полный отчёт с PoC — на red-team.tech._")
-                post_pr_comment(token, owner, name, pr_num, "\n".join(lines))
+                lines.append("\n_Находки также во вкладке **Security**. Полный отчёт с PoC — на [red-team.tech](https://red-team.tech)._")
+                try:
+                    post_pr_comment(token, owner, name, pr_num, "\n".join(lines))
+                except Exception:
+                    _log.warning("[github] PR-комментарий не отправлен", exc_info=True)
+                # SARIF → вкладка Security (best-effort; нужен permission App security_events: write)
+                try:
+                    post_sarif(token, owner, name, sha, f"refs/pull/{pr_num}/head", _build_sarif(findings))
+                except Exception:
+                    _log.warning("[github] SARIF не загружен (нужен permission security_events)", exc_info=True)
             _log.info("[github webhook] PR %s#%s: %d находок, gate=%s autopr=%s",
                       full, pr_num, len(findings), "gate" in addons, "autopr" in addons)
         except Exception:
