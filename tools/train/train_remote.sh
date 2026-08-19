@@ -36,6 +36,11 @@ MIN_NEW="${MIN_NEW:-40}"
 MIN_WEAK_NEW="${MIN_WEAK_NEW:-0}"      # не ретрейнить, пока слабые классы не набрали N новых (0=выкл)
 EPOCHS="${EPOCHS:-2}"
 PROMOTE="${PROMOTE:-1}"          # 1 → реально выкатить если прошёл гейт; 0 → dry-run гейта
+LR="${LR:-2e-4}"                        # долив с прод-адаптера → ниже (5e-5)
+ONLY_CLASSES="${ONLY_CLASSES:-}"        # ДОЛИВ: whitelist классов harvest (пусто=все)
+RESUME_ADAPTER="${RESUME_ADAPTER:-}"    # ДОЛИВ: дообучить этот адаптер (пусто=свежий LoRA)
+CAP_OVERRIDES="${CAP_OVERRIDES:-}"      # курация: 'd3_rag_ingest=12,b8_sandbox_escape=10'
+REBENCH_7B="${REBENCH_7B:-0}"           # 1 → пере-бенч существующего 7B vs прод на held-out
 CONF="$ROOT/data/argus/confirmed_seeds.jsonl"
 mkdir -p "$ROOT/data/argus/cycle" "$ROOT/logs"
 
@@ -70,16 +75,31 @@ else
 fi
 [ -s "$CONF" ] || die "метки пусты"
 
+# ---------- 2.5 опц. пере-бенч 7B vs прод на held-out (settle 7B-вопрос под текущей метрикой) ----------
+HELD="$ROOT/data/bench/heldout_ALL.bench.jsonl"
+if [ "$REBENCH_7B" = "1" ] && [ -d "$ROOT/data/models/hound-surface-adapter-7b" ]; then
+  say "2.5 re-bench 7B ↔ прод (held-out)"
+  "$PY" tools/bench/bench_hound.py --adapter data/models/hound-surface-adapter-7b --eval "$HELD" --tag v7b_heldout --out data/argus/cycle/bench_7b_heldout.json 2>&1 | tail -1 || true
+  "$PY" tools/bench/bench_hound.py --adapter data/models/hound-surface-adapter-v312ds --eval "$HELD" --tag prod --out data/argus/cycle/bench_prod_heldout.json 2>&1 | tail -1 || true
+  "$PY" tools/bench/bench_hound.py --compare data/argus/cycle/bench_prod_heldout.json data/argus/cycle/bench_7b_heldout.json > data/argus/cycle/compare_7b_vs_prod.txt 2>&1 || true
+  echo "  7B-сравнение → data/argus/cycle/compare_7b_vs_prod.txt"
+fi
+
 # ---------- 3+4. цикл train→gate→promote + отчёт ----------
-say "3/4 argus_cycle (cap=$CAP_PER_CLASS min_new=$MIN_NEW epochs=$EPOCHS promote=$PROMOTE)"
+say "3/4 argus_cycle (cap=$CAP_PER_CLASS min_new=$MIN_NEW epochs=$EPOCHS lr=$LR promote=$PROMOTE only=${ONLY_CLASSES:-—} resume=${RESUME_ADAPTER:-—})"
 PROMOTE_FLAG=""; [ "$PROMOTE" = "1" ] && PROMOTE_FLAG="--promote"
+EXTRA=""
+[ -n "$ONLY_CLASSES" ]   && EXTRA="$EXTRA --only-classes $ONLY_CLASSES"
+[ -n "$RESUME_ADAPTER" ] && EXTRA="$EXTRA --resume-adapter $RESUME_ADAPTER"
+[ -n "$CAP_OVERRIDES" ]  && EXTRA="$EXTRA --cap-overrides $CAP_OVERRIDES"
 HOUND_BASE="$HOUND_BASE" "$PY" tools/argus/argus_cycle.py \
   --confirmed "$CONF" \
-  --heldout "$ROOT/data/bench/heldout_ALL.bench.jsonl" \
+  --heldout "$HELD" \
   --prod-adapter "$ROOT/data/models/hound-surface-adapter-v312ds" \
   --base-train "$ROOT/data/training/surface_train.jsonl" \
   --base-val   "$ROOT/data/training/surface_val.jsonl" \
-  --cap-per-class "$CAP_PER_CLASS" --min-new "$MIN_NEW" --min-weak-new "$MIN_WEAK_NEW" --epochs "$EPOCHS" $PROMOTE_FLAG \
+  --cap-per-class "$CAP_PER_CLASS" --min-new "$MIN_NEW" --min-weak-new "$MIN_WEAK_NEW" \
+  --epochs "$EPOCHS" --lr "$LR" $EXTRA $PROMOTE_FLAG \
   2>&1 | tee "$ROOT/logs/train_remote.log"
 
 say "4/4 отчёт"
