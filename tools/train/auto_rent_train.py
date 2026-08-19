@@ -125,6 +125,8 @@ def main():
     offers = V.find_offers(KEY, VRAM_FLOOR_MB, MAX_DPH, limit=N_OFFER_TRIES,
                            min_duration_sec=43200, geo_allow=GEO_ALLOW,
                            min_disk_gb=int(os.environ.get("TRAIN_MIN_DISK_GB", "80")),  # не брать мелкодисковые
+                           verified_only=(os.environ.get("TRAIN_VERIFIED", "1") != "0"),  # только датацентр
+                           min_dlperf=float(os.environ.get("TRAIN_MIN_DLPERF", "0")),  # отсечь слабые GPU
                            order=os.environ.get("TRAIN_ORDER", "dph_total"))  # дефолт: дешевле; TRAIN_ORDER=dlperf → лучший GPU
     if not offers:
         die(f"нет офферов ≥{VRAM_FLOOR_MB//1024}GB ≤${MAX_DPH}/ч гео={GEO_ALLOW or 'any'} — подними кэп/сними гео")
