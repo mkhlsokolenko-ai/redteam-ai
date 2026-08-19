@@ -352,12 +352,12 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
             Scan.pipeline_version == PIPELINE_VERSION
         ).order_by(Scan.id.desc()))
         if cached is not None:
-            _cf, _uc = _conf_split(cached.findings)
+            _cf, _uc, _st = _conf_split(cached.findings)
             return {"id": cached.id, "repo_url": cached.repo_url, "status": "done", "grade": cached.grade,
                     "loc": cached.loc, "tier": cached.tier, "cost_kopecks": 0, "cached": True,
                     "balance_kopecks": user.balance_kopecks,
-                    "n_confirmed": len(_cf), "n_uncertain": len(_uc),
-                    "findings": [_finding_public(f) for f in _cf + _uc]}
+                    "n_confirmed": len(_cf), "n_uncertain": len(_uc), "n_static": len(_st),
+                    "findings": [_finding_public(f) for f in _cf + _uc + _st]}
 
     loc = gpu_client.estimate_loc(body.repo_url, user.github_token)
     cost = scan_cost_kopecks(loc, body.tier)
