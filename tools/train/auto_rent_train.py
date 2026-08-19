@@ -124,6 +124,7 @@ def main():
     # ОБУЧЕНИЕ: дешёвые (часто короткоживущие — ок), но ≥12ч чтоб не умер посреди 7ч-трейна
     offers = V.find_offers(KEY, VRAM_FLOOR_MB, MAX_DPH, limit=N_OFFER_TRIES,
                            min_duration_sec=43200, geo_allow=GEO_ALLOW,
+                           min_cuda=float(os.environ.get("TRAIN_MIN_CUDA", "12.8")),  # драйвер под torch cu128 (иначе Error 804)
                            min_disk_gb=int(os.environ.get("TRAIN_MIN_DISK_GB", "80")),  # не брать мелкодисковые
                            verified_only=(os.environ.get("TRAIN_VERIFIED", "1") != "0"),  # только датацентр
                            min_dlperf=float(os.environ.get("TRAIN_MIN_DLPERF", "0")),  # отсечь слабые GPU
