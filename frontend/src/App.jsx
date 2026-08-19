@@ -41,6 +41,8 @@ export default function App() {
         window.history.replaceState({}, "", "/");
       } else if (p.get("github") === "connected") {
         track("signup"); postAuth = "repos"; window.history.replaceState({}, "", "/");
+      } else if (p.get("gitlab") === "connected") {
+        track("signup"); postAuth = "repos"; window.history.replaceState({}, "", "/");
       } else if (p.get("yandex") === "connected") {
         track("signup"); postAuth = "repos"; window.history.replaceState({}, "", "/");
       } else if (p.get("topup") === "done") {

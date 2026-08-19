@@ -34,6 +34,8 @@ class User(Base):
     telegram_bind_token: Mapped[str | None] = mapped_column(String(48), nullable=True, index=True)  # одноразовый для deep-link
     github_login: Mapped[str | None] = mapped_column(String(64), nullable=True)
     github_token: Mapped[str | None] = mapped_column(String(255), nullable=True)   # TODO шифровать
+    gitlab_login: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    gitlab_token: Mapped[str | None] = mapped_column(String(255), nullable=True)   # TODO шифровать
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     ledger: Mapped[list["BillingLedger"]] = relationship(back_populates="user")

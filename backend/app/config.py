@@ -93,6 +93,11 @@ class Settings(BaseSettings):
     yandex_client_id: str = ""
     yandex_client_secret: str = ""
 
+    # GitLab OAuth (вход + список проектов). App: gitlab.com → Preferences → Applications,
+    # redirect_uri {base_url}/auth/gitlab/callback, scopes read_user read_api read_repository.
+    gitlab_client_id: str = ""
+    gitlab_client_secret: str = ""
+
     # GitHub App (PR-гейт / авто-PR / мониторинг). Пусто = вебхук отвечает 503, прод не затронут.
     github_app_id: str = ""
     github_app_private_key: str = ""       # PEM-ключ (в .env, секрет!)
