@@ -33,6 +33,7 @@ SINK_SEC="${HARVEST_SINK_SECRET:-}"
 
 CAP_PER_CLASS="${CAP_PER_CLASS:-40}"
 MIN_NEW="${MIN_NEW:-40}"
+MIN_WEAK_NEW="${MIN_WEAK_NEW:-0}"      # не ретрейнить, пока слабые классы не набрали N новых (0=выкл)
 EPOCHS="${EPOCHS:-2}"
 PROMOTE="${PROMOTE:-1}"          # 1 → реально выкатить если прошёл гейт; 0 → dry-run гейта
 CONF="$ROOT/data/argus/confirmed_seeds.jsonl"
@@ -78,7 +79,7 @@ HOUND_BASE="$HOUND_BASE" "$PY" tools/argus/argus_cycle.py \
   --prod-adapter "$ROOT/data/models/hound-surface-adapter-v312ds" \
   --base-train "$ROOT/data/training/surface_train.jsonl" \
   --base-val   "$ROOT/data/training/surface_val.jsonl" \
-  --cap-per-class "$CAP_PER_CLASS" --min-new "$MIN_NEW" --epochs "$EPOCHS" $PROMOTE_FLAG \
+  --cap-per-class "$CAP_PER_CLASS" --min-new "$MIN_NEW" --min-weak-new "$MIN_WEAK_NEW" --epochs "$EPOCHS" $PROMOTE_FLAG \
   2>&1 | tee "$ROOT/logs/train_remote.log"
 
 say "4/4 отчёт"

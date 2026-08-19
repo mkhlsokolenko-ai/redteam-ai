@@ -37,6 +37,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PY = sys.executable
 
+# Слабые/целевые классы для накопления: низкий recall (по held-out) + supply-лимит (редки в природе).
+# d3_rag_ingest/c2 исключены — они и так насыщены и доминируют harvest. Гейт --min-weak-new считает ТОЛЬКО эти.
+WEAK_TARGET = {"a5_cmdi", "d5_sysprompt_leak", "b2_idor", "b1_missing_rls", "d2_ssrf", "b5_prompt_injection",
+               "b7_agent_tools", "c1_embed_egress", "c5_public_share", "d4_insecure_output", "c3_cloud_misconfig",
+               "b8_sandbox_escape", "a3_sqli"}
+
 
 def log(logf, msg):
     line = f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}"
@@ -103,6 +109,9 @@ def main():
                     "(меньше → пропуск: тонкий срез не двигает метрику, ждём следующей недели)")
     ap.add_argument("--cap-per-class", type=int, default=0, help="Level-2 баланс: максимум новых позитивов "
                     "на класс (0=без капа). Против перекоса маховика (d3_rag_ingest доминирует, губит баланс).")
+    ap.add_argument("--min-weak-new", type=int, default=0, help="НЕ ретрейнить, пока в СЛАБЫХ (supply-лимит/"
+                    "низкий recall) классах не накоплено ≥N новых позитивов. Против размена на мелочь "
+                    "(общий счёт врёт: d3 доминирует, а recall-пол — слабые классы). 0=выкл.")
     ap.add_argument("--promote", action="store_true", help="реально промоутить (иначе dry-run гейта)")
     a = ap.parse_args()
 
@@ -145,6 +154,15 @@ def main():
                   f"→ ретрейн ПРОПУЩЕН, ждём следующей недели (harvest продолжает копить)")
         write_report(wd, promoted=False, skipped=True, reason=f"added {added} < min_new {a.min_new}",
                      new_pos=added, dist=dist); return
+    # WEAK-гейт: recall-пол = слабые классы (supply-лимит/низкий recall). Общий счёт врёт (d3 доминирует),
+    # поэтому ждём накопления НЕ-d3 сигнала, а не размениваемся на инкремент из одного частого класса.
+    weak_new = sum(v for c, v in per_class.items() if c in WEAK_TARGET)
+    if a.min_weak_new and weak_new < a.min_weak_new:
+        wk = {c: per_class.get(c, 0) for c in sorted(WEAK_TARGET)}
+        log(logf, f"слабых-классов новых {weak_new} < порога --min-weak-new {a.min_weak_new} → ретрейн ПРОПУЩЕН "
+                  f"(harvest/Мутант добивают дефицит). Покрытие слабых: {wk}")
+        write_report(wd, promoted=False, skipped=True, reason=f"weak {weak_new} < min_weak_new {a.min_weak_new}",
+                     new_pos=added, weak_new=weak_new, dist=dist, weak_cover=wk); return
 
     # 2) MERGE
     new_train = wd / "surface_train.aug.jsonl"
