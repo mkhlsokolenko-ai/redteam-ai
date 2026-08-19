@@ -211,15 +211,25 @@ def scan():
         _ts["gates"] = round(_t.time() - _m, 1); _m = _t.time()
         # Экзекьютер (vLLM AWQ, 11.08) судит ВСЕ mapped-кандидаты одним батчем → continuous batching
         # (~49x vs bnb-серийно). Немапленные (нативный CWE) — без суда (scanner-confirmed).
-        mapped_idx = [i for i, c in enumerate(cands) if c.get("mapped", True)]
+        # Судим ВСЕ кандидаты, включая нативные CWE (CodeQL): раньше их «подтверждали» вслепую (доверие
+        # к сканеру) — это FP-фабрика. Теперь Экзекьютер верифицирует эксплуатируемость и даёт вектор/PoC
+        # КАЖДОМУ, иначе находка не «подтверждена». Общее для любого репо. static — только фолбэк.
+        JUDGE_NATIVE = os.environ.get("JUDGE_NATIVE_CWE", "1") == "1"
+        judge_idx = list(range(len(cands))) if JUDGE_NATIVE else [i for i, c in enumerate(cands) if c.get("mapped", True)]
         # Контекст 2.0: cross-file data-flow на вход судьи (параллельно — grep per-кандидат)
         import concurrent.futures as _cf
         _tc = _t.time()
         with _cf.ThreadPoolExecutor(max_workers=8) as _ex:
-            ctxs = list(_ex.map(lambda i: _ctx_for(tmp, cands[i]), mapped_idx))
+            ctxs = list(_ex.map(lambda i: _ctx_for(tmp, cands[i]), judge_idx))
         _ts["context"] = round(_t.time() - _tc, 1); _m = _t.time()
-        j_items = [{"class": cands[i]["cls"], "code": (ctxs[k] + cands[i].get("code", ""))}
-                   for k, i in enumerate(mapped_idx)]
+
+        def _judge_class(c):
+            if c.get("mapped", True):
+                return c.get("cls")
+            r = (c.get("rule") or c.get("cls") or "")     # нативный CWE: имя правила → читаемый класс для судьи
+            return r.split("/")[-1].replace("-", " ").replace("_", " ") or "vulnerability"
+        j_items = [{"class": _judge_class(cands[i]), "code": (ctxs[k] + cands[i].get("code", ""))}
+                   for k, i in enumerate(judge_idx)]
         # 2-СТАДИЙНЫЙ СУДЬЯ: (1) дешёвый триаж binary+confidence на ВСЕХ →
         # (2) богатый вывод (PoC/fix) ТОЛЬКО на подтверждённых. Режет токены (большинство отклоняется дёшево).
         triages = _triage_batch(j_items)
@@ -239,36 +249,59 @@ def scan():
             else:                                         # низкая уверенность → не эксплуатируемо (без rich)
                 verdicts.append({"exploitable": False, "confidence": tv.get("confidence"),
                                  "chain": tv.get("chain", ""), "attack_chain": tv.get("chain", "")})
-        vmap = dict(zip(mapped_idx, verdicts))
+        vmap = dict(zip(judge_idx, verdicts))
         findings = []
         for i, c in enumerate(cands):
             rich = {}
             cls = c["cls"]
-            if c.get("mapped", True):                        # наш класс → вердикт Экзекьютера (из батча)
-                v = vmap.get(i) or {"exploitable": False}
-                if v.get("class"):                           # ПЕРЕКЛАССИФИКАЦИЯ судьёй (детектор мог ошибиться)
+            mapped = c.get("mapped", True)
+            v = vmap.get(i)
+            if v is not None:                                # прошёл Экзекьютер (наш класс ИЛИ нативный CWE)
+                if v.get("class") and mapped:                # переклассификация судьёй — только среди наших классов
                     cls = v["class"]
                 conf = "confirmed" if v.get("exploitable") else "uncertain"
-                if conf == "confirmed":                        # 👁 Аргус: живой confirmed → seed-пул маховика
+                if conf == "confirmed" and mapped:           # 👁 Аргус: в seed-пул маховика только НАШИ классы
                     _harvest_seed(cls, c.get("code", ""), d.get("repo_url", ""), c.get("file", ""), c.get("line", 0))
-                chain = v.get("attack_chain") or v.get("chain", "")
+                chain = v.get("attack_chain") or v.get("chain", "") or f"{c.get('gate','')}: {c.get('rule','')}"
                 rich = {"why": v.get("why", ""), "poc": v.get("poc", ""),
                         "fix": v.get("fix", ""), "fix_prompt": v.get("fix_prompt", ""),
                         "confidence_score": v.get("confidence")}
-            else:                                            # нативный CWE (XSS/XXE/redirect…) — флагаем ВСЁ,
-                conf = "confirmed"                           # CodeQL-taint высокоточен → scanner-confirmed без Экзекьютера
+            else:                                            # судья отключён (fast-тир/JUDGE_NATIVE=0) → static-фолбэк
+                conf = "static"
                 chain = f"{c.get('gate','')}: {c.get('rule','')}"
-            findings.append({"cls": cls, "mapped": c.get("mapped", True), "rule": c.get("rule", ""),
+            findings.append({"cls": cls, "mapped": mapped, "rule": c.get("rule", ""),
                             "file": c.get("file", ""), "line": c.get("line", 0), "gate": c.get("gate", ""),
                             "confidence": conf, "attack_chain": chain, **rich})
-        # дедуп после переклассификации (кандидаты могли схлопнуться в один класс на той же строке)
-        _seen, _dd = set(), []
+        # ── FP-РЕДУКЦИЯ (precision), ОБЩАЯ для любого репо — не подстройка под конкретный код ──
+        # 1) Само-опровержение: судья сам сказал «нет источника / недостижимо» → это НЕ находка.
+        #    Триггер = стандартная лексика вердикта модели (не строки конкретного репо). RU+EN.
+        _NO_TAINT = ("нет внешнего ввода", "нет источник", "источник не найден", "не достигает",
+                     "недостижим", "не контролируется атакующим", "no external input", "no source",
+                     "no taint", "input source found", "not reachable", "no attacker-controlled")
+        _f2 = []
         for f in findings:
-            key = (f["cls"], f.get("file"), f.get("line"))
-            if key in _seen:
-                continue
-            _seen.add(key); _dd.append(f)
-        findings = _dd
+            blob = (str(f.get("attack_chain", "")) + " " + str(f.get("why", ""))).lower()
+            if f.get("confidence") == "uncertain" and any(m in blob for m in _NO_TAINT):
+                continue                                     # судья опроверг сам себя → выкидываем
+            _f2.append(f)
+        findings = _f2
+        # 2) Кластер ПЕРВОПРИЧИНЫ (структурно): близкие строки одного класса в одном файле = одна находка
+        #    + also_at[]. Схлопывает инфляцию (напр. одна функция на 4 строках ≠ 4 «high»). Дедуп (cls,file,line)
+        #    здесь подмножество (расстояние 0 ≤ PROX). Порог в строках, не привязан к содержимому.
+        PROX = int(os.environ.get("CLUSTER_PROX_LINES", "8"))
+        _rank = {"confirmed": 3, "uncertain": 2, "static": 1}
+        findings.sort(key=lambda f: (f.get("cls", ""), f.get("file", ""),
+                                     -_rank.get(f.get("confidence"), 0), f.get("line", 0) or 0))
+        _kept, _anchors = [], {}
+        for f in findings:
+            k = (f.get("cls", ""), f.get("file", ""))
+            ln = f.get("line", 0) or 0
+            anchor = next((a for a in _anchors.get(k, []) if abs((a.get("line", 0) or 0) - ln) <= PROX), None)
+            if anchor is None:
+                _kept.append(f); _anchors.setdefault(k, []).append(f)
+            elif ln and ln not in (anchor.get("also_at") or []) and ln != anchor.get("line"):
+                anchor.setdefault("also_at", []).append(ln)   # схлопнули в первопричину-якорь
+        findings = _kept
         # Секрет-вахта (gitleaks, аддон secrets) — детерминированно, без Экзекьютера
         if d.get("secrets"):
             _m = _t.time()

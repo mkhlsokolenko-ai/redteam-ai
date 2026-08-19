@@ -116,7 +116,7 @@ def demo_scan(body: ScanRequest, db: DbSession = Depends(get_db), user: User = D
     db.commit()
     findings = [_demo_finding(f, free=(i == 0)) for i, f in enumerate(result["findings"])]
     sev_count = {s: sum(1 for f in findings if f["severity"] == s) for s in ("critical", "high", "medium", "low")}
-    conf_count = {c: sum(1 for f in findings if f["confidence"] == c) for c in ("confirmed", "uncertain")}
+    conf_count = {c: sum(1 for f in findings if f["confidence"] == c) for c in ("confirmed", "uncertain", "static")}
     return {
         "repo_url": body.repo_url, "loc": loc, "tier": "fast", "grade": result["grade"],
         "findings": findings, "summary": {"severity": sev_count, "confidence": conf_count, "total": len(findings)},
@@ -394,12 +394,12 @@ def get_scan(scan_id: int, db: DbSession = Depends(get_db), user: User = Depends
     scan = db.get(Scan, scan_id)
     if scan is None or scan.user_id != user.id:
         raise HTTPException(status_code=404, detail="Скан не найден")
-    _cf, _uc = _conf_split(scan.findings)   # подтверждённые первыми, подозрительные в хвост
+    _cf, _uc, _st = _conf_split(scan.findings)   # подтверждённые → подозрительные → статик-анализ
     return {"id": scan.id, "repo_url": scan.repo_url, "status": scan.status, "error": scan.error,
             "grade": scan.grade, "loc": scan.loc, "tier": scan.tier, "cost_kopecks": scan.cost_kopecks,
             "balance_kopecks": user.balance_kopecks,
-            "n_confirmed": len(_cf), "n_uncertain": len(_uc),
-            "findings": [_finding_public(f) for f in _cf + _uc]}
+            "n_confirmed": len(_cf), "n_uncertain": len(_uc), "n_static": len(_st),
+            "findings": [_finding_public(f) for f in _cf + _uc + _st]}
 
 
 _STATUS_MAP = {"fixed": "fixed", "snooze": "snoozed", "false_positive": "false_positive", "reopen": "open"}
@@ -562,23 +562,31 @@ def _repo_addons(db: DbSession, user_id: int, repo_url: str) -> set:
 
 
 def _conf_split(findings):
-    """Подтверждённые (Экзекьютер: exploitable) отдельно от подозрительных (uncertain) — чтобы
-    основной отчёт был только из подтверждённых, а сомнительные шли отдельной секцией в конце."""
+    """3 бакета по уровню доказанности (общее для любого репо):
+    confirmed — Экзекьютер подтвердил exploitable (green-check, основная секция);
+    uncertain — судья смотрел, не подтвердил (⚠ ручная проверка);
+    static    — сырой статик-анализ (CodeQL/нативный CWE), НЕ верифицирован судьёй (○ отдельная секция).
+    Раньше static ошибочно попадал в confirmed → клиент видел «подтверждено» без вектора/PoC."""
     confirmed = [f for f in findings if getattr(f, "confidence", "") == "confirmed"]
-    uncertain = [f for f in findings if getattr(f, "confidence", "") != "confirmed"]
-    return confirmed, uncertain
+    static = [f for f in findings if getattr(f, "confidence", "") == "static"]
+    uncertain = [f for f in findings if getattr(f, "confidence", "") not in ("confirmed", "static")]
+    return confirmed, uncertain, static
 
 
 def _report_html_print(scan: Scan, client_logo: str | None = None) -> str:
     """Печатная (light) версия отчёта для WeasyPrint → PDF: богатый брендинг, кириллица.
     client_logo — data:image/... URI клиента для co-branding в шапке (опционально)."""
-    confirmed, uncertain = _conf_split(scan.findings)
-    ordered = confirmed + uncertain
+    confirmed, uncertain, static = _conf_split(scan.findings)
+    ordered = confirmed + uncertain + static
     rows = ""
     for i, f in enumerate(ordered, 1):
         if uncertain and i == len(confirmed) + 1:   # разделитель перед подозрительными
             rows += ("<div class=sushead>Подозрительные — требуют ручной проверки</div>"
                      "<div class=susnote>Не подтверждены Экзекьютером как эксплуатируемые; вероятны ложные срабатывания. Проверьте вручную.</div>")
+        if static and i == len(confirmed) + len(uncertain) + 1:   # разделитель перед статик-анализом
+            rows += ("<div class=sushead>Статический анализ — не верифицировано</div>"
+                     "<div class=susnote>Сырой вывод CodeQL/Semgrep без проверки Экзекьютером на эксплуатируемость. "
+                     "Технические сигналы для ручного триажа, не подтверждённые уязвимости.</div>")
         vec = f"<div class=cap>Вектор атаки</div><div class=chain>{_e(f.attack_chain)}</div>" if f.attack_chain else ""
         extra = ""
         if not f.paywalled:
@@ -588,9 +596,12 @@ def _report_html_print(scan: Scan, client_logo: str | None = None) -> str:
                 extra += f"<div class=cap>Фикс</div><pre class=add>{_e(f.fixCode)}</pre>"
             if f.fixPrompt:
                 extra += f"<div class=cap>Промпт для Cursor/AI-IDE</div><pre>«{_e(f.fixPrompt)}»</pre>"
-        conf = "✓ подтверждено" if f.confidence == "confirmed" else "⚠ требует проверки"
+        conf = ("✓ подтверждено" if f.confidence == "confirmed"
+                else "○ статический анализ" if f.confidence == "static"
+                else "⚠ требует проверки")
+        conf_cls = "conf" if f.confidence == "confirmed" else "conf un"   # green-check только для confirmed
         rows += (f"<div class=finding><div class=fh><span class='dot {_e(f.severity)}'></span>"
-                 f"<b>{i}. {_e(f.title)}</b><span class=conf>{conf}</span></div>"
+                 f"<b>{i}. {_e(f.title)}</b><span class='{conf_cls}'>{conf}</span></div>"
                  f"<div class=meta>{_e(f.file)}:{f.line} · severity {_e(f.severity)} · {' · '.join(_e(t) for t in (f.tags or []))}</div>"
                  f"<div class=why>{_e(f.why or f.teaser)}</div>{vec}{extra}</div>")
     dt = scan.finished_at.strftime("%d.%m.%Y %H:%M") if scan.finished_at else ""
@@ -603,6 +614,7 @@ h1{{font-size:20pt;margin:14px 0 2px}} .sub{{color:#6B7075;font-family:'DejaVu S
 .grade{{display:inline-block;border:1.5px solid #F2994A;color:#C77620;border-radius:6px;padding:1px 12px;font-weight:700;font-size:15pt}}
 .finding{{border:1px solid #E3E6EA;border-radius:10px;padding:14px;margin:12px 0;background:#FBFCFD}}
 .fh{{font-size:12.5pt}} .conf{{float:right;color:#1E8A3C;font-size:9pt;font-family:'DejaVu Sans Mono',monospace}}
+.conf.un{{color:#9AA0A6}}
 .dot{{width:9px;height:9px;border-radius:9px;display:inline-block;margin-right:6px}}
 .critical{{background:#EB5757}}.high{{background:#F2994A}}.medium{{background:#D4B106}}.low{{background:#27A644}}
 .meta{{color:#6B7075;font-family:'DejaVu Sans Mono',monospace;font-size:9pt;margin:6px 0}} .why{{margin:6px 0}}
