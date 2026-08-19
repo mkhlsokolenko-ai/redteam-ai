@@ -39,6 +39,19 @@ def main():
     ap.add_argument("--accum", type=int, default=1, help="grad accumulation (эфф.батч=batch*accum)")
     ap.add_argument("--grad-ckpt", action="store_true", help="gradient checkpointing (память крупных баз)")
     args = ap.parse_args()
+    # АДАПТИВ ПОД VRAM: рецепт (batch 8, grad_ckpt off) настроен на 96GB Blackwell → на 24-32GB OOM.
+    # Сохраняем эффективный батч (batch*accum), но дробим + включаем grad-checkpointing на малых картах.
+    try:
+        vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+    except Exception:
+        vram_gb = 999
+    if vram_gb < 40:
+        eff = max(1, args.batch * args.accum)
+        args.batch = 1 if vram_gb < 28 else 2
+        args.accum = max(1, eff // args.batch)
+        args.grad_ckpt = True
+        print(f"[trainer] VRAM {vram_gb:.0f}GB < 40 → batch={args.batch} accum={args.accum} "
+              f"grad_ckpt=on (эфф.батч {args.batch*args.accum})", flush=True)
     tr = load(args.train)
     va = load(args.val)
     print(f"train={len(tr)} val={len(va)}  [{args.train}]")
@@ -69,8 +82,11 @@ def main():
                       bf16=True, logging_steps=25, save_strategy="epoch",
                       max_length=1024, packing=False,
                       gradient_checkpointing=args.grad_ckpt,
+                      gradient_checkpointing_kwargs={"use_reentrant": False},  # PEFT+ckpt: иначе no-grad-input
                       dataloader_num_workers=8,
                       report_to="none")
+    if args.grad_ckpt and hasattr(model, "enable_input_require_grads"):
+        model.enable_input_require_grads()   # PEFT+grad-ckpt: вход должен требовать градиент
     # РОБАСТНОСТЬ к API-дрейфу trl/transformers (свежий бокс): SFTConfig может не принять новые/старые
     # опц. kwargs (warmup_ratio/max_length/packing/…) → авто-стрип неподдерживаемого до успешной сборки.
     import re as _re

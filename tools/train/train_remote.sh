@@ -19,6 +19,7 @@ export HOME=/root
 export DEBIAN_FRONTEND=noninteractive
 export PATH="/root/.local/bin:/usr/local/bin:$PATH"
 export HF_HUB_DISABLE_XET=1 HF_HUB_ENABLE_HF_TRANSFER=0    # Xet флакает — классическая скачка
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True    # против фрагментации VRAM (OOM на 24-32GB)
 export HOUND_BASE="${HOUND_BASE:-Qwen/Qwen2.5-Coder-3B-Instruct}"
 ROOT="${ROOT:-/root/RedTeam}"
 cd "$ROOT"
