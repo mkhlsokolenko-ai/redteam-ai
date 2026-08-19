@@ -42,6 +42,7 @@ def main():
     ap.add_argument("--resume-adapter", default="", help="ДОЛИВ: стартовать НЕ с базы, а с существующего "
                     "адаптера (напр. прод v312ds) и дообучить его на курированных данных. Пусто = свежий LoRA.")
     args = ap.parse_args()
+    args.resume_adapter = (args.resume_adapter or "").strip()   # трейлинг \n/пробел из env-проброса → битый путь peft
     # АДАПТИВ ПОД VRAM: рецепт (batch 8, grad_ckpt off) настроен на 96GB Blackwell → на 24-32GB OOM.
     # Сохраняем эффективный батч (batch*accum), но дробим + включаем grad-checkpointing на малых картах.
     try:
