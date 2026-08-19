@@ -31,7 +31,9 @@ def reconcile(db: DbSession, user_id: int, repo_url: str, findings: list[dict]) 
     """Сверить текущие находки с историей репо. Возвращает сводку + список reintroduced (для тревоги)."""
     cur = {}
     for f in findings:
-        fp = fingerprint(f.get("cls", ""), f.get("file", ""), f.get("sink", "") or "", f.get("title", "") or "")
+        # sink = вектор атаки (attack_chain) точнее title'а (различает несколько находок класса в файле)
+        sink = f.get("sink") or f.get("attack_chain") or f.get("chain") or ""
+        fp = fingerprint(f.get("cls", ""), f.get("file", ""), sink, f.get("title", "") or "")
         cur[fp] = f
     hist = {h.fingerprint: h for h in db.scalars(
         select(FindingHistory).where(FindingHistory.user_id == user_id, FindingHistory.repo_url == repo_url))}
@@ -51,11 +53,11 @@ def reconcile(db: DbSession, user_id: int, repo_url: str, findings: list[dict]) 
         else:
             h.times_seen += 1; h.last_seen = now
             unchanged += 1
-    # то, что было open, но исчезло из текущего скана → закрыто
-    closed = 0
+    # то, что было open, но исчезло из текущего скана → ЗАКРЫТО = «verified fixed» (рескан подтвердил фикс)
+    closed = []
     for fp, h in hist.items():
         if h.status == "open" and fp not in cur:
             h.status = "closed"; h.last_seen = now
-            closed += 1
+            closed.append({"cls": h.cls, "title": h.title, "file": h.file})
     db.commit()
     return {"new": len(new), "reintroduced": reintroduced, "unchanged": unchanged, "closed": closed}

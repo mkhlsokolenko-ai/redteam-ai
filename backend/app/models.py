@@ -324,6 +324,7 @@ class Scan(Base):
     status: Mapped[str] = mapped_column(String(16), default="queued")     # queued|running|done|failed
     error: Mapped[str | None] = mapped_column(String(512), nullable=True)  # понятный текст при status=failed
     grade: Mapped[str | None] = mapped_column(String(2), nullable=True)   # A..F
+    verified_fixed: Mapped[int] = mapped_column(Integer, default=0)       # Verify-петля: устранено с прошлого скана (рескан подтвердил)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

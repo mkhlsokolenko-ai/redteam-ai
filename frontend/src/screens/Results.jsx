@@ -31,7 +31,10 @@ export default function Results({ result, onNewScan, onAuth, onOpenFinding, onRe
             <div style={{ font: "13px var(--font-ui)", color: "var(--text-2)", marginTop: 2 }}>
               {findings.length} находок · ~{Math.round(result.loc / 1000)}K строк · {result.cached
                 ? <span style={{ color: "var(--confirm)" }}>из кеша — репозиторий не менялся, не списали</span>
-                : "только что"}</div>
+                : "только что"}
+              {result.verified_fixed > 0
+                ? <span style={{ color: "var(--confirm)", marginLeft: 8, fontWeight: 590 }}>✓ {result.verified_fixed} устранено с прошлого скана</span>
+                : null}</div>
           </div>
           <Grade grade={result.grade} size={44} />
         </div>

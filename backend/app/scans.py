@@ -277,6 +277,17 @@ def _notify_after_scan(db: DbSession, user: User, repo_url: str, scan: Scan, fin
                                      f"Вернулись ранее закрытые уязвимости: {len(reg['reintroduced'])}. "
                                      f"Открой отчёт на red-team.tech.")
             except Exception: _log.warning("[notify] regress telegram FAIL user=%s", user.id, exc_info=True)
+        # ✅ VERIFY-петля: находки, что были open и исчезли → verified fixed (рескан подтвердил фикс)
+        if reg["closed"]:
+            scan.verified_fixed = len(reg["closed"])
+            db.commit()
+            _log.info("[verify] %s: verified fixed=%d", repo_url, len(reg["closed"]))
+            try:
+                from . import telegram
+                repo_short = repo_url.replace("https://github.com/", "")
+                telegram.notify_user(user, f"✅ <b>Verified fixed — {repo_short}</b>\n"
+                                     f"Устранено с прошлого скана: {len(reg['closed'])}. Рескан подтвердил исправление.")
+            except Exception: _log.warning("[notify] verified-fixed telegram FAIL user=%s", user.id, exc_info=True)
       except Exception:
         _log.warning("[notify] regress reconcile FAIL user=%s repo=%s", user.id, repo_url, exc_info=True)
     try:
@@ -397,7 +408,7 @@ def get_scan(scan_id: int, db: DbSession = Depends(get_db), user: User = Depends
     _cf, _uc, _st = _conf_split(scan.findings)   # подтверждённые → подозрительные → статик-анализ
     return {"id": scan.id, "repo_url": scan.repo_url, "status": scan.status, "error": scan.error,
             "grade": scan.grade, "loc": scan.loc, "tier": scan.tier, "cost_kopecks": scan.cost_kopecks,
-            "balance_kopecks": user.balance_kopecks,
+            "balance_kopecks": user.balance_kopecks, "verified_fixed": scan.verified_fixed,
             "n_confirmed": len(_cf), "n_uncertain": len(_uc), "n_static": len(_st),
             "findings": [_finding_public(f) for f in _cf + _uc + _st]}
 
