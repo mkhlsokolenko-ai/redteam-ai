@@ -32,7 +32,7 @@ export default function Cabinet({ user, go, onLogout, onHome, onOpenScan, onNewS
 
   const runScan = () => {
     const v = url.trim();
-    if (!/^(https?:\/\/)?(www\.)?github\.com\/[^/]+\/[^/]+/.test(v)) { setErr("Публичный github.com/*"); return; }
+    if (!/^(https?:\/\/)?(www\.)?(github|gitlab)\.com\/[^/]+\/[^/]+/.test(v)) { setErr("github.com/* или gitlab.com/*"); return; }
     onNewScan(v.startsWith("http") ? v : "https://" + v, tier);   // прогресс-экран покажет процесс и результат
   };
 

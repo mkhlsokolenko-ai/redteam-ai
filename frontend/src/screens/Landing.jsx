@@ -159,8 +159,8 @@ export default function Landing({ onScan, onLogin, onSupport }) {
     const v = url.trim();
     if (mode === "repo") {
       if (!v) return setErr("Вставь ссылку на репозиторий");
-      if (!/^(https?:\/\/)?(www\.)?github\.com\/[^/]+\/[^/]+/.test(v))
-        return setErr("Для кода нужен github.com/* — или переключись на сайт");
+      if (!/^(https?:\/\/)?(www\.)?(github|gitlab)\.com\/[^/]+\/[^/]+/.test(v))
+        return setErr("Для кода нужен github.com/* или gitlab.com/* — или переключись на сайт");
       onScan(v.startsWith("http") ? v : "https://" + v.replace(/^www\./, ""));
     } else {
       // black-box требует входа + подтверждения домена

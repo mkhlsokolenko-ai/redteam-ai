@@ -86,6 +86,19 @@ def estimate_loc(repo_url: str, github_token: str | None = None) -> int:
                     return max(200, total_bytes // 40)   # ~40 байт на строку кода
         except Exception:
             pass
+    mg = re.match(r"https?://(?:www\.)?gitlab\.com/(.+?)(?:\.git)?/?$", repo_url.strip())
+    if mg:                                        # GitLab: размер проекта (statistics.repository_size) ≈ 40 б/строка
+        import urllib.parse
+        try:
+            proj = urllib.parse.quote(mg.group(1), safe="")
+            h = {"Authorization": f"Bearer {github_token}"} if github_token else {}
+            r = httpx.get(f"https://gitlab.com/api/v4/projects/{proj}?statistics=true", headers=h, timeout=10)
+            if r.status_code == 200:
+                size = int((r.json().get("statistics") or {}).get("repository_size") or 0)
+                if size:
+                    return max(200, size // 40)
+        except Exception:
+            pass
     return _seed(repo_url) % 48000 + 2000       # фолбэк, если API недоступен
 
 
@@ -97,9 +110,12 @@ class ScanError(Exception):
 
 
 def _auth_clone_url(repo_url: str, token: str | None) -> str:
-    """Для приватных github-репо подставляем токен пользователя в clone-URL (scope repo)."""
-    if token and re.match(r"^https://github\.com/", repo_url.strip()):
-        return repo_url.replace("https://", f"https://x-access-token:{token}@", 1)
+    """Приватные репо: подставляем токен пользователя в clone-URL. GitHub → x-access-token:, GitLab → oauth2:."""
+    u = repo_url.strip()
+    if token and re.match(r"^https://github\.com/", u):
+        return u.replace("https://", f"https://x-access-token:{token}@", 1)
+    if token and re.match(r"^https://gitlab\.com/", u):
+        return u.replace("https://", f"https://oauth2:{token}@", 1)   # GitLab clone с OAuth-токеном
     return repo_url
 
 

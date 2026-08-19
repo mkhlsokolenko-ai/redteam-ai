@@ -75,6 +75,15 @@ class ScanRequest(BaseModel):
         return v
 
 
+def _provider_token(user, repo_url: str) -> str | None:
+    """Токен под провайдера repo_url: gitlab.com → gitlab_token, иначе github_token (клон приватных)."""
+    if user is None:
+        return None
+    if (repo_url or "").strip().startswith("https://gitlab.com/"):
+        return getattr(user, "gitlab_token", None)
+    return user.github_token
+
+
 def _demo_finding(f: dict, free: bool = False) -> dict:
     """Находка демо-скана. Цепочка-улика (taint_path/sink/why) — всегда (наживка пейвола);
     фикс (poc/diff/промпт) — только у первой бесплатной, остальным под пейволом."""
@@ -96,14 +105,14 @@ def demo_scan(body: ScanRequest, db: DbSession = Depends(get_db), user: User = D
         raise HTTPException(status_code=402, detail={
             "error": "demo_used",
             "message": "Бесплатный демо-скан уже использован. Пополните баланс — быстрый скан от 50 ₽."})
-    loc = gpu_client.estimate_loc(body.repo_url, user.github_token)
+    loc = gpu_client.estimate_loc(body.repo_url, _provider_token(user, body.repo_url))
     if loc > settings.demo_max_loc:
         raise HTTPException(status_code=402, detail={
             "error": "too_big", "loc": loc, "limit_loc": settings.demo_max_loc,
             "message": f"Репозиторий большой (~{loc:,} строк, лимит бесплатного демо — {settings.demo_max_loc:,} строк). "
                        f"Для полного скана войдите и пополните баланс — от 50 ₽."})
     try:
-        result = gpu_client.run_scan(body.repo_url, "fast", loc, user.github_token)   # демо всегда быстрый тир
+        result = gpu_client.run_scan(body.repo_url, "fast", loc, _provider_token(user, body.repo_url))   # демо всегда быстрый тир
     except gpu_client.ScanError as e:
         print(f"[demo scan failed] {body.repo_url}: {e}")
         raise HTTPException(status_code=502, detail={"error": "scan_failed", "message": e.user_message})
@@ -192,7 +201,7 @@ def estimate_public(body: ScanRequest, user: User | None = Depends(optional_user
 @router.post("/estimate")
 def estimate(body: ScanRequest, user: User = Depends(current_user)):
     """Pre-scan квота (design S1): объём → стоимость → хватает ли баланса."""
-    loc = gpu_client.estimate_loc(body.repo_url, user.github_token)
+    loc = gpu_client.estimate_loc(body.repo_url, _provider_token(user, body.repo_url))
     cost = scan_cost_kopecks(loc, body.tier)
     return {
         "repo_url": body.repo_url, "loc": loc, "tier": body.tier,
@@ -355,7 +364,7 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
     """Поставить скан в очередь: кеш по коммиту → гейт баланса → фон. Возвращает scan_id (poll статуса)."""
     # КЕШ: тот же репо+тир+коммит+ВЕРСИЯ ПАЙПЛАЙНА уже сканировали → мгновенно, без GPU и списания.
     # pipeline_version гейт: результаты старого пайплайна (мусор) НЕ отдаём — рескан пойдёт заново.
-    sha = gpu_client.resolve_commit_sha(body.repo_url, user.github_token)
+    sha = gpu_client.resolve_commit_sha(body.repo_url, _provider_token(user, body.repo_url))
     if sha:
         cached = db.scalar(select(Scan).where(
             Scan.user_id == user.id, Scan.repo_url == body.repo_url,
@@ -370,7 +379,7 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
                     "n_confirmed": len(_cf), "n_uncertain": len(_uc), "n_static": len(_st),
                     "findings": [_finding_public(f) for f in _cf + _uc + _st]}
 
-    loc = gpu_client.estimate_loc(body.repo_url, user.github_token)
+    loc = gpu_client.estimate_loc(body.repo_url, _provider_token(user, body.repo_url))
     cost = scan_cost_kopecks(loc, body.tier)
     # Гейт баланса на входе (без списания — спишем при успехе в джобе)
     if user.balance_kopecks < cost:
@@ -384,7 +393,7 @@ def create_scan(body: ScanRequest, db: DbSession = Depends(get_db),
     db.commit()
     db.refresh(scan)
 
-    _enqueue_scan(scan.id, body.repo_url, body.tier, loc, user.github_token)
+    _enqueue_scan(scan.id, body.repo_url, body.tier, loc, _provider_token(user, body.repo_url))
 
     # сразу возвращаем «running» — фронт поллит GET /scans/{id}
     return {"id": scan.id, "repo_url": scan.repo_url, "status": "running", "grade": None,
