@@ -250,6 +250,16 @@ def scan():
                 verdicts.append({"exploitable": False, "confidence": tv.get("confidence"),
                                  "chain": tv.get("chain", ""), "attack_chain": tv.get("chain", "")})
         vmap = dict(zip(judge_idx, verdicts))
+        CLS_SET = set(CLASSES)
+
+        def _fallback_chain(c):                              # вместо пустых "hound:"/"isolation:" (косметика #4)
+            g, r = c.get("gate", ""), c.get("rule", "")
+            if r:
+                return f"{g}: {r}"
+            names = {"hound": "AI-детектор (Гончая) отметил класс", "gemma": "классик-детектор отметил класс",
+                     "isolation": "изоляция-гейт, класс", "supply": "supply-гейт, класс"}
+            pre = names.get(g)
+            return f"{pre} {c.get('cls', '')}" if pre else (f"{g}: {c.get('cls', '')}" if g else c.get("cls", ""))
         findings = []
         for i, c in enumerate(cands):
             rich = {}
@@ -257,18 +267,20 @@ def scan():
             mapped = c.get("mapped", True)
             v = vmap.get(i)
             if v is not None:                                # прошёл Экзекьютер (наш класс ИЛИ нативный CWE)
-                if v.get("class") and mapped:                # переклассификация судьёй — только среди наших классов
-                    cls = v["class"]
+                if v.get("class"):                           # реклассификация судьёй — И для non-mapped (#1):
+                    cls = v["class"]                         # нативный CWE → наш класс, чинит вранье в заголовке
+                fmapped = cls in CLS_SET                     # финальный класс в нашей таксономии после реклассификации?
                 conf = "confirmed" if v.get("exploitable") else "uncertain"
-                if conf == "confirmed" and mapped:           # 👁 Аргус: в seed-пул маховика только НАШИ классы
+                if conf == "confirmed" and fmapped:          # 👁 Аргус: в seed-пул маховика только НАШИ классы
                     _harvest_seed(cls, c.get("code", ""), d.get("repo_url", ""), c.get("file", ""), c.get("line", 0))
-                chain = v.get("attack_chain") or v.get("chain", "") or f"{c.get('gate','')}: {c.get('rule','')}"
+                chain = v.get("attack_chain") or v.get("chain", "") or _fallback_chain(c)
                 rich = {"why": v.get("why", ""), "poc": v.get("poc", ""),
                         "fix": v.get("fix", ""), "fix_prompt": v.get("fix_prompt", ""),
                         "confidence_score": v.get("confidence")}
+                mapped = fmapped or mapped
             else:                                            # судья отключён (fast-тир/JUDGE_NATIVE=0) → static-фолбэк
                 conf = "static"
-                chain = f"{c.get('gate','')}: {c.get('rule','')}"
+                chain = _fallback_chain(c)
             findings.append({"cls": cls, "mapped": mapped, "rule": c.get("rule", ""),
                             "file": c.get("file", ""), "line": c.get("line", 0), "gate": c.get("gate", ""),
                             "confidence": conf, "attack_chain": chain, **rich})
@@ -276,8 +288,11 @@ def scan():
         # 1) Само-опровержение: судья сам сказал «нет источника / недостижимо» → это НЕ находка.
         #    Триггер = стандартная лексика вердикта модели (не строки конкретного репо). RU+EN.
         _NO_TAINT = ("нет внешнего ввода", "нет источник", "источник не найден", "не достигает",
-                     "недостижим", "не контролируется атакующим", "no external input", "no source",
-                     "no taint", "input source found", "not reachable", "no attacker-controlled")
+                     "недостижим", "не контролируется атакующим", "не принимает внешнего",
+                     "нет явного внешнего", "нет внешнего источник", "работает с локальными данными",
+                     "внешнего источника ввода", "no external input", "no source", "no taint",
+                     "input source found", "not reachable", "no attacker-controlled",
+                     "does not take external", "no explicit external", "works with local")
         _f2 = []
         for f in findings:
             blob = (str(f.get("attack_chain", "")) + " " + str(f.get("why", ""))).lower()
@@ -302,6 +317,22 @@ def scan():
             elif ln and ln not in (anchor.get("also_at") or []) and ln != anchor.get("line"):
                 anchor.setdefault("also_at", []).append(ln)   # схлопнули в первопричину-якорь
         findings = _kept
+        # 3) GROUNDING PoC (#2): судья иногда лепит ШАБЛОН класса на чужой язык (JS/Supabase-болванку на .py).
+        #    Если PoC/fix явно на другом языке, чем файл — это галлюцинация → чистим (находку оставляем без PoC).
+        _JS_SIG = re.compile(r"(const |let |=>|await\s+fetch|db\.from\(|require\(|session\.user|\.eq\(|res\.json|document\.)")
+        _PY_SIG = re.compile(r"(import os|os\.system|def |print\(|__name__|subprocess|self\.)")
+        _JS_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".vue", ".svelte")
+        for f in findings:
+            fp = (f.get("file") or "").lower()
+            is_py, is_js = fp.endswith(".py"), fp.endswith(_JS_EXT)
+            for key in ("poc", "fix"):
+                code = str(f.get(key) or "")
+                if not code:
+                    continue
+                mism = (is_py and _JS_SIG.search(code) and not _PY_SIG.search(code)) or \
+                       (is_js and _PY_SIG.search(code) and not _JS_SIG.search(code))
+                if mism:
+                    f[key] = ""; f["_poc_grounded"] = True    # снят галлюцинированный PoC (язык не совпал с файлом)
         # Секрет-вахта (gitleaks, аддон secrets) — детерминированно, без Экзекьютера
         if d.get("secrets"):
             _m = _t.time()

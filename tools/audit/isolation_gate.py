@@ -39,9 +39,10 @@ SIGS = [
      re.compile(r"""(-v\s+["']?(/|\$?\{?HOME\}?|~|/Users|/home|/root)["']?\s*:\s*[^:\s]+(?!:ro)|"""
                 r"""(?:^|\s|-\s+)["']?(/|\$\{?HOME\}?|~|/Users|/root)["']?\s*:\s*/[^:\n]*(?::rw)?\s*$|"""
                 r"""hostPath:\s*\n?\s*path:\s*["']?(/|/Users|/home|/root|\$HOME)["']?)""", re.M | re.I)),
-    ("sensitive_mount", "монтирование секретов в песочницу (ssh/aws/kube/gnupg/docker.sock/.env)", "high",
-     re.compile(r"""(\.ssh|\.aws|\.kube|\.gnupg|\.docker/config|id_rsa|/var/run/docker\.sock|docker\.sock|"""
-                r"""(?:^|[:\s'"/])\.env)\b""", re.I)),
+    # .env УБРАН: env_file/${VAR:?set in .env}/environment — обычная передача секретов, НЕ escape (флудил b8 FP).
+    # Реальный sandbox-escape = монтирование host-секретов (ssh/aws/kube/docker.sock), их и ловим.
+    ("sensitive_mount", "монтирование секретов хоста в песочницу (ssh/aws/kube/gnupg/docker.sock)", "high",
+     re.compile(r"""(\.ssh|\.aws|\.kube|\.gnupg|\.docker/config|id_rsa|/var/run/docker\.sock|docker\.sock)\b""", re.I)),
     ("privileged", "привилегированный контейнер (полный доступ к устройствам хоста)", "high",
      re.compile(r"""(privileged:\s*true|--privileged\b|"privileged"\s*:\s*true)""", re.I)),
     ("host_namespace", "общие namespaces с хостом (network/pid/ipc=host)", "medium",
