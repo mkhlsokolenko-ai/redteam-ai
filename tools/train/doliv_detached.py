@@ -42,9 +42,10 @@ def main():
     V.reaper(KEY, LABEL, 0.02)   # снести прошлый redteam-doliv (если висит)
 
     offers = V.find_offers(KEY, vram_floor_mb=24000, max_dph=0.90, min_cuda=12.8, min_rel=0.97,
-                           limit=8, order="dph_total", min_disk_gb=80, verified_only=True, min_dlperf=50)
+                           limit=16, order="dph_total", min_disk_gb=80, verified_only=True, min_dlperf=50)
+    offers = [o for o in offers if V.geo_code(o) not in ("CN", "HK")]   # GFW → HuggingFace недоступен, база не скачается
     if not offers:
-        log("нет офферов под критерии (verified, cuda≥12.8, dlperf≥50, disk≥80) — расширь и повтори")
+        log("нет офферов под критерии (verified, cuda≥12.8, dlperf≥50, disk≥80, не-CN/HK) — расширь и повтори")
         sys.exit(1)
     host = port = inst = None
     for o in offers[:6]:
