@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     # Демо-скан: бесплатный, 1 раз на зарегистрированный аккаунт, только для небольших репо
     demo_max_loc: int = 7000          # лимит объёма для бесплатного демо (строк кода)
     file_scan_free_max_loc: int = 400  # CLI/интеграции без ключа: бесплатный триал до N строк/файл (воронка)
+    file_scan_free_rl_max: int = 60    # анти-абьюз: макс бесплатных сканов /scans/file с одного IP в час
 
     # Поддержка: куда шлются письма из формы (до Яндекс 360 — на Gmail, потом support@red-team.tech)
     support_email: str = "support@red-team.tech"

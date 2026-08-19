@@ -7,12 +7,12 @@ import html as _html
 import math
 import os
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
-from . import gpu_client, ledger
+from . import gpu_client, ledger, ratelimit
 from .auth import current_user, optional_user, user_by_api_key
 from .config import settings
 from .db import get_db
@@ -130,15 +130,21 @@ class FileScanRequest(BaseModel):
 
 
 @router.post("/file")
-def scan_file_endpoint(body: FileScanRequest, x_rt_key: str | None = Header(default=None),
+def scan_file_endpoint(body: FileScanRequest, request: Request, x_rt_key: str | None = Header(default=None),
                        db: DbSession = Depends(get_db)):
     """Скан одного файла/фрагмента (fast-path детекторы; deep=+судья) — для CLI/хука/CI/MCP.
-    Без ключа — бесплатный триал с капом по строкам (воронка). С API-ключом (X-RT-Key) — списание
-    с баланса юзера: fast 1₽/500 строк, deep 3₽/500. Клиентский код уходит только на наш воркер/on-prem."""
+    Без ключа — бесплатный триал с капом по строкам + rate-limit по IP (воронка/анти-абьюз).
+    С API-ключом (X-RT-Key) — списание с баланса: fast 1₽/500 строк, deep 3₽/500 (лимит = баланс).
+    Клиентский код уходит только на наш воркер/on-prem."""
     loc = (body.code or "").count("\n") + 1
     user = user_by_api_key(db, x_rt_key)
     cost = 0
     if user is None:
+        ip = ratelimit.client_ip(request)                        # анти-абьюз бесплатного триала
+        if not ratelimit.allow(f"rl:scanfile:{ip}", settings.file_scan_free_rl_max, 3600):
+            raise HTTPException(status_code=429, detail={"error": "rate_limited",
+                "message": "Слишком много бесплатных сканов с этого IP за час. "
+                           "Получите API-ключ в кабинете (Профиль → API-ключи) или попробуйте позже."})
         if loc > settings.file_scan_free_max_loc:
             raise HTTPException(status_code=402, detail={"error": "key_required", "loc": loc,
                 "message": f"Файл {loc} строк > бесплатного лимита {settings.file_scan_free_max_loc}. "
