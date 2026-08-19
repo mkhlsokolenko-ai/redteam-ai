@@ -41,6 +41,48 @@ def _repo_addons_by_name(db: DbSession, full_name: str) -> set:
         return set()
 
 
+def _notify_repo(db: DbSession, repo, findings: list, sha: str, full: str) -> None:
+    """Диспатч результата push-скана в канал репо (email|telegram|webhook). Best-effort, вебхук не роняет."""
+    from .models import User
+    crit = sum(1 for f in findings if f.get("severity") == "critical")
+    high = sum(1 for f in findings if f.get("severity") == "high")
+    short = (sha or "")[:7]
+    ch = repo.notify_channel or "email"
+    contact = repo.notify_contact
+    top = findings[:5]
+    try:
+        if ch == "telegram":
+            u = db.get(User, repo.user_id)
+            chat = contact or (u.telegram_chat_id if u else None)
+            if chat:
+                from . import telegram
+                telegram.send(str(chat),
+                              f"🛡 red-team.tech — push в {full} ({short})\n"
+                              f"Находок: {len(findings)} · critical {crit} · high {high}\n"
+                              + "\n".join(f"• {f.get('cls')} {f.get('file')}:{f.get('line')}" for f in top)
+                              + "\nОтчёт: https://red-team.tech")
+        elif ch == "webhook":
+            if contact:
+                httpx.post(contact, timeout=15, json={
+                    "event": "push_scan", "repo": full, "commit": sha,
+                    "total": len(findings), "critical": crit, "high": high,
+                    "findings": [{"cls": f.get("cls"), "file": f.get("file"), "line": f.get("line"),
+                                  "severity": f.get("severity")} for f in top]})
+        else:                                            # email (дефолт)
+            u = db.get(User, repo.user_id)
+            to = contact or (u.email if u else None)
+            if to:
+                rows = "".join(f"<li><code>{f.get('cls')}</code> {f.get('file')}:{f.get('line')} — {f.get('severity')}</li>"
+                               for f in top)
+                html = (f"<p>Push в <b>{full}</b> (коммит <code>{short}</code>): найдено "
+                        f"<b>{len(findings)}</b> уязвимостей — critical {crit}, high {high}.</p>"
+                        f"<ul>{rows}</ul><p><a href='https://red-team.tech'>Полный отчёт →</a></p>")
+                from . import emails
+                emails.send(to, f"[red-team.tech] {len(findings)} находок в {full}", html)
+    except Exception:
+        _log.warning("[github push] notify FAIL repo=%s ch=%s", full, ch, exc_info=True)
+
+
 def post_pr_comment(token: str, owner: str, repo: str, pr_number: int, body: str) -> None:
     """Комментарий к PR с находками/фиксами (аддон autopr — безопаснее авто-коммита в чужой код)."""
     httpx.post(f"{GH}/repos/{owner}/{repo}/issues/{pr_number}/comments",
@@ -191,4 +233,29 @@ async def webhook(request: Request, x_github_event: str = Header(default=""),
                       full, pr_num, len(findings), "gate" in addons, "autopr" in addons)
         except Exception:
             _log.exception("[github webhook] FAIL event=%s", x_github_event)
+    # push → мониторинг: скан HEAD дефолт-ветки трекаемого репо (scan_trigger=push) → уведомление в канал
+    if x_github_event == "push":
+        try:
+            from .models import Repo
+            repo = payload["repository"]
+            full = repo["full_name"]
+            if payload.get("ref") != "refs/heads/" + repo.get("default_branch", "main"):
+                return {"ok": True, "skipped": "not-default-branch"}     # не дефолт-ветка → игнор
+            rec = db.scalar(select(Repo).where(Repo.full_name == full,
+                                               Repo.monitoring.is_(True), Repo.scan_trigger == "push"))
+            if rec is None:
+                return {"ok": True, "skipped": "not-monitored"}          # репо не на push-мониторинге
+            token = _installation_token(payload["installation"]["id"])
+            addons = _repo_addons_by_name(db, full)
+            from . import gpu_client
+            loc = gpu_client.estimate_loc(repo["clone_url"], token)
+            res = gpu_client.run_scan(repo["clone_url"], "fast", loc, token,
+                                      pii=("pdn" in addons), secrets=("secrets" in addons))
+            findings = res.get("findings", [])
+            sha = payload.get("after", "")
+            if findings:
+                _notify_repo(db, rec, findings, sha, full)
+            _log.info("[github push] %s @%s: %d находок, notify=%s", full, sha[:7], len(findings), rec.notify_channel)
+        except Exception:
+            _log.exception("[github webhook] push FAIL")
     return {"ok": True}
