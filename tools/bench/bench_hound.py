@@ -34,6 +34,34 @@ GROUPS = {
                        "b2c_route_no_auth", "c3_cloud_misconfig"},
 }
 
+# Бенч ест ОБА формата: обучающий {messages, meta.classes} И held-out {code, classes}.
+# Для held-out строим тот же surface-промпт (снифаем system из surface_train, фолбэк — константа) —
+# иначе KeyError 'messages' валит бенч на любом адаптере → argus_cycle пишет bench_failed.
+_SURFACE_SYS_FALLBACK = ('Ты — детектор ПОВЕРХНОСТИ уязвимостей в vibe-coded коде. По фрагменту определи, '
+                         'какие классы уязвимой поверхности в нём присутствуют (не обязательно эксплуатируемые '
+                         '— это решит другой агент). Ответ строго JSON: {"classes": [<список class_id или пусто>]}.')
+
+
+def _get_surface_sys() -> str:
+    here = Path(__file__).resolve().parents[2]
+    for p in (here / "data/training/surface_train.jsonl", Path("data/training/surface_train.jsonl")):
+        try:
+            with open(p, encoding="utf-8") as f:
+                m = json.loads(f.readline()).get("messages") or []
+            if m and m[0].get("role") == "system":
+                return m[0]["content"]
+        except Exception:
+            pass
+    return _SURFACE_SYS_FALLBACK
+
+
+def _prompt_truth(r: dict, sys_prompt: str):
+    """Запись → (messages[:2] для промпта, множество truth-классов). Ест {messages} И {code, classes}."""
+    if r.get("messages"):
+        return r["messages"][:2], set(r.get("meta", {}).get("classes", []))
+    return ([{"role": "system", "content": sys_prompt}, {"role": "user", "content": r.get("code", "")}],
+            set(r.get("classes", [])))
+
 
 def prf(tp: int, fp: int, fn: int) -> dict:
     p = tp / (tp + fp) if tp + fp else 0.0
@@ -71,10 +99,12 @@ def run_eval(adapter: str, eval_path: str, tag: str, max_new: int = 96, batch: i
     tp = collections.Counter(); fp = collections.Counter(); fn = collections.Counter()
     exact = 0
     done = 0
+    sys_prompt = _get_surface_sys()
     for s in range(0, len(va), batch):
         chunk = va[s:s + batch]
-        prompts = [tok.apply_chat_template(r["messages"][:2], tokenize=False,
-                                           add_generation_prompt=True) for r in chunk]
+        pt = [_prompt_truth(r, sys_prompt) for r in chunk]           # (messages, truth) — оба формата
+        prompts = [tok.apply_chat_template(m, tokenize=False,
+                                           add_generation_prompt=True) for m, _ in pt]
         enc = tok(prompts, return_tensors="pt", padding=True, truncation=True,
                   max_length=1024).to(model.device)
         with torch.no_grad():
@@ -82,9 +112,8 @@ def run_eval(adapter: str, eval_path: str, tag: str, max_new: int = 96, batch: i
                                  pad_token_id=tok.pad_token_id)
         in_len = enc.input_ids.shape[1]                  # left-pad → одинаков для всех строк батча
         gens = tok.batch_decode(out[:, in_len:], skip_special_tokens=True)
-        for r, gen in zip(chunk, gens):
+        for (_m, truth), gen in zip(pt, gens):
             pred = _parse_pred(gen)
-            truth = set(r["meta"]["classes"])
             if pred == truth:
                 exact += 1
             for c in truth | pred:
