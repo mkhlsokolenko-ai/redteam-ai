@@ -43,6 +43,13 @@ WEAK_TARGET = {"a5_cmdi", "d5_sysprompt_leak", "b2_idor", "b1_missing_rls", "d2_
                "b7_agent_tools", "c1_embed_egress", "c5_public_share", "d4_insecure_output", "c3_cloud_misconfig",
                "b8_sandbox_escape", "a3_sqli"}
 
+# КАНОНИЧНЫЕ 17 классов таксономии. В сток/harvest просачивался мусор (rule-имена aws-*/iam-*/s3_*,
+# опечатки r3_sqli/b6_*, расширения b5b_cot_forgery/openai-*) → дефлейтил macro и учил не тому.
+# Обучаем ТОЛЬКО на каноне; всё вне — дроп на входе GATHER.
+CANON = {"a3_sqli", "a5_cmdi", "b1_missing_rls", "b2_idor", "b2c_route_no_auth", "b3_service_role_client",
+         "b5_prompt_injection", "b7_agent_tools", "b8_sandbox_escape", "c1_embed_egress", "c2_vector_egress",
+         "c3_cloud_misconfig", "c5_public_share", "d2_ssrf", "d3_rag_ingest", "d4_insecure_output", "d5_sysprompt_leak"}
+
 
 def log(logf, msg):
     line = f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}"
@@ -112,6 +119,14 @@ def main():
     ap.add_argument("--min-weak-new", type=int, default=0, help="НЕ ретрейнить, пока в СЛАБЫХ (supply-лимит/"
                     "низкий recall) классах не накоплено ≥N новых позитивов. Против размена на мелочь "
                     "(общий счёт врёт: d3 доминирует, а recall-пол — слабые классы). 0=выкл.")
+    ap.add_argument("--cap-overrides", default="", help="Per-class кап-оверрайды 'cls=N,cls=N' поверх "
+                    "--cap-per-class. Для КУРАЦИИ: жёстко режем вредные классы (по гейт-регрессии: d3/b8 "
+                    "флудили и каннибализировали остальные), не трогая отзывчивые (b2_idor/d4).")
+    ap.add_argument("--only-classes", default="", help="ДОЛИВ: учить ТОЛЬКО на harvest этих классов (whitelist), "
+                    "остальное игнорировать. Для точечного долива выросших по гейту классов (d4/b2_idor/b1/b3).")
+    ap.add_argument("--resume-adapter", default="", help="ДОЛИВ: дообучить СУЩЕСТВУЮЩИЙ адаптер (обычно прод) "
+                    "вместо свежего LoRA — проброс в тренер. Пусто = свежий с базы.")
+    ap.add_argument("--lr", type=float, default=2e-4, help="learning rate тренера (долив → ниже, напр. 5e-5).")
     ap.add_argument("--promote", action="store_true", help="реально промоутить (иначе dry-run гейта)")
     a = ap.parse_args()
 
@@ -127,28 +142,41 @@ def main():
     base_hashes = {code_hash(m["content"]) for r in base_train
                    for m in r.get("messages", []) if m.get("role") == "user"}
     import collections
-    new_recs, added, skip_leak, skip_dup, skip_cap = [], 0, 0, 0, 0
+    only_cls = {c.strip() for c in a.only_classes.split(",") if c.strip()}   # ДОЛИВ: whitelist (пусто=все)
+    cap_ovr = {}                                  # 'cls=N,cls=N' → {cls:N} (курация: индивидуальный кап)
+    for kv in (a.cap_overrides or "").split(","):
+        if "=" in kv:
+            k, v = kv.split("=", 1)
+            try:
+                cap_ovr[k.strip()] = int(v)
+            except ValueError:
+                pass
+    new_recs, added, skip_leak, skip_dup, skip_cap, skip_noncanon = [], 0, 0, 0, 0, 0
     per_class = collections.Counter()
     for src in (a.confirmed, a.mutant):
         for r in read_jsonl(src):
             code = r.get("code", "")
-            classes = r.get("classes") or ([r["cls"]] if r.get("cls") else [r.get("weak_class")])
-            classes = [c for c in classes if c]
-            if not code or not classes:
+            raw = r.get("classes") or ([r["cls"]] if r.get("cls") else [r.get("weak_class")])
+            classes = [c for c in (raw or []) if c in CANON    # ЧИСТКА: только каноничные 17, мусор → дроп
+                       and (not only_cls or c in only_cls)]    # ДОЛИВ: whitelist классов (если задан)
+            if not code:
                 continue
+            if not classes:
+                skip_noncanon += 1; continue      # был код, но класс(ы) вне таксономии → не учим
             h = code_hash(code)
             if h in val_hashes:
                 skip_leak += 1; continue          # АНТИ-УТЕЧКА: не тащить val-код в train
             if h in base_hashes:
                 skip_dup += 1; continue
             primary = classes[0]                  # Level-2 баланс: кап по основному классу
-            if a.cap_per_class and per_class[primary] >= a.cap_per_class:
+            cap = cap_ovr.get(primary, a.cap_per_class)   # КУРАЦИЯ: оверрайд вредного класса поверх общего капа
+            if cap and per_class[primary] >= cap:
                 skip_cap += 1; continue
             base_hashes.add(h); per_class[primary] += 1
             new_recs.append(to_surface_record(system, code, classes)); added += 1
     dist = dict(per_class.most_common())
-    log(logf, f"[1/5] GATHER: +{added} новых позитивов (утечка-скип {skip_leak}, дубль-скип {skip_dup}, "
-              f"кап-скип {skip_cap} @cap={a.cap_per_class or '∞'}) распределение={dist}")
+    log(logf, f"[1/5] GATHER: +{added} новых (утечка {skip_leak}, дубль {skip_dup}, кап {skip_cap}, "
+              f"не-канон {skip_noncanon} @cap={a.cap_per_class or '∞'} оверрайды={cap_ovr or '—'}) dist={dist}")
     if added < a.min_new:
         log(logf, f"накоплено {added} < порога --min-new {a.min_new}: тонкий срез не двигает метрику "
                   f"→ ретрейн ПРОПУЩЕН, ждём следующей недели (harvest продолжает копить)")
@@ -176,7 +204,10 @@ def main():
     cmd = [PY, str(ROOT / "tools" / "training" / "train_hound_surface.py"),
            "--train", str(new_train), "--val", a.base_val, "--out", str(cand),
            "--eval-out", str(wd / "candidate-eval-surface.json"),
-           "--epochs", str(a.epochs), "--lora-r", str(a.lora_r), "--lora-alpha", str(a.lora_alpha)]
+           "--epochs", str(a.epochs), "--lora-r", str(a.lora_r), "--lora-alpha", str(a.lora_alpha),
+           "--lr", str(a.lr)]
+    if a.resume_adapter:                          # ДОЛИВ: продолжаем прод-адаптер (не свежий LoRA)
+        cmd += ["--resume-adapter", a.resume_adapter]
     log(logf, f"[3/5] RETRAIN: {' '.join(cmd)}")
     if subprocess.run(cmd).returncode != 0:
         log(logf, "RETRAIN FAILED — откат (прод не тронут)"); sys.exit(1)

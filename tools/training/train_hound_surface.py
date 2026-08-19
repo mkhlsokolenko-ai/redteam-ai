@@ -38,6 +38,9 @@ def main():
     ap.add_argument("--batch", type=int, default=8, help="per_device batch (для крупных баз снижать)")
     ap.add_argument("--accum", type=int, default=1, help="grad accumulation (эфф.батч=batch*accum)")
     ap.add_argument("--grad-ckpt", action="store_true", help="gradient checkpointing (память крупных баз)")
+    ap.add_argument("--lr", type=float, default=2e-4, help="learning rate (долив с прод-адаптера → ниже, напр. 5e-5)")
+    ap.add_argument("--resume-adapter", default="", help="ДОЛИВ: стартовать НЕ с базы, а с существующего "
+                    "адаптера (напр. прод v312ds) и дообучить его на курированных данных. Пусто = свежий LoRA.")
     args = ap.parse_args()
     # АДАПТИВ ПОД VRAM: рецепт (batch 8, grad_ckpt off) настроен на 96GB Blackwell → на 24-32GB OOM.
     # Сохраняем эффективный батч (batch*accum), но дробим + включаем grad-checkpointing на малых картах.
@@ -68,9 +71,15 @@ def main():
         model = AutoModelForCausalLM.from_pretrained(
             MODEL, dtype=torch.bfloat16, device_map="auto", trust_remote_code=True)
 
-    lora = LoraConfig(r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=0.05, task_type="CAUSAL_LM",
-                      target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
-                                      "gate_proj", "up_proj", "down_proj"])
+    if args.resume_adapter:                       # ДОЛИВ: продолжаем СУЩЕСТВУЮЩИЙ адаптер (прод), не свежий LoRA
+        from peft import PeftModel
+        model = PeftModel.from_pretrained(model, args.resume_adapter, is_trainable=True)
+        peft_cfg = None                           # адаптер уже на модели → SFTTrainer не создаёт новый
+        print(f"[trainer] ДОЛИВ с адаптера {args.resume_adapter} (LR={args.lr}) — не свежий LoRA", flush=True)
+    else:
+        peft_cfg = LoraConfig(r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=0.05, task_type="CAUSAL_LM",
+                              target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
+                                              "gate_proj", "up_proj", "down_proj"])
     # 96ГБ Blackwell + 3B LoRA → VRAM в избытке. Ускорение БЕЗ смены динамики обучения:
     #  - эффективный батч сохранён = 8 (per_device 8 × accum 1 == прежние 4×2), LR/шаги те же;
     #  - per_device 4→8: крупнее/меньше форвардов → лучше утилизация GPU (была ~32%);
@@ -78,7 +87,7 @@ def main():
     #  - dataloader_num_workers: 16 простаивавших ядер EPYC кормят GPU без затыка.
     cfg_kwargs = dict(output_dir=args.out + "-ckpt", num_train_epochs=args.epochs,
                       per_device_train_batch_size=args.batch, gradient_accumulation_steps=args.accum,
-                      learning_rate=2e-4, warmup_ratio=0.03, lr_scheduler_type="cosine",
+                      learning_rate=args.lr, warmup_ratio=0.03, lr_scheduler_type="cosine",
                       bf16=True, logging_steps=25, save_strategy="epoch",
                       max_length=1024, packing=False,
                       gradient_checkpointing=args.grad_ckpt,
@@ -101,9 +110,9 @@ def main():
             raise
     # SFTTrainer: старый trl хочет tokenizer=, новый — processing_class=
     try:
-        trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds, peft_config=lora, processing_class=tok)
+        trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds, peft_config=peft_cfg, processing_class=tok)
     except TypeError:
-        trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds, peft_config=lora, tokenizer=tok)
+        trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds, peft_config=peft_cfg, tokenizer=tok)
     trainer.train()
     trainer.save_model(args.out)
     print(f"=== адаптер: {args.out} ===")
