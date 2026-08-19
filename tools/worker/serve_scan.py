@@ -333,6 +333,25 @@ def scan():
                        (is_js and _PY_SIG.search(code) and not _JS_SIG.search(code))
                 if mism:
                     f[key] = ""; f["_poc_grounded"] = True    # снят галлюцинированный PoC (язык не совпал с файлом)
+        # 4) ДЕПРИОРИТЕТ не-прод путей (tests/docs/eval/examples/fixtures/samples) — не поверхность атаки.
+        #    Детекторный шум (hound/gemma/isolation без подтверждения судьёй) здесь = FP → дроп.
+        #    Судья-подтверждённое НЕ теряем, но демоутим: не-прод не бывает «подтверждено» → uncertain + low_priority.
+        _NONPROD = re.compile(
+            r"(^|/)(tests?|spec|__tests__|docs?|eval|examples?|fixtures?|samples?|demos?|mocks?|benchmarks?)(/|$)"
+            r"|(\.|_|/)(test|spec)\.", re.I)
+        _NOISE_GATES = {"hound", "gemma", "isolation"}
+        _f4 = []
+        for f in findings:
+            if not _NONPROD.search((f.get("file") or "").lower()):
+                _f4.append(f); continue
+            f["low_priority"] = True
+            if f.get("confidence") == "confirmed":
+                f["confidence"] = "uncertain"            # не-прод путь → максимум «подозрительно», не «подтверждено»
+            elif f.get("gate") in _NOISE_GATES:
+                continue                                 # неподтверждённый детекторный сигнал на не-прод = FP → дроп
+            _f4.append(f)
+        findings = _f4
+        findings.sort(key=lambda f: 1 if f.get("low_priority") else 0)   # не-прод — в хвост (стабильно)
         # Секрет-вахта (gitleaks, аддон secrets) — детерминированно, без Экзекьютера
         if d.get("secrets"):
             _m = _t.time()
