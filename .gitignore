@@ -124,3 +124,6 @@ data/distill/broaden_target.jsonl
 data/distill/round2_target.jsonl
 !data/labeled/supply_gold.jsonl
 deploy/.box-secrets
+data/audit/corpus.jsonl
+data/audit/full/
+data/audit/manifest.json
