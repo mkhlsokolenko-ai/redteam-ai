@@ -24,6 +24,11 @@ CWE_MAP = {
     "CWE-94": "a5_cmdi",   # code injection
     "CWE-95": "a5_cmdi",   # eval injection
     "CWE-918": "d2_ssrf",
+    # access-control (мизер в SAST — семантично; всё, что есть, выжимаем):
+    "CWE-639": "b2_idor",           # IDOR
+    "CWE-862": "b2c_route_no_auth",  # missing authorization
+    "CWE-863": "b2c_route_no_auth",  # incorrect authorization
+    "CWE-306": "b2c_route_no_auth",  # missing auth for critical function
 }
 EXTS = [".py", ".js", ".ts", ".java", ".go", ".php", ".rb", ".cs", ".tsx", ".jsx", ".scala"]
 ANNO = re.compile(r"(?:#|//|<!--|/\*)\s*\b(ruleid|ok)\b\s*:", re.I)
