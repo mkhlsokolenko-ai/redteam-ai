@@ -54,7 +54,7 @@ while :; do
     name=$(echo "$url" | sed 's#https\?://github.com/##;s#/#__#g;s#\.git$##')
     grep -qxF "$name" "$SEEN" && continue      # уже сканили этот репо — пропускаем (не пере-клонируем)
     echo "$name" >> "$SEEN"                     # помечаем ДО скана (репо-факт, не результат)
-    timeout 120 git clone --depth 1 --single-branch --no-tags -q "$url" "$CLONES/$name" 2>/dev/null && b=$((b+1))
+    timeout -k 30 120 git clone --depth 1 --single-branch --no-tags -q "$url" "$CLONES/$name" 2>/dev/null && b=$((b+1))
   done
   echo ">>> [$(date +%H:%M:%S)] склонировано $b (позиция $i/${#URLS[@]}), меток $(count) → harvest…"
   "$VENV" tools/argus/argus_harvest.py --scan "$CLONES" --workers "$WORKERS" \
