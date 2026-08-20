@@ -24,7 +24,8 @@ for sub in ("tools/codeql", "tools/supply", "tools/audit"):
 CLASSES = ["a3_sqli", "a5_cmdi", "b1_missing_rls", "b2_idor", "b2c_route_no_auth",
            "b3_service_role_client", "c3_cloud_misconfig", "c5_public_share", "d2_ssrf",
            "b5_prompt_injection", "b7_agent_tools", "b8_sandbox_escape", "c1_embed_egress",
-           "c2_vector_egress", "d3_rag_ingest", "d4_insecure_output", "d5_sysprompt_leak"]
+           "c2_vector_egress", "d3_rag_ingest", "d4_insecure_output", "d5_sysprompt_leak",
+           "b5b_cot_forgery", "openai-missing-moderation"]        # +2 расширение таксономии (19)
 
 SEMGREP = os.environ.get("SEMGREP_BIN", "semgrep")
 RULES = os.environ.get("RULES_DIR", os.path.join(ROOT, "tools/semgrep-rules"))

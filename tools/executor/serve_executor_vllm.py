@@ -28,7 +28,9 @@ _CLASSES17 = ("a3_sqli(SQL-инъекция), a5_cmdi(command injection), b1_mis
               "c1_embed_egress(PII в embeddings наружу), c2_vector_egress(запрос к вектор-БД наружу/без tenant), "
               "c3_cloud_misconfig(облачный мисконфиг), c5_public_share(публичный доступ без авторизации), "
               "d2_ssrf(SSRF по URL из ввода), d3_rag_ingest(недоверенный контент в RAG-индекс), "
-              "d4_insecure_output(вывод LLM в опасный sink), d5_sysprompt_leak(утечка system-промпта)")
+              "d4_insecure_output(вывод LLM в опасный sink), d5_sysprompt_leak(утечка system-промпта), "
+              "b5b_cot_forgery(подмена chain-of-thought / role-confusion в промпте), "
+              "openai-missing-moderation(выход LLM наружу без модерации/guardrail)")
 
 # --- Промпты: скопированы 1-в-1 из serve_executor.py (держать синхронно) ---
 _REJECT = {
@@ -147,7 +149,8 @@ def _clean(v):
 
 _CLASS_IDS = {"a3_sqli", "a5_cmdi", "b1_missing_rls", "b2_idor", "b2c_route_no_auth", "b3_service_role_client",
               "b5_prompt_injection", "b7_agent_tools", "b8_sandbox_escape", "c1_embed_egress", "c2_vector_egress",
-              "c3_cloud_misconfig", "c5_public_share", "d2_ssrf", "d3_rag_ingest", "d4_insecure_output", "d5_sysprompt_leak"}
+              "c3_cloud_misconfig", "c5_public_share", "d2_ssrf", "d3_rag_ingest", "d4_insecure_output", "d5_sysprompt_leak",
+              "b5b_cot_forgery", "openai-missing-moderation"}
 
 
 def _parse_class(gen):

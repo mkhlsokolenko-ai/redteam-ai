@@ -1,0 +1,19 @@
+rules:
+  # openai-missing-moderation — LLM-выход возвращается/рендерится без модерации/guardrail.
+  # Coarse recall-гейт (метку ставит Экзекьютер). Улучшенное output-handling (LLM05).
+  - id: openai-missing-moderation
+    languages: [python, javascript, typescript]
+    severity: WARNING
+    metadata:
+      class: openai-missing-moderation
+      owasp: "LLM05 Improper Output Handling"
+      cwe: "CWE-79"
+    message: >
+      Выход LLM (chat/completion/generate) возвращается пользователю или рендерится без модерации
+      (openai.moderations / content-filter / guardrail) — небезопасный/инъектированный контент наружу.
+    patterns:
+      - pattern-either:
+          - pattern-regex: (?i)(chat\.completions\.create|\bcompletions\.create|\.generate_content|messages\.create|ChatCompletion\.create|\.invoke\(|\.predict\()
+          - pattern-regex: (?i)(response|completion|result|answer)\s*\.\s*(choices\s*\[\s*0\s*\]|content|text|message)[^\n]{0,80}(return|res\.(send|json|write)|innerHTML|dangerouslySet|render)
+      - pattern-not-regex: |-
+          (moderations\.create|\bmoderation\b|guardrail|is_flagged|content_filter|contentFilter|sanitize|html\.escape|\.escape\(|DOMPurify)
