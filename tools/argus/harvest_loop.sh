@@ -36,8 +36,10 @@ if os.path.exists(p):
 print(sum(min(v,cap) for v in c.values()))
 PY
 }
-# URL-кандидаты (col2=html_url) где verdict(col13) TARGET/MARGINAL; $2 до кавычек-полей → безопасно
-mapfile -t URLS < <(awk -F, 'NR>1 && ($13=="TARGET"||$13=="MARGINAL"){print $2}' "$CSV")
+# URL-кандидаты (col2=html_url) где verdict(col13) ∈ VERDICTS; $2 до кавычек-полей → безопасно.
+# VERDICTS env: для ДЕФИЦИТА добавляем WEAK (дефицитные moat-классы насорсены как WEAK, иначе скип).
+VERDICT_RE="${VERDICT_RE:-^(TARGET|MARGINAL)$}"
+mapfile -t URLS < <(awk -F, -v re="$VERDICT_RE" 'NR>1 && $13 ~ re {print $2}' "$CSV")
 echo ">>> харвест старт: цель $TARGET, воркеров $WORKERS, кандидатов ${#URLS[@]}, уже собрано $(count)"
 
 i=0
