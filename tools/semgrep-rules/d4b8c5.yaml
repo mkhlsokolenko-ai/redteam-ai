@@ -1,12 +1,16 @@
 rules:
-  # d4: LLM/tool output достигает опасного sink (proximity-taint: LLM-call ..≤140ch.. sink)
+  # d4: выход LLM достигает ОПАСНОГО sink. УЖЕСТОЧЕНО 20.08 (пилот-аудит: старое правило = 0% precision,
+  # ловило любой subprocess/param-SQL-плюминг — SOURCE содержал generic `\.run\(`, SINK — любой `subprocess\.\w+\(`).
+  # Теперь И источник = реальный LLM-вызов, дающий выход (llm/model/client/chain/agent.<invoke|generate|run|...>
+  # или .chat.completions/messages.create/generate_content), И sink в ≤300ch ПОТРЕБЛЯЕТ output-переменную.
   - id: d4-llm-output-to-sink
     languages: [generic]
     severity: WARNING
-    message: "d4: LLM output flows to dangerous sink (exec/eval/innerHTML/SQL/os.system)"
+    message: "d4: LLM output flows to dangerous sink (exec/eval/innerHTML/raw SQL)"
     metadata: {class: d4_insecure_output, layer0: candidate}
     patterns:
-      - pattern-regex: '(?i)(llm[.\w]*\.(complete|generate|chat|invoke|predict)|\.chat\.completions|messages\.create|generate_content|\.run\()[\s\S]{0,160}(\.innerHTML\s*=|dangerouslySetInnerHTML|\bexec\s*\(|\beval\s*\(|db\.raw\s*\(|\.raw\s*\(|os\.system\s*\(|subprocess\.\w+\(|cursor\.execute\s*\(\s*f|child_process|yaml\.load|pickle\.loads)'
+      - pattern-regex: '(?i)(\.chat\.completions\.create|\bmessages\.create\b|\.generate_content\b|ChatCompletion\.create|\b(llm|model|client|chain|agent)\w*\.(invoke|ainvoke|predict|complete|acomplete|generate|run)\s*\()[\s\S]{0,300}(\.innerHTML\s*=|dangerouslySetInnerHTML|\beval\s*\(|\bexec\s*\(|new\s+Function\s*\(|os\.system\s*\(|child_process\.(exec|execSync)\s*\(|subprocess\.\w+\([^)]{0,80}shell\s*=\s*True|cursor\.execute\s*\(\s*f|\.raw\s*\(|PythonREPL\s*\(\s*\)\.run\s*\()[^;\n]{0,120}\b(response|completion|result|answer|output|reply|content|generated|message|code|sql|cmd|command|script|html|snippet|payload|ai_?\w*)\b'
+      - pattern-not-regex: '(?i)(sanitize|DOMPurify|escapeHtml|html\.escape|bleach\.|moderation|guardrail|parameteriz|bindParam)'
 
   # b8: sandbox escape — exec с host-доступом / docker privileged / vm2 / REPL-tools
   - id: b8-sandbox-escape
