@@ -1,0 +1,78 @@
+rules:
+  # A3 — SQL-инъекция: конкатенация/интерполяция недоверенного ввода в SQL. Coarse (recall-гейт),
+  # метку финально ставит Экзекьютер по taint-контексту. Классик-taint дублирует CodeQL в полном пайпе,
+  # но ХАРВЕСТ на Semgrep → без этого правила a3 не собирается.
+  - id: a3-sqli-string-build
+    languages: [python, javascript, typescript]
+    severity: ERROR
+    metadata:
+      class: a3_sqli
+      owasp: "A03 Injection"
+      cwe: "CWE-89"
+    message: >
+      SQL строится конкатенацией/интерполяцией — если внутри недоверенный ввод, это SQLi.
+    patterns:
+      - pattern-either:
+          - pattern-regex: (?i)(execute|query|raw|exec_sql|prepare)\s*\(\s*f?['"`][^'"`]*(select|insert|update|delete|drop|union)[^'"`]*\{
+          - pattern-regex: (?i)(select|insert|update|delete)\s+[^'";]*['"`]\s*\+\s*\w
+          - pattern-regex: (?i)(execute|query)\s*\([^)]*%\s*\(?[a-z_]+
+          - pattern-regex: sequelize\.query\s*\([^)]*\$\{
+      - pattern-not-regex: |-
+          (\?|:\w+|\$\d+|%s|placeholder|parameteriz|prepared|bindParam|\.bind\()
+
+  # A5 — command injection: внешний ввод в shell/exec/spawn.
+  - id: a5-cmdi-shell
+    languages: [python, javascript, typescript]
+    severity: ERROR
+    metadata:
+      class: a5_cmdi
+      owasp: "A03 Injection"
+      cwe: "CWE-78"
+    message: >
+      Внешний ввод достигает выполнения команды (os.system/exec/spawn/shell=True) — command injection.
+    patterns:
+      - pattern-either:
+          - pattern-regex: os\.(system|popen)\s*\(\s*f?['"`][^'"`]*\{
+          - pattern-regex: subprocess\.\w+\([^)]*shell\s*=\s*True
+          - pattern-regex: (child_process\.)?(exec|execSync|spawn)\s*\(\s*[`'"][^`'"]*\$\{
+          - pattern-regex: (?i)(eval|Function)\s*\(\s*(req|request|body|params|input|user)
+      - pattern-not-regex: |-
+          (shlex\.quote|shell-quote|execFile\b|spawn\([^,]+,\s*\[|allowlist|ALLOWED_CMD)
+
+  # D2 — SSRF: fetch/request по URL из пользовательского ввода без allow-list.
+  - id: d2-ssrf-user-url
+    languages: [python, javascript, typescript]
+    severity: ERROR
+    metadata:
+      class: d2_ssrf
+      owasp: "A10 SSRF"
+      cwe: "CWE-918"
+    message: >
+      Сервер идёт по URL из пользовательского ввода (fetch/requests/axios) без allow-list —
+      SSRF (атакующий заставит сходить на 169.254.169.254 / внутренние сервисы).
+    patterns:
+      - pattern-either:
+          - pattern-regex: (?i)(fetch|axios|got|urlopen|requests\.(get|post|put|request))\s*\(\s*[^)]*\b(req\.|request\.|body|params|query|input|userUrl|target_url|\.url)\b
+          - pattern-regex: (?i)requests\.\w+\s*\(\s*(url|target|endpoint)\s*[,)]
+      - pattern-not-regex: |-
+          (isPrivateIp|ALLOWLIST|allow_list|allowlist|ssrf|is_internal|urlparse.*hostname\s*in|169\.254|new URL\([^)]*\).*hostname)
+
+  # B7 — agent tools: небезопасный вызов инструментов агента / tool-output → выполнение.
+  - id: b7-agent-tool-unsafe
+    languages: [python, javascript, typescript]
+    severity: WARNING
+    metadata:
+      class: b7_agent_tools
+      owasp: "LLM06 Excessive Agency"
+      cwe: "CWE-749"
+    message: >
+      Агент вызывает инструмент / использует tool-output без валидации (MCP/function-calling →
+      exec/fs/network) — избыточная агентность, tool-poisoning.
+    patterns:
+      - pattern-either:
+          - pattern-regex: (?i)(tool_call|function_call|tool_result|tool_output)[^\n]*\b(exec|eval|system|spawn|subprocess|open|write|fetch|requests)\b
+          - pattern-regex: (?i)\.(run_tool|call_tool|invoke_tool|execute_tool)\s*\(
+          - pattern-regex: (?i)(mcp|@tool|register_tool|Tool\()[^\n]*\b(shell|exec|eval|os\.|subprocess)\b
+          - pattern-regex: (?i)tools\s*=\s*\[[^\]]*\b(shell|exec|python_repl|bash|terminal)\b
+      - pattern-not-regex: |-
+          (validate|sanitize|allowlist|ALLOWED_TOOLS|confirm|human_approval|guardrail)

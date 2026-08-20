@@ -41,7 +41,7 @@ from crossfile_context import build_crossfile_context  # noqa: E402  (Слой-1
 from codeql_gate import codeql_scan  # noqa: E402  (CodeQL taint-гейт: классик source→sink + путь)
 
 RULES = str(ROOT / "tools" / "semgrep-rules")
-CODE_EXT = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs")
+CODE_EXT = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".sql")   # .sql для b1-missing-rls (миграции)
 
 
 def resolve_path(path, prefix):

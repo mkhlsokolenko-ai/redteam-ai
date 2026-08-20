@@ -1,0 +1,56 @@
+rules:
+  # B3 — service_role-ключ (обходит RLS) в КЛИЕНТСКОМ коде = полный доступ к БД с фронта.
+  # Чёткий presence-паттерн. RECALL-ГЕЙТ: метку финально ставит Экзекьютер (по контексту клиент/сервер).
+  - id: b3-service-role-in-client
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      class: b3_service_role_client
+      owasp: "A01 Broken Access Control"
+      cwe: "CWE-269"
+    message: >
+      service_role-ключ (bypass RLS) в клиентском коде supabase/firebase — фронт получает
+      полный доступ к БД в обход политик. Ключ должен жить ТОЛЬКО на сервере.
+    patterns:
+      - pattern-either:
+          - pattern-regex: createClient\s*\([^)]*[sS]ervice[_-]?[rR]ole
+          - pattern-regex: createClient\s*\([^)]*SERVICE_ROLE
+          - pattern-regex: (SUPABASE_)?SERVICE_ROLE_KEY
+          - pattern-regex: \.from\s*\([^)]*\).*service_role
+      - pattern-not-regex: |-
+          (import\s+['"]server-only|['"]use server['"]|// server-only|SUPABASE_SERVICE_ROLE_KEY\s*!?\s*//?\s*server)
+
+  # B1 — missing RLS: доступ к таблицам supabase БЕЗ полагания на Row-Level-Security.
+  # ABSENCE-паттерн труден для Semgrep → coarse (низкий precision намеренно): вытаскиваем сайты
+  # прямого data-доступа .from(...).select/insert/update/delete через анон-клиент — кандидаты
+  # «нет RLS»; наличие/отсутствие политики решает Экзекьютер по cross-file контексту.
+  - id: b1-supabase-anon-table-access
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      class: b1_missing_rls
+      owasp: "A01 Broken Access Control"
+      cwe: "CWE-284"
+    message: >
+      Прямой доступ к таблице supabase (.from().select/insert/update/delete) — если на таблице
+      нет RLS-политики, любой клиент читает/пишет чужие строки. Проверить наличие RLS.
+    patterns:
+      - pattern-either:
+          - pattern-regex: \.from\s*\(\s*['"][^'"]+['"]\s*\)\s*\.\s*(select|insert|update|delete|upsert)
+          - pattern-regex: createClient\s*\([^)]*ANON[^)]*\)
+      - pattern-not-regex: |-
+          (\.eq\s*\(\s*['"](user_id|owner_id|tenant_id|org_id)['"]|auth\.uid\(\)|rls|row level security|\.rpc\s*\()
+
+  # B1 (SQL-ветка) — CREATE TABLE в миграции. Coarse: флагаем создание таблицы; ENABLE RLS рядом
+  # снижает шанс, но file-wide absence решает Экзекьютер. Требует .sql в CODE_EXT харвеста.
+  - id: b1-sql-create-table-candidate
+    languages: [generic]
+    severity: INFO
+    metadata:
+      class: b1_missing_rls
+      owasp: "A01 Broken Access Control"
+    message: >
+      CREATE TABLE в SQL-миграции — кандидат «нет RLS» (если ENABLE ROW LEVEL SECURITY не задан).
+    patterns:
+      - pattern-regex: (?i)create\s+table\s+(if\s+not\s+exists\s+)?[a-z_."]+
+      - pattern-not-regex: (?i)(enable\s+row\s+level\s+security|create\s+policy)
