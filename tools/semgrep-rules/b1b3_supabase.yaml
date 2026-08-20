@@ -52,5 +52,8 @@ rules:
     message: >
       CREATE TABLE в SQL-миграции — кандидат «нет RLS» (если ENABLE ROW LEVEL SECURITY не задан).
     patterns:
-      - pattern-regex: (?i)create\s+table\s+(if\s+not\s+exists\s+)?[a-z_."]+
-      - pattern-not-regex: (?i)(enable\s+row\s+level\s+security|create\s+policy)
+      # УЖЕСТОЧЕНО 20.08 (пилот: матчил ЛЮБОЙ CREATE TABLE → MySQL/SQLite без RLS-концепта, DDL-форматтеры,
+      # reference-таблицы; 0% precision). Теперь: таблица С tenant/owner-колонкой (значит НУЖНА RLS) и БЕЗ политики,
+      # не MySQL/SQLite.
+      - pattern-regex: (?i)create\s+table\s+(if\s+not\s+exists\s+)?[a-z_."]+[\s\S]{0,700}\b(user_id|owner_id|tenant_id|org_id|account_id|workspace_id|profile_id|created_by|author_id)\b
+      - pattern-not-regex: (?i)(enable\s+row\s+level\s+security|create\s+policy|auth\.uid\(\)|engine\s*=|autoincrement|pragma\b)
