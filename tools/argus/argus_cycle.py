@@ -43,12 +43,17 @@ WEAK_TARGET = {"a5_cmdi", "d5_sysprompt_leak", "b2_idor", "b1_missing_rls", "d2_
                "b7_agent_tools", "c1_embed_egress", "c5_public_share", "d4_insecure_output", "c3_cloud_misconfig",
                "b8_sandbox_escape", "a3_sqli"}
 
-# КАНОНИЧНЫЕ 17 классов таксономии. В сток/harvest просачивался мусор (rule-имена aws-*/iam-*/s3_*,
-# опечатки r3_sqli/b6_*, расширения b5b_cot_forgery/openai-*) → дефлейтил macro и учил не тому.
-# Обучаем ТОЛЬКО на каноне; всё вне — дроп на входе GATHER.
+# КАНОНИЧНАЯ таксономия: 17 базовых + 2 РАСШИРЕНИЯ детектора (b5b_cot_forgery, openai-missing-moderation —
+# реальные AI-native классы с harvest-покрытием 40/15). Остальной не-канон (rule-имена aws-*/iam-*/s3_*,
+# опечатки r3_sqli/b6_*, mcp-*/gemini-*-generic) = ШУМ → дроп на входе GATHER + нормализация синонимов.
 CANON = {"a3_sqli", "a5_cmdi", "b1_missing_rls", "b2_idor", "b2c_route_no_auth", "b3_service_role_client",
-         "b5_prompt_injection", "b7_agent_tools", "b8_sandbox_escape", "c1_embed_egress", "c2_vector_egress",
-         "c3_cloud_misconfig", "c5_public_share", "d2_ssrf", "d3_rag_ingest", "d4_insecure_output", "d5_sysprompt_leak"}
+         "b5_prompt_injection", "b5b_cot_forgery", "b7_agent_tools", "b8_sandbox_escape", "c1_embed_egress",
+         "c2_vector_egress", "c3_cloud_misconfig", "c5_public_share", "d2_ssrf", "d3_rag_ingest",
+         "d4_insecure_output", "d5_sysprompt_leak", "openai-missing-moderation"}
+# нормализация синонимов/rule-id → канон (до фильтра): мусорные варианты сводим к классу
+CANON_ALIAS = {"mcp-tool-poisoning-generic": "b7_agent_tools", "mistral-missing-moderation": "openai-missing-moderation",
+               "gemini-missing-moderation": "openai-missing-moderation", "b6_service_role_client": "b3_service_role_client",
+               "r3_sqli": "a3_sqli"}
 
 
 def log(logf, msg):
@@ -157,8 +162,9 @@ def main():
         for r in read_jsonl(src):
             code = r.get("code", "")
             raw = r.get("classes") or ([r["cls"]] if r.get("cls") else [r.get("weak_class")])
-            classes = [c for c in (raw or []) if c in CANON    # ЧИСТКА: только каноничные 17, мусор → дроп
-                       and (not only_cls or c in only_cls)]    # ДОЛИВ: whitelist классов (если задан)
+            raw = [CANON_ALIAS.get(c, c) for c in (raw or [])]   # нормализация синонимов/rule-id → канон
+            classes = [c for c in raw if c in CANON              # ЧИСТКА: только каноничные, мусор → дроп
+                       and (not only_cls or c in only_cls)]      # ДОЛИВ: whitelist классов (если задан)
             if not code:
                 continue
             if not classes:

@@ -14,9 +14,10 @@ import urllib.request
 from collections import Counter
 
 # Слабые/целевые классы (низкий recall по held-out + supply-лимит). d3/c2 исключены — насыщены и доминируют.
-WEAK_TARGET = ["a3_sqli", "a5_cmdi", "b1_missing_rls", "b2_idor", "b5_prompt_injection", "b7_agent_tools",
-               "b8_sandbox_escape", "c1_embed_egress", "c3_cloud_misconfig", "c5_public_share",
-               "d2_ssrf", "d4_insecure_output", "d5_sysprompt_leak"]
+WEAK_TARGET = ["a3_sqli", "a5_cmdi", "b1_missing_rls", "b2_idor", "b2c_route_no_auth", "b3_service_role_client",
+               "b5_prompt_injection", "b5b_cot_forgery", "b7_agent_tools", "b8_sandbox_escape", "c1_embed_egress",
+               "c3_cloud_misconfig", "c5_public_share", "d2_ssrf", "d4_insecure_output", "d5_sysprompt_leak",
+               "openai-missing-moderation"]
 
 
 def from_sink() -> dict:
