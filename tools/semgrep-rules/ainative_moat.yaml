@@ -8,7 +8,10 @@ rules:
     message: "c1: data sent to embedding API (possible PII/secret/cross-tenant egress)"
     metadata: {class: c1_embed_egress, layer0: candidate}
     patterns:
-      - pattern-regex: '(?i)(embeddings?\.create|openai\.embed|cohere\.embed|voyage\w*\.\w*embed|\.embed_query|\.embed_documents|\bexternal_embed\b|\.embed\s*\()'
+      # УЖЕСТОЧЕНО 20.08 (пилот: bare `\.embed\s*\(` ловил Discord UI-embed builder; 0% precision).
+      # Только внешние embedding-API (egress); локальные эмбеддеры и UI-embed исключены.
+      - pattern-regex: '(?i)(embeddings?\.create|\.embeddings\.create|openai\.embeddings|cohere\.embed\b|voyage\w*\.\w*embed|\.embed_query\s*\(|\.embed_documents\s*\(|\bexternal_embed\b|OpenAIEmbeddings\s*\(|CohereEmbeddings\s*\()'
+      - pattern-not-regex: '(?i)(SentenceTransformer|HuggingFaceEmbeddings|FastEmbed|\blocal\b|discord|embed_field|EmbedBuilder|new\s+Embed|MessageEmbed|setColor|setTitle)'
 
   - id: c2-vector-query-egress
     languages: [generic]
@@ -23,6 +26,8 @@ rules:
       # (иначе .query/.search матчат SQL/массивы/тесты — шум).
       - pattern-regex: '(?i)(similarity_search|max_marginal_relevance|\.query_points\s*\(|\.with_near_(text|vector)|<->|faiss\.\w*\.?search|(\.query|\.search)\s*\([^)]{0,150}(vector|embedding|top_?k|\bknn\b|near_text|query_vector|collection_name))'
       - pattern-not-regex: '(?i)(namespace\s*=|tenant|with_tenant|\bfilter\s*=|filter_dict|filter_by|where\s*=|\bexpr\s*=|query_filter|metadata_filter|must\s*=|should\s*=|user_id|workspace_id|owner|org_id|account_id|\bacl\b|scope\s*=)'
+      # УЖЕСТОЧЕНО 20.08 (пилот: FP = абстрактные интерфейсы/докстринги VectorStoreClient/Qdrant/Weaviate, не живой запрос).
+      - pattern-not-regex: '(?i)(@abstractmethod|abstractmethod|NotImplementedError|\bProtocol\b|\bABC\b|\.\.\.\s*$|^\s*(#|//|\*)|"""|''''''|Interface\b|def \w+\([^)]*\)\s*->\s*\w+\s*:\s*\.\.\.)'
 
   - id: d3-rag-ingest-untrusted
     languages: [generic]
@@ -32,5 +37,7 @@ rules:
     # Расширенный набор ingest-методов (LangChain/LlamaIndex/vector-SDK). Кандидат = ingest НЕ из
     # локального loader'а (untrusted upload/web). Локальные seed/fixture/docs-loader'ы исключены.
     patterns:
-      - pattern-regex: '(?i)(add_texts|add_documents|from_documents|from_texts|add_embeddings|aadd_\w+|\.upsert\s*\(|vectorstore\.\w*add|index\.(add|upsert|insert)|VectorStoreIndex\.from_|\.ingest\s*\(|\bkb\.add\s*\(|upsert_points|\.insert\s*\([^)]{0,80}(text|doc|body|content|msg|embedding|chunk))'
+      # УЖЕСТОЧЕНО 20.08 (пилот: bare `.upsert(`/`.insert(...content)`/`index.insert` ловили любой Supabase/SQL-upsert —
+      # 0% precision: daily_notes, sponsor-cache, leaderboard). Теперь только vector-store-специфичный ingest.
+      - pattern-regex: '(?i)(add_texts\s*\(|add_documents\s*\(|from_documents\s*\(|from_texts\s*\(|add_embeddings\s*\(|aadd_(texts|documents)\s*\(|VectorStoreIndex\.from_|upsert_points\s*\(|(vector_?store|pinecone|\bpc\b|qdrant|weaviate|chroma|milvus)\w*\.(add|upsert|insert)\s*\(|\.upsert\s*\(\s*vectors\s*=|index\.upsert\s*\(|\bkb\.add\s*\()'
       - pattern-not-regex: '(?i)(SimpleDirectoryReader|DirectoryLoader|TextLoader|GitLoader|PyPDFLoader|WebBaseLoader|CSVLoader|glob\s*=|Path\(|read_text\(|os\.walk|/docs?/|/data/|local_|\bseed_|migrat|fixture|sample_data|test_)'
