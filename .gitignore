@@ -129,3 +129,4 @@ data/audit/full/
 data/audit/manifest.json
 data/provenance/semgrep-rules/
 data/provenance/checkov/
+data/provenance/codeql/
