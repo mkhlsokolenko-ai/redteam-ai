@@ -37,5 +37,6 @@ while true; do
   pgrep -f "serve_gemma_vllm"     >/dev/null || { log "!! Codestral мёртв → рестарт";    kill_orphans; launch_codestral; sleep 30; }
   pgrep -f "serve_executor_vllm"  >/dev/null || { log "!! Экзекьютер мёртв → рестарт";   kill_orphans; launch_executor;  sleep 30; }
   pgrep -f "serve_scan.py"        >/dev/null || { log "!! serve_scan мёртв → рестарт";   launch_scan;                    sleep 5; }
+  bash "$ROOT/tools/argus/fullsweep.sh" 2>/dev/null   # harvest-свип self-heal (DONE+running guard)
   sleep "$CHECK"
 done

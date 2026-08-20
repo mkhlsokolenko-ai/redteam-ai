@@ -1,0 +1,68 @@
+rules:
+  # b2c_route_no_auth — эндпоинт изменяющей/чувствительной операции без проверки авторизации.
+  # Broken Access Control (CWE-306). Структурный матч роут+хендлер, затем pattern-not-regex по ВСЕМУ
+  # телу ищет auth-маркеры (current_user/Depends-guard/requireAuth/session/jwt). Coarse recall-гейт —
+  # финальную метку ставит Экзекьютер. Без этого правила b2c не собирается харвестом (был стоп на 2).
+
+  # --- FastAPI / Starlette (async def и def) ---
+  - id: b2c-fastapi-route-no-auth
+    languages: [python]
+    severity: WARNING
+    metadata:
+      class: b2c_route_no_auth
+      owasp: "A01 Broken Access Control"
+      cwe: "CWE-306"
+    message: >
+      FastAPI-роут изменяющей операции (post/put/patch/delete) без Depends-guard/current_user —
+      доступ к операции без авторизации.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: |
+                  @$R.$M(...)
+                  async def $F(...):
+                      ...
+              - metavariable-regex: { metavariable: $M, regex: ^(post|put|patch|delete)$ }
+          - patterns:
+              - pattern: |
+                  @$R.$M(...)
+                  def $F(...):
+                      ...
+              - metavariable-regex: { metavariable: $M, regex: ^(post|put|patch|delete)$ }
+      - pattern-not-regex: (?i)(current_user|get_current_user|require[_a-z]*auth|login_required|Depends\s*\([^)]*(auth|user|current|token|session|scope|role|permission)|verify_token|oauth|api_?key|Security\s*\()
+
+  # --- Flask (@app.route/@bp.route с methods=POST|... ) ---
+  - id: b2c-flask-route-no-auth
+    languages: [python]
+    severity: WARNING
+    metadata:
+      class: b2c_route_no_auth
+      owasp: "A01 Broken Access Control"
+      cwe: "CWE-306"
+    message: >
+      Flask-роут изменяющей операции без @login_required/проверки сессии — доступ без авторизации.
+    patterns:
+      - pattern: |
+          @$R.route(..., methods=[..., "=~/(POST|PUT|PATCH|DELETE)/", ...])
+          def $F(...):
+              ...
+      - pattern-not-regex: (?i)(login_required|current_user|requires?_auth|session\s*\[|verify_jwt|jwt_required|g\.user|check_auth|permission|has_role|abort\s*\(\s*401|abort\s*\(\s*403)
+
+  # --- Express / Next API (app|router.post/put/delete без auth-middleware в цепочке/теле) ---
+  - id: b2c-express-route-no-auth
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      class: b2c_route_no_auth
+      owasp: "A01 Broken Access Control"
+      cwe: "CWE-306"
+    message: >
+      Express-роут изменяющей операции без auth-middleware/проверки сессии — доступ без авторизации.
+    patterns:
+      - pattern-either:
+          - pattern: $APP.post($PATH, function $F(...) { ... })
+          - pattern: $APP.post($PATH, ($REQ, $RES) => { ... })
+          - pattern: $APP.put($PATH, ($REQ, $RES) => { ... })
+          - pattern: $APP.delete($PATH, ($REQ, $RES) => { ... })
+          - pattern: $APP.patch($PATH, ($REQ, $RES) => { ... })
+      - pattern-not-regex: (?i)(requireAuth|ensureAuth|isAuthenticated|authenticate|passport|verifyToken|getServerSession|getSession|req\.(user|session|auth)|jwt|middleware.*auth|checkAuth|authorize|hasRole|res\.(status\s*\(\s*401|status\s*\(\s*403|sendStatus\s*\(\s*401))
