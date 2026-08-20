@@ -127,3 +127,4 @@ deploy/.box-secrets
 data/audit/corpus.jsonl
 data/audit/full/
 data/audit/manifest.json
+data/provenance/semgrep-rules/
