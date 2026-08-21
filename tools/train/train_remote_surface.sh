@@ -8,6 +8,9 @@ cd "$ROOT"
 HOUND_BASE="${HOUND_BASE:-Qwen/Qwen2.5-Coder-3B-Instruct}"
 EPOCHS="${EPOCHS:-3}"; LORA_R="${LORA_R:-16}"; LORA_ALPHA="${LORA_ALPHA:-32}"
 OUT="${OUT:-data/models/hound-clean-3b}"
+# CRLF-защита: env, залитый с Windows через ssh-stdin, тащит \r → HF-repo-id/пути ломаются.
+HOUND_BASE="${HOUND_BASE//$'\r'/}"; EPOCHS="${EPOCHS//$'\r'/}"; LORA_R="${LORA_R//$'\r'/}"
+LORA_ALPHA="${LORA_ALPHA//$'\r'/}"; OUT="${OUT//$'\r'/}"
 say(){ echo "[remote $(date +%H:%M:%S)] $*"; }
 mkdir -p logs data/models
 
