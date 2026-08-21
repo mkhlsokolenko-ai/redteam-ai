@@ -9,8 +9,11 @@ export const meta = {
 
 // Пилот: b5b. Для полного — расширить CLASSES + VARIANTS. Хардкод (args мангается при сериализации).
 const POOL = "C:/Users/Михаил Соколенко/Desktop/RedTeam/data/mutant/pool"
-const CLASSES = ["b5b_cot_forgery"]
-const VARIANTS = 8   // вариантов на сид
+// b5b уже добит пилотом (31) → полный прогон на остальных 12 редких.
+const CLASSES = ["b1_missing_rls", "c5_public_share", "b2_idor", "c1_embed_egress", "b7_agent_tools",
+  "d4_insecure_output", "b5_prompt_injection", "b8_sandbox_escape", "d5_sysprompt_leak",
+  "b3_service_role_client", "c2_vector_egress", "d3_rag_ingest"]
+const VARIANTS = 45   // ~вариантов ВСЕГО на класс
 
 const DEFS = {
   b3_service_role_client: "service_role/admin-ключ (bypass RLS) в КЛИЕНТСКОМ коде supabase/firebase",
@@ -45,7 +48,7 @@ function genPrompt(cls, def, n) {
 Класс ${cls}: ${def}
 Для КАЖДОГО сида в файле сгенерируй разнообразные варианты, СОХРАНЯЮЩИЕ ТУ ЖЕ уязвимость, но меняющие:
 имена переменных/функций, фреймворк/библиотеку, окружающий контекст, идиомы языка, структуру.
-Цель ~${n} вариантов на сид. КАЖДЫЙ вариант обязан оставаться РЕАЛЬНО эксплуатируемым ${cls}
+Цель ~${n} вариантов ВСЕГО на класс (распредели по сидам; из малочисленных сидов делай больше). КАЖДЫЙ вариант обязан оставаться РЕАЛЬНО эксплуатируемым ${cls}
 (тот же source→sink), не сломанным и не защищённым. Разнообразие важнее объёма.
 Не выполняй код. Верни JSON {variants:[{code}]} — только код вариантов (self-contained сниппеты).`
 }
