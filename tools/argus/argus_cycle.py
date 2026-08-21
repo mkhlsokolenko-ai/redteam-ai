@@ -49,7 +49,7 @@ WEAK_TARGET = {"a5_cmdi", "d5_sysprompt_leak", "b2_idor", "b1_missing_rls", "d2_
 CANON = {"a3_sqli", "a5_cmdi", "b1_missing_rls", "b2_idor", "b2c_route_no_auth", "b3_service_role_client",
          "b5_prompt_injection", "b5b_cot_forgery", "b7_agent_tools", "b8_sandbox_escape", "c1_embed_egress",
          "c2_vector_egress", "c3_cloud_misconfig", "c5_public_share", "d2_ssrf", "d3_rag_ingest",
-         "d4_insecure_output", "d5_sysprompt_leak", "openai-missing-moderation"}
+         "d4_insecure_output", "d5_sysprompt_leak", "openai-missing-moderation", "path_traversal"}
 # нормализация синонимов/rule-id → канон (до фильтра): мусорные варианты сводим к классу
 CANON_ALIAS = {"mcp-tool-poisoning-generic": "b7_agent_tools", "mistral-missing-moderation": "openai-missing-moderation",
                "gemini-missing-moderation": "openai-missing-moderation", "b6_service_role_client": "b3_service_role_client",
