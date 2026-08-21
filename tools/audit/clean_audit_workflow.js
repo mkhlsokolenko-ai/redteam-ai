@@ -65,13 +65,16 @@ function judgePrompt(file, cls, def) {
 }
 
 // args = { batches: [{file, cls}, ...] } ИЛИ компактно { dir, counts: {cls: N} } — из prep_audit.sh
+let A = args
+if (typeof A === "string") { try { A = JSON.parse(A) } catch (e) { log("args не распарсился: " + e) } }
+log("args тип=" + typeof A + " ключи=" + (A && typeof A === "object" ? Object.keys(A).join(",") : "нет"))
 let batches = []
-if (args && args.batches) {
-  batches = args.batches
-} else if (args && args.dir && args.counts) {
-  for (const [cls, n] of Object.entries(args.counts))
+if (A && A.batches) {
+  batches = A.batches
+} else if (A && A.dir && A.counts) {
+  for (const [cls, n] of Object.entries(A.counts))
     for (let i = 0; i < n; i++)
-      batches.push({ file: `${args.dir}/${cls}__${i}.jsonl`, cls })
+      batches.push({ file: `${A.dir}/${cls}__${i}.jsonl`, cls })
 }
 if (!batches.length) { log("нет батчей — прогони prep_audit.sh + передай args {dir,counts}"); return { error: "no batches" } }
 log(`corpus-clean-audit: ${batches.length} батчей, классов ${new Set(batches.map(b => b.cls)).size}`)
