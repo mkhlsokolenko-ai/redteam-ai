@@ -64,18 +64,19 @@ function judgePrompt(file, cls, def) {
 Верни для КАЖДОГО сида {id, v, class_ok, why(<=12 слов)}.`
 }
 
-// args = { batches: [{file, cls}, ...] } ИЛИ компактно { dir, counts: {cls: N} } — из prep_audit.sh
-let A = args
-if (typeof A === "string") { try { A = JSON.parse(A) } catch (e) { log("args не распарсился: " + e) } }
-log("args тип=" + typeof A + " ключи=" + (A && typeof A === "object" ? Object.keys(A).join(",") : "нет"))
+// Хардкод dir+counts (большой args мангается при сериализации в фон-таск → args строкой не парсится).
+// Регенерируется из prep: python -c "import json,collections,os; ..." — тут снимок 21.08 (свип 6235/6235, 3811 keep).
+const DIR = "C:/Users/Михаил Соколенко/Desktop/RedTeam/data/audit/full"
+const COUNTS = { a3_sqli: 10, a5_cmdi: 9, "agent-unbounded-loop-python": 1, b1_missing_rls: 74, b2_idor: 2,
+  b2c_route_no_auth: 9, b3_service_role_client: 12, b5_prompt_injection: 10, b5b_cot_forgery: 10, b7_agent_tools: 10,
+  b8_sandbox_escape: 10, c1_embed_egress: 10, c2_vector_egress: 9, c3_cloud_misconfig: 15, c5_public_share: 10,
+  d2_ssrf: 36, d3_rag_ingest: 13, d4_insecure_output: 4, d5_sysprompt_leak: 10, "langchain-dangerous-exec-python": 1 }
 let batches = []
-if (A && A.batches) {
-  batches = A.batches
-} else if (A && A.dir && A.counts) {
-  for (const [cls, n] of Object.entries(A.counts))
-    for (let i = 0; i < n; i++)
-      batches.push({ file: `${A.dir}/${cls}__${i}.jsonl`, cls })
-}
+let A = args
+if (typeof A === "string") { try { A = JSON.parse(A) } catch (e) { A = null } }
+if (A && A.batches) batches = A.batches
+else if (A && A.dir && A.counts) for (const [cls, n] of Object.entries(A.counts)) for (let i = 0; i < n; i++) batches.push({ file: `${A.dir}/${cls}__${i}.jsonl`, cls })
+else for (const [cls, n] of Object.entries(COUNTS)) for (let i = 0; i < n; i++) batches.push({ file: `${DIR}/${cls}__${i}.jsonl`, cls })
 if (!batches.length) { log("нет батчей — прогони prep_audit.sh + передай args {dir,counts}"); return { error: "no batches" } }
 log(`corpus-clean-audit: ${batches.length} батчей, классов ${new Set(batches.map(b => b.cls)).size}`)
 
