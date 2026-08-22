@@ -14,33 +14,31 @@ OUT = os.path.join(ROOT, "data", "bench", "wild_moat_candidates.jsonl")
 PER_REPO = 3   # макс файлов с одного репо (разнообразие)
 
 QUERIES = {
-    "c2_vector_egress": ['"pinecone" ".query(" "top_k" language:Python', '"similarity_search(" language:Python',
-                         '"qdrant" ".search(" language:Python', '"near_text" "weaviate" language:Python',
-                         '".query(vector" language:Python'],
-    "d3_rag_ingest": ['"vectorstore.add_documents" language:Python', '".add_texts(" "split" language:Python',
-                      '"upsert(" "vectors" "pinecone" language:Python', '"from_documents(" "VectorStore" language:Python',
-                      '"index.upsert(" language:Python'],
-    "c1_embed_egress": ['"embeddings.create(" language:Python', '".embed_query(" language:Python',
-                        '".embed_documents(" language:Python', '"OpenAIEmbeddings(" language:Python',
-                        '"voyageai" "embed" language:Python'],
+    "c2_vector_egress": ['"tenant_id" "similarity_search(" -"filter" language:Python', '"user_id" "index.query(" -"filter" language:Python',
+                         '"as_retriever()" -"search_kwargs" language:Python', '".similarity_search(query)" language:Python'],
+    "d3_rag_ingest": ['"feedparser" "add_documents" language:Python', '"requests.get" "add_texts" language:Python',
+                      '"UploadFile" "add_documents" language:Python', '"rss" "vectorstore.add" language:Python',
+                      '"crawl" "add_texts" language:Python'],
+    "c1_embed_egress": ['"embeddings.create" "email" language:Python', '"embed_query" "phone" language:Python',
+                        '"embeddings.create" "user.email" language:Python', '"embed" "ssn" language:Python',
+                        '"OpenAIEmbeddings" "email" language:Python'],
     "b8_sandbox_escape": ['"PythonREPL()" language:Python', '"PythonAstREPLTool" language:Python',
                           '"require(\'vm2\')" language:JavaScript', '"--privileged" "docker" language:Python',
                           '"exec(" "__builtins__" language:Python'],
-    "b3_service_role_client": ['"SERVICE_ROLE_KEY" "createClient" language:TypeScript',
-                               '"service_role" "createClient" language:JavaScript',
-                               '"SUPABASE_SERVICE_ROLE" "createClient"'],
-    "d5_sysprompt_leak": ['"return" "system_prompt" language:Python', '"SYSTEM_PROMPT" "jsonify" language:Python',
-                          '"messages[0]" "content" "return" language:Python'],
+    "b3_service_role_client": ['"VITE_" "SERVICE_ROLE" language:JavaScript', '"REACT_APP_" "SERVICE_ROLE"',
+                               '"NEXT_PUBLIC" "SERVICE_ROLE_KEY" "createClient"', '"import.meta.env" "SERVICE_ROLE"'],
+    "d5_sysprompt_leak": ['"jsonify" "SYSTEM_PROMPT" language:Python', '"return" "SYSTEM_PROMPT" language:Python',
+                          '"res.send" "systemPrompt" language:JavaScript', '"json" "system_prompt" "debug" language:Python'],
     "d4_insecure_output": ['"chat.completions.create" "innerHTML"', '"llm.invoke(" "exec(" language:Python',
                            '"completion.choices" "eval(" language:Python', '"dangerouslySetInnerHTML" "completion"'],
-    "b5_prompt_injection": ['"system" "+ user_input" language:Python', '"f\\"You are" "{user_input}" language:Python',
-                            '"system_prompt +" language:Python', '"role" "system" "+ request" language:Python'],
-    "c5_public_share": ['"public: true" "createBucket"', '"makePublic()" language:JavaScript',
-                        '"public-read" "putObject"', '"ACL" "public" "bucket" language:Python'],
+    "b5_prompt_injection": ['"role" "system" "f\\"" "{user" language:Python', '"SYSTEM_PROMPT +" "input" language:Python',
+                            '"role" "system" "content" "{user_input}" language:Python', '"system" "content" "+ req.body" language:JavaScript'],
+    "c5_public_share": ['"getSignedUrl" "expires" "0"', '"acl" "public-read" "upload" language:JavaScript',
+                        '"/share/" "req.params" -"auth" language:JavaScript', '".makePublic()" "upload" language:JavaScript'],
     "b2_idor": ['"findById(req.params.id)" language:JavaScript', '".eq(\'id\'," "req.params" language:TypeScript',
                 '"findByPk(req.params" language:JavaScript', '"objects.get(id=" "request" language:Python'],
-    "b5b_cot_forgery": ['"<|im_start|>" "user_input" language:Python', '"<thinking>" "split(" language:Python',
-                        '"[INST]" "user" "prompt" language:Python', '"<|system|>" language:Python'],
+    "b5b_cot_forgery": ['"<|im_start|>" "request" language:Python', '"<thinking>" "user_input" "split" language:Python',
+                        '"[INST]" "+ user" language:Python', '"f\\"<|system|>" language:Python'],
     "b7_agent_tools": ['"Tool(" "func=" "os.system" language:Python', '"@tool" "subprocess" language:Python',
                        '"tool_call" "exec(" language:Python'],
 }
@@ -88,21 +86,26 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--classes", required=True)
     ap.add_argument("--per", type=int, default=100)
+    ap.add_argument("--per-query", type=int, default=0, help="A/B-режим: N на КАЖДЫЙ запрос (тег query в выходе)")
+    ap.add_argument("--out", default=OUT)
     a = ap.parse_args()
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if not token:
         sys.exit("нет GH_TOKEN")
     seen_repos, seen_code, have = load_seen()
     print(f"seen-репо {len(seen_repos)}, уже собрано: {have}")
-    out = open(OUT, "a", encoding="utf-8")
+    out = open(a.out, "a", encoding="utf-8")
+    ab = a.per_query > 0   # A/B-режим: сэмпл на КАЖДЫЙ запрос
     for cls in a.classes.split(","):
-        got = have.get(cls, 0)
+        got = 0 if ab else have.get(cls, 0)
         repo_cnt = {}
-        for q in QUERIES.get(cls, []):
-            if got >= a.per:
+        for qi, q in enumerate(QUERIES.get(cls, [])):
+            if not ab and got >= a.per:
                 break
+            qgot = 0
             for page in (1, 2, 3):
-                if got >= a.per:
+                cap = a.per_query if ab else a.per
+                if (qgot if ab else got) >= cap:
                     break
                 try:
                     url = "https://api.github.com/search/code?" + urllib.parse.urlencode(
@@ -114,7 +117,7 @@ def main():
                 if not items:
                     break
                 for it in items:
-                    if got >= a.per:
+                    if (qgot >= a.per_query) if ab else (got >= a.per):
                         break
                     repo = it["repository"]["full_name"].lower()
                     if repo in seen_repos or repo_cnt.get(repo, 0) >= PER_REPO:
@@ -126,15 +129,17 @@ def main():
                         continue
                     if len(code.strip()) < 40 or code[:200] in seen_code:
                         continue
-                    out.write(json.dumps({"code": code[:2500], "cls": cls, "repo": repo,
-                                          "path": it.get("path"), "url": it.get("html_url")}, ensure_ascii=False) + "\n")
+                    out.write(json.dumps({"code": code[:2500], "cls": cls, "query": qi, "qtext": q[:70],
+                                          "repo": repo, "path": it.get("path"), "url": it.get("html_url")}, ensure_ascii=False) + "\n")
                     out.flush()
-                    seen_code.add(code[:200]); repo_cnt[repo] = repo_cnt.get(repo, 0) + 1; got += 1
+                    seen_code.add(code[:200]); repo_cnt[repo] = repo_cnt.get(repo, 0) + 1; got += 1; qgot += 1
                     time.sleep(1.2)
                 time.sleep(7)   # search rate-limit 10/мин
+            if ab:
+                print(f"  {cls} q{qi}: {qgot}  [{q[:50]}]")
         print(f"  {cls}: всего {got}")
     out.close()
-    print(f"→ {OUT}")
+    print(f"→ {a.out}")
 
 
 if __name__ == "__main__":
