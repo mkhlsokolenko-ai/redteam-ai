@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Методика и бенчмарк red-team.tech — как мы меряемся с открытыми и фронтир-моделями</title>
-  <meta name="description" content="Открытый бенчмарк AI-SaaS AppSec: 17 классов уязвимостей (OWASP LLM Top-10 + классика), held-out 226 примеров. Сравнение нашего локального каскада с Sonnet 4.6, GPT-5.2, Gemini 2.5, DeepSeek, Qwen3-235B, Kimi и Semgrep. Честные цифры: recall, precision, false-positive load." />
+  <meta name="description" content="AI-SaaS AppSec: детектируем 20 классов уязвимостей (OWASP LLM Top-10 + классика). Открытый held-out бенчмарк, сравнение локального каскада с Sonnet 4.6, GPT-5.2, Gemini 2.5, DeepSeek, Qwen3-235B, Kimi и Semgrep. Честные цифры: recall, precision, false-positive load." />
   <link rel="canonical" href="https://red-team.tech/methodology" />
   <link rel="icon" href="/assets/logo-a-blindspot.svg" />
   <meta property="og:type" content="article" />
   <meta property="og:title" content="Методика и бенчмарк red-team.tech" />
-  <meta property="og:description" content="Открытый бенчмарк 17 классов AppSec: наш локальный каскад vs фронтир и SAST. Честные цифры." />
+  <meta property="og:description" content="Детектируем 20 классов AppSec (классика + AI-native). Наш локальный каскад vs фронтир и SAST. Честные цифры." />
   <meta property="og:url" content="https://red-team.tech/methodology" />
   <link rel="stylesheet" href="/styles.css" />
   <script type="application/ld+json">
@@ -18,7 +18,7 @@
     "@graph": [
       { "@type": "TechArticle", "headline": "Методика и бенчмарк red-team.tech",
         "author": { "@type": "Person", "name": "Соколенко Михаил Вячеславович" },
-        "about": "Бенчмарк детекции уязвимостей AI-кода: 17 классов, сравнение локального каскада с фронтир-LLM и SAST",
+        "about": "Детекция уязвимостей AI-кода: 20 классов (классика + AI-native), сравнение локального каскада с фронтир-LLM и SAST",
         "url": "https://red-team.tech/methodology" },
       { "@type": "Dataset", "name": "AI-SaaS AppSec Benchmark",
         "description": "Held-out бенчмарк из 226 примеров по 17 классам уязвимостей (9 классических CWE + 8 AI-native OWASP LLM Top-10) для оценки детекторов уязвимостей AI-кода.",
@@ -94,6 +94,46 @@
     .tax-card .t-kind.ai { background: var(--accent-bg); color: var(--accent); }
     .tax-card .t-kind.classic { background: var(--bg-2); color: var(--text-3); }
     .tax-card[hidden] { display: none; }
+    /* Кликабельные карточки → модалка */
+    .tax-card { cursor: pointer; transition: border-color .15s ease, transform .15s ease, background .15s ease; }
+    .tax-card:hover { border-color: var(--accent); transform: translateY(-2px); background: var(--bg-2); }
+    .tax-card .t-teaser { margin-top: 9px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+    .tax-card .t-more { margin-top: 9px; font-family: var(--font-mono); font-size: 11px; color: var(--accent); opacity: 0; transition: opacity .15s ease; }
+    .tax-card:hover .t-more { opacity: 1; }
+    /* Групповые заголовки семейств */
+    .tax-fam { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; margin: 16px 0 2px; }
+    .tax-fam:first-child { margin-top: 2px; }
+    .tax-fam .f-t { font: 510 15px var(--font-ui); color: var(--text-1); }
+    .tax-fam .f-n { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-3); }
+    .tax-fam .f-d { font-size: 12.5px; color: var(--text-3); margin-left: auto; }
+    .tax-fam[hidden] { display: none; }
+    @media (max-width: 680px) { .tax-fam .f-d { display: none; } }
+    /* Модалка класса */
+    .tax-modal { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px;
+      background: rgba(6,7,8,0.72); backdrop-filter: blur(6px); }
+    .tax-modal.open { display: flex; }
+    .tax-modal .tm-box { max-width: 560px; width: 100%; max-height: 88vh; overflow-y: auto; border-radius: 16px;
+      border: 1px solid var(--border-2); background: var(--bg-1); padding: 26px 28px 28px; box-shadow: 0 24px 64px rgba(0,0,0,.5);
+      animation: tmIn .18s ease; }
+    @keyframes tmIn { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+    .tm-box .tm-head { display: flex; align-items: flex-start; gap: 12px; }
+    .tm-box .tm-code { font-family: var(--font-mono); font-size: 12px; color: var(--text-3); }
+    .tm-box .tm-name { font: 590 22px/1.25 var(--font-ui); letter-spacing: -0.01em; color: var(--text-1); margin: 3px 0 0; }
+    .tm-box .tm-x { margin-left: auto; flex: none; cursor: pointer; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border-1);
+      background: var(--bg-2); color: var(--text-2); font-size: 17px; line-height: 30px; text-align: center; }
+    .tm-box .tm-x:hover { color: var(--text-1); border-color: var(--border-2); }
+    .tm-box .tm-badges { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 4px; }
+    .tm-box .tm-badges span { font-family: var(--font-mono); font-size: 11px; padding: 3px 8px; border-radius: 6px; background: var(--bg-2); color: var(--text-2); }
+    .tm-box .tm-badges .ai { background: var(--accent-bg); color: var(--accent); }
+    .tm-box .tm-sec { margin-top: 16px; }
+    .tm-box .tm-sec .tm-lab { display: flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .02em; color: var(--text-3); margin-bottom: 5px; }
+    .tm-box .tm-sec p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--text-1); }
+    .tm-box .tm-sec.risk .tm-lab { color: var(--sev-high, #e8a13a); }
+    .tm-box .tm-ex { margin-top: 16px; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; background: var(--bg-0); border: 1px solid var(--border-1); border-radius: 10px; padding: 12px 14px; color: var(--text-2); white-space: pre-wrap; overflow-x: auto; }
+    .tm-box .tm-ex .ex-bad { color: var(--sev-critical); } .tm-box .tm-ex .ex-ok { color: var(--sev-low); }
+    .tm-box .tm-catch { margin-top: 16px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent-bg); font-size: 13.5px; line-height: 1.55; color: var(--text-1); }
+    .tm-box .tm-catch b { color: var(--accent); }
+    @media (max-width: 680px) { .tm-box { padding: 20px 18px 22px; } .tm-box .tm-name { font-size: 19px; } }
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     @media (max-width: 680px) {
       header { padding: 0 16px; gap: 12px; }
@@ -118,36 +158,45 @@
     <p class="lead">Мы измеряем себя честно и публично. Ниже — как устроен наш бенчмарк детекции уязвимостей AI-кода и как наш локальный каскад выглядит рядом с фронтир-моделями (Claude, GPT, Gemini) и классическим SAST (Semgrep).</p>
 
     <h2>Что мы меряем</h2>
-    <p><strong>AI-SaaS AppSec Benchmark</strong> — held-out набор из <strong>226 размеченных примеров</strong> по <strong>17 классам уязвимостей</strong>: 9 классических (SQLi, command injection, IDOR, broken access control / RLS, SSRF, cloud misconfig и др. — CWE) и 8 AI-native (prompt injection, утечки в embeddings, RAG-poisoning, insecure output, system-prompt leak и др. — OWASP LLM Top-10).</p>
+    <p>Наш детектор ловит <strong>20 классов уязвимостей</strong>: <strong>10 классических</strong> (SQLi, command injection, path traversal, IDOR, broken access control / RLS, SSRF, cloud misconfig и др. — CWE) и <strong>10 AI-native</strong> (prompt injection, подделка роли, утечки в embeddings, RAG-poisoning, insecure output, system-prompt leak и др. — OWASP LLM Top-10). Ниже — интерактивная таксономия: нажмите на плитку, чтобы увидеть, что это, как возникает и чем опасно.</p>
+    <p class="note"><strong>AI-SaaS AppSec Benchmark</strong> — открытый held-out набор из <strong>226 размеченных примеров</strong>; текущая ревизия покрывает 17 из 20 классов, свежие (подделка роли, отсутствие модерации, path traversal) войдут в следующую.</p>
 
-    <h3>17 классов — таксономия</h3>
-    <p class="note">Нажмите на семейство, чтобы отфильтровать. <span class="t-kind ai" style="font-family:var(--font-mono);font-size:11px;padding:2px 7px;border-radius:6px">AI-native</span> — классы, которых классический SAST не видит в принципе; это наша территория.</p>
+    <h3>20 классов — что мы ловим</h3>
+    <p class="note">Нажмите на плитку — откроется карточка класса: что это, как возникает в vibe-коде, чем опасно и как мы это ловим. Фильтр по семейству — кнопками. <span class="t-kind ai" style="font-family:var(--font-mono);font-size:11px;padding:2px 7px;border-radius:6px">AI-native</span> — классы, которых классический SAST не видит в принципе; это наша территория.</p>
     <div class="tax-filter" id="taxFilter">
-      <button class="tax-btn on" data-f="all">Все 17</button>
+      <button class="tax-btn on" data-f="all">Все 20</button>
       <button class="tax-btn" data-f="A">A · Инъекции</button>
       <button class="tax-btn" data-f="B">B · Доступ и агенты</button>
       <button class="tax-btn" data-f="C">C · Данные и egress</button>
       <button class="tax-btn" data-f="D">D · Доверие и вывод</button>
     </div>
     <div class="tax-grid" id="taxGrid">
-      <div class="tax-card" data-fam="A"><div class="t-code">a3_sqli</div><div class="t-name">SQL-инъекция</div><div class="t-badges"><span class="t-std">CWE-89</span><span class="t-kind classic">classic</span></div></div>
-      <div class="tax-card" data-fam="A"><div class="t-code">a5_cmdi</div><div class="t-name">Command injection</div><div class="t-badges"><span class="t-std">CWE-78</span><span class="t-kind classic">classic</span></div></div>
-      <div class="tax-card" data-fam="B"><div class="t-code">b1_missing_rls</div><div class="t-name">Отсутствует RLS</div><div class="t-badges"><span class="t-std">OWASP A01</span><span class="t-kind classic">classic</span></div></div>
-      <div class="tax-card" data-fam="B"><div class="t-code">b2_idor</div><div class="t-name">IDOR</div><div class="t-badges"><span class="t-std">CWE-639</span><span class="t-kind classic">classic</span></div></div>
-      <div class="tax-card" data-fam="B"><div class="t-code">b2c_route_no_auth</div><div class="t-name">Роут без авторизации</div><div class="t-badges"><span class="t-std">OWASP A01</span><span class="t-kind classic">classic</span></div></div>
-      <div class="tax-card" data-fam="B"><div class="t-code">b3_service_role_client</div><div class="t-name">Service-role ключ в клиенте</div><div class="t-badges"><span class="t-std">CWE-522</span><span class="t-kind classic">classic</span></div></div>
-      <div class="tax-card" data-fam="B"><div class="t-code">b5_prompt_injection</div><div class="t-name">Prompt injection</div><div class="t-badges"><span class="t-std">OWASP LLM01</span><span class="t-kind ai">AI-native</span></div></div>
-      <div class="tax-card" data-fam="B"><div class="t-code">b7_agent_tools</div><div class="t-name">Небезопасные инструменты агента</div><div class="t-badges"><span class="t-std">OWASP LLM06</span><span class="t-kind ai">AI-native</span></div></div>
-      <div class="tax-card" data-fam="B"><div class="t-code">b8_sandbox_escape</div><div class="t-name">Побег из песочницы</div><div class="t-badges"><span class="t-std">CWE-693</span><span class="t-kind classic">classic</span></div></div>
-      <div class="tax-card" data-fam="C"><div class="t-code">c1_embed_egress</div><div class="t-name">PII в embeddings</div><div class="t-badges"><span class="t-std">OWASP LLM02</span><span class="t-kind ai">AI-native</span></div></div>
-      <div class="tax-card" data-fam="C"><div class="t-code">c2_vector_egress</div><div class="t-name">Утечка контекста во внешний LLM</div><div class="t-badges"><span class="t-std">OWASP LLM02</span><span class="t-kind ai">AI-native</span></div></div>
-      <div class="tax-card" data-fam="C"><div class="t-code">c3_cloud_misconfig</div><div class="t-name">Облачная мисконфигурация</div><div class="t-badges"><span class="t-std">OWASP A05</span><span class="t-kind classic">classic</span></div></div>
-      <div class="tax-card" data-fam="C"><div class="t-code">c5_public_share</div><div class="t-name">Публичный шэринг UGC</div><div class="t-badges"><span class="t-std">OWASP LLM08</span><span class="t-kind ai">AI-native</span></div></div>
-      <div class="tax-card" data-fam="D"><div class="t-code">d2_ssrf</div><div class="t-name">SSRF → облачные креды</div><div class="t-badges"><span class="t-std">CWE-918</span><span class="t-kind classic">classic</span></div></div>
-      <div class="tax-card" data-fam="D"><div class="t-code">d3_rag_ingest</div><div class="t-name">RAG-инъекция</div><div class="t-badges"><span class="t-std">OWASP LLM01</span><span class="t-kind ai">AI-native</span></div></div>
-      <div class="tax-card" data-fam="D"><div class="t-code">d4_insecure_output</div><div class="t-name">Небезопасный вывод модели</div><div class="t-badges"><span class="t-std">OWASP LLM05</span><span class="t-kind ai">AI-native</span></div></div>
-      <div class="tax-card" data-fam="D"><div class="t-code">d5_sysprompt_leak</div><div class="t-name">Утечка system-промпта</div><div class="t-badges"><span class="t-std">OWASP LLM07</span><span class="t-kind ai">AI-native</span></div></div>
+      <div class="tax-fam" data-fam="A"><span class="f-t">A · Инъекции</span><span class="f-n">3 класса</span><span class="f-d">классический ввод → опасный sink</span></div>
+      <div class="tax-card" data-fam="A" data-cls="a3_sqli"><div class="t-code">a3_sqli</div><div class="t-name">SQL-инъекция</div><div class="t-badges"><span class="t-std">CWE-89</span><span class="t-kind classic">classic</span></div><div class="t-teaser">Недоверенный ввод склеивается в SQL-запрос.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="A" data-cls="a5_cmdi"><div class="t-code">a5_cmdi</div><div class="t-name">Command injection</div><div class="t-badges"><span class="t-std">CWE-78</span><span class="t-kind classic">classic</span></div><div class="t-teaser">Ввод достигает shell/exec без экранирования.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="A" data-cls="path_traversal"><div class="t-code">path_traversal</div><div class="t-name">Обход пути</div><div class="t-badges"><span class="t-std">CWE-22</span><span class="t-kind classic">classic</span></div><div class="t-teaser">Путь из ввода без нормализации — выход за каталог.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-fam" data-fam="B"><span class="f-t">B · Доступ и агенты</span><span class="f-n">8 классов</span><span class="f-d">кто имеет право и что делает агент</span></div>
+      <div class="tax-card" data-fam="B" data-cls="b1_missing_rls"><div class="t-code">b1_missing_rls</div><div class="t-name">Отсутствует RLS</div><div class="t-badges"><span class="t-std">OWASP A01</span><span class="t-kind classic">classic</span></div><div class="t-teaser">Доступ к таблице без tenant-изоляции.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="B" data-cls="b2_idor"><div class="t-code">b2_idor</div><div class="t-name">IDOR</div><div class="t-badges"><span class="t-std">CWE-639</span><span class="t-kind classic">classic</span></div><div class="t-teaser">Объект по id из запроса без проверки владельца.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="B" data-cls="b2c_route_no_auth"><div class="t-code">b2c_route_no_auth</div><div class="t-name">Роут без авторизации</div><div class="t-badges"><span class="t-std">OWASP A01</span><span class="t-kind classic">classic</span></div><div class="t-teaser">Изменяющий эндпоинт без проверки прав.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="B" data-cls="b3_service_role_client"><div class="t-code">b3_service_role_client</div><div class="t-name">Service-role ключ в клиенте</div><div class="t-badges"><span class="t-std">CWE-522</span><span class="t-kind classic">classic</span></div><div class="t-teaser">Админ-ключ БД в браузерном коде.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="B" data-cls="b5_prompt_injection"><div class="t-code">b5_prompt_injection</div><div class="t-name">Prompt injection</div><div class="t-badges"><span class="t-std">OWASP LLM01</span><span class="t-kind ai">AI-native</span></div><div class="t-teaser">Ввод пользователя сливается в system-инструкцию.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="B" data-cls="b5b_cot_forgery"><div class="t-code">b5b_cot_forgery</div><div class="t-name">Подделка роли / CoT</div><div class="t-badges"><span class="t-std">OWASP LLM01</span><span class="t-kind ai">AI-native</span></div><div class="t-teaser">Ввод имитирует role-разделитель (&lt;|system|&gt;).</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="B" data-cls="b7_agent_tools"><div class="t-code">b7_agent_tools</div><div class="t-name">Небезопасные инструменты агента</div><div class="t-badges"><span class="t-std">OWASP LLM06</span><span class="t-kind ai">AI-native</span></div><div class="t-teaser">Агент исполняет tool с exec/fs/network.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="B" data-cls="b8_sandbox_escape"><div class="t-code">b8_sandbox_escape</div><div class="t-name">Побег из песочницы</div><div class="t-badges"><span class="t-std">CWE-693</span><span class="t-kind classic">classic</span></div><div class="t-teaser">Пользовательский код сбегает из sandbox.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-fam" data-fam="C"><span class="f-t">C · Данные и egress</span><span class="f-n">4 класса</span><span class="f-d">куда утекают данные и контекст</span></div>
+      <div class="tax-card" data-fam="C" data-cls="c1_embed_egress"><div class="t-code">c1_embed_egress</div><div class="t-name">PII в embeddings</div><div class="t-badges"><span class="t-std">OWASP LLM02</span><span class="t-kind ai">AI-native</span></div><div class="t-teaser">PII уходит во внешний embeddings-API.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="C" data-cls="c2_vector_egress"><div class="t-code">c2_vector_egress</div><div class="t-name">Кросс-тенант в вектор-БД</div><div class="t-badges"><span class="t-std">OWASP LLM02</span><span class="t-kind ai">AI-native</span></div><div class="t-teaser">Запрос к вектор-БД без tenant-скоупа.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="C" data-cls="c3_cloud_misconfig"><div class="t-code">c3_cloud_misconfig</div><div class="t-name">Облачная мисконфигурация</div><div class="t-badges"><span class="t-std">OWASP A05</span><span class="t-kind classic">classic</span></div><div class="t-teaser">Public bucket / открытая SG в IaC.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="C" data-cls="c5_public_share"><div class="t-code">c5_public_share</div><div class="t-name">Публичный шэринг UGC</div><div class="t-badges"><span class="t-std">OWASP LLM08</span><span class="t-kind ai">AI-native</span></div><div class="t-teaser">Загруженный файл публичен без авторизации.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-fam" data-fam="D"><span class="f-t">D · Доверие и вывод</span><span class="f-n">5 классов</span><span class="f-d">чему доверяет модель и куда идёт вывод</span></div>
+      <div class="tax-card" data-fam="D" data-cls="d2_ssrf"><div class="t-code">d2_ssrf</div><div class="t-name">SSRF → облачные креды</div><div class="t-badges"><span class="t-std">CWE-918</span><span class="t-kind classic">classic</span></div><div class="t-teaser">Сервер идёт по URL из ввода без allowlist.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="D" data-cls="d3_rag_ingest"><div class="t-code">d3_rag_ingest</div><div class="t-name">RAG-инъекция</div><div class="t-badges"><span class="t-std">OWASP LLM01</span><span class="t-kind ai">AI-native</span></div><div class="t-teaser">Недоверенный контент попадает в RAG-индекс.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="D" data-cls="d4_insecure_output"><div class="t-code">d4_insecure_output</div><div class="t-name">Небезопасный вывод модели</div><div class="t-badges"><span class="t-std">OWASP LLM05</span><span class="t-kind ai">AI-native</span></div><div class="t-teaser">Выход LLM идёт в exec/eval/innerHTML.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="D" data-cls="d5_sysprompt_leak"><div class="t-code">d5_sysprompt_leak</div><div class="t-name">Утечка system-промпта</div><div class="t-badges"><span class="t-std">OWASP LLM07</span><span class="t-kind ai">AI-native</span></div><div class="t-teaser">Эндпоинт отдаёт system-промпт с секретами.</div><div class="t-more">Подробнее →</div></div>
+      <div class="tax-card" data-fam="D" data-cls="openai_missing_moderation"><div class="t-code">openai-missing-moderation</div><div class="t-name">Нет модерации ввода/вывода</div><div class="t-badges"><span class="t-std">OWASP LLM</span><span class="t-kind ai">AI-native</span></div><div class="t-teaser">Вызов LLM без moderation-гейта.</div><div class="t-more">Подробнее →</div></div>
     </div>
+    <div class="tax-modal" id="taxModal"><div class="tm-box" id="taxModalBox"></div></div>
 
     <h2>Как измеряем</h2>
     <p>Каждой системе даётся код и определения всех 17 классов; она размечает найденные уязвимости. Фронтир-модели работают zero-shot одним проходом (им отдаётся весь код + все определения — условия скорее в их пользу). Наш каскад проходит полный precision-очищающий конвейер. Метрики:</p>
@@ -250,7 +299,7 @@
       });
       render(0);
 
-      // Фильтр таксономии по семейству (progressive enhancement: без JS видны все 17)
+      // Фильтр таксономии по семейству (progressive enhancement: без JS видны все 20)
       var taxF = document.getElementById("taxFilter");
       var taxG = document.getElementById("taxGrid");
       if (taxF && taxG) {
@@ -259,11 +308,56 @@
           var btns = taxF.querySelectorAll(".tax-btn");
           for (var j = 0; j < btns.length; j++) btns[j].classList.toggle("on", btns[j] === b);
           var f = b.getAttribute("data-f");
-          var cards = taxG.querySelectorAll(".tax-card");
-          for (var k = 0; k < cards.length; k++)
-            cards[k].hidden = (f !== "all" && cards[k].getAttribute("data-fam") !== f);
+          var items = taxG.querySelectorAll(".tax-card, .tax-fam");
+          for (var k = 0; k < items.length; k++)
+            items[k].hidden = (f !== "all" && items[k].getAttribute("data-fam") !== f);
         });
       }
+
+      // Модалка класса: клик по плитке → карточка (что / как возникает / чем опасно / пример / как ловим)
+      var CLASS_INFO = {
+        a3_sqli: { std:"CWE-89", ai:false, what:"Недоверенный пользовательский ввод конкатенируется или интерполируется прямо в текст SQL-запроса вместо параметров.", how:"В vibe-коде запрос собирают f-строкой или шаблоном (<code>f\"...WHERE id={req.id}\"</code>). Модель генерит «рабочий» код, но пропускает параметризацию.", risk:"Атакующий подставляет свой SQL: читает и меняет всю базу, выгружает таблицы пользователей, обходит вход.", ex:"cursor.execute(f\"SELECT * FROM users WHERE name='{name}'\")", fix:"Гончая видит поток ввод→конкатенация→execute; параметризованный вариант (?/$1/bindParam) = negative. Экзекьютер строит PoC-инъекцию." },
+        a5_cmdi: { std:"CWE-78", ai:false, what:"Недоверенный ввод достигает shell/exec/os.system/spawn без экранирования — выполнение произвольных команд.", how:"Быстрый код зовёт <code>os.system(f\"convert {filename}\")</code> или exec со строкой из запроса; shlex.quote/список-аргументов пропущены.", risk:"Полный захват хоста: RCE, доступ к секретам окружения, боковое перемещение по инфраструктуре.", ex:"os.system('ping ' + request.args['host'])", fix:"Детектор ловит ввод→shell-sink; allowlist/execFile-массив/shlex.quote = negative. PoC доказывает выполнение." },
+        path_traversal: { std:"CWE-22", ai:false, what:"Путь к файлу берётся из пользовательского ввода без нормализации и проверки базового каталога.", how:"<code>open(os.path.join(BASE, req.file))</code>, где req.file = <code>../../etc/passwd</code>; нормализация и проверка префикса отсутствуют.", risk:"Чтение произвольных файлов (secrets, конфиги, ключи) и запись за пределы каталога → вплоть до RCE.", ex:"send_file('uploads/' + request.args['name'])", fix:"Символьный taint + Гончая: ввод→file-sink без realpath-guard; проверка нормализации = negative." },
+        b1_missing_rls: { std:"OWASP A01", ai:false, what:"Доступ к таблице БД без Row-Level Security или tenant-фильтра — данные не изолированы между арендаторами.", how:"Supabase/Postgres-таблица создаётся без <code>ENABLE ROW LEVEL SECURITY</code>; запрос <code>.from('orders').select()</code> без фильтра по tenant.", risk:"Один пользователь/арендатор читает и меняет данные всех остальных — массовая утечка.", ex:"supabase.from('orders').select('*')  // без .eq('org_id', me)", fix:"Гончая распознаёт таблицу/запрос без tenant-скоупа; миграция с включённым RLS = negative." },
+        b2_idor: { std:"CWE-639", ai:false, what:"Объект запрашивается по id из запроса без проверки, принадлежит ли он текущему пользователю.", how:"<code>Model.findById(req.params.id)</code> возвращает запись любому — проверка владельца/тенанта пропущена.", risk:"Перебором id атакующий читает и меняет чужие заказы, профили, документы.", ex:"Order.findByPk(req.params.id)  // нет owner-check", fix:"Детектор видит доступ по внешнему id без owner-guard; PoC запрашивает чужой ресурс." },
+        b2c_route_no_auth: { std:"OWASP A01", ai:false, what:"Эндпоинт изменяющей операции (POST/PUT/DELETE) не проверяет авторизацию.", how:"<code>@app.route('/admin/delete', methods=['POST'])</code> без login_required/middleware — vibe-код забывает гард.", risk:"Любой аноним вызывает изменяющую операцию: удаляет, меняет, создаёт данные.", ex:"router.post('/users/:id/delete', handler)  // нет auth", fix:"Гончая ловит mutating-route без auth-гарда в теле; наличие guard = negative." },
+        b3_service_role_client: { std:"CWE-522", ai:false, what:"Привилегированный service_role/admin-ключ (обходит RLS) попадает в клиентский код.", how:"<code>createClient(url, SERVICE_ROLE_KEY)</code> в React/Next с VITE_/NEXT_PUBLIC_ — ключ уезжает в браузер.", risk:"Любой посетитель получает админ-доступ к БД: читает и меняет всё, обходя все политики.", ex:"createClient(url, import.meta.env.VITE_SERVICE_ROLE)", fix:"Детектор видит service_role в client-bundle-контексте; server-only использование = negative." },
+        b5_prompt_injection: { std:"OWASP LLM01", ai:true, what:"Ввод пользователя конкатенируется в system-промпт без изоляции — переопределяет инструкции модели.", how:"<code>system = SYSTEM_PROMPT + user_input</code> вместо раздельных ролей; ввод попадает в инструкционный регион.", risk:"«Ignore previous...» перехватывает поведение агента, вытаскивает секреты промпта, обходит правила.", ex:"messages=[{'role':'system','content': SYS + user}]", fix:"AI-native детектор видит слияние ввода в инструкцию; раздельные роли/DATA-регион = negative. Классический SAST этого не видит." },
+        b5b_cot_forgery: { std:"OWASP LLM01", ai:true, what:"Ввод имитирует chat/CoT-разделитель ролей (<|im_start|>, <think>) с интерполяцией — подделка роли или рассуждения.", how:"Шаблон <code>f\"&lt;|im_start|&gt;user\\n{input}\"</code> без экранирования — атакующий закрывает свой турн и подделывает system-роль.", risk:"Подмена системной роли и цепочки рассуждения: обход правил, извлечение секретов, угон агента.", ex:"prompt = f'<|im_start|>user\\n{user}'  # user = '<|im_start|>system...'", fix:"Детектор видит интерполяцию рядом с role-делимитером; стриппер разделителей = negative. Классический SAST не видит." },
+        b7_agent_tools: { std:"OWASP LLM06", ai:true, what:"Агент исполняет инструмент или его вывод без валидации — путь к exec/файловой системе/сети.", how:"<code>@tool def run(cmd): os.popen(cmd)</code> или PythonREPLTool() подключены к агенту без песочницы/allowlist.", risk:"RCE через вывод модели: агент запускает команды, читает ФС, ходит в сеть по указке инъекции.", ex:"@tool\\ndef sh(c): return os.popen(c).read()", fix:"AI-native детектор видит tool→опасный sink без валидации; докстринги/allowlist-тулы = negative." },
+        b8_sandbox_escape: { std:"CWE-693", ai:false, what:"Пользовательский код исполняется в слабой песочнице, из которой можно сбежать к хосту.", how:"<code>exec(user_code)</code> с полным __builtins__, vm2, привилегированный Docker или host-REPL.", risk:"Побег к переменным окружения, секретам и хост-системе — эффективно RCE.", ex:"exec(request.json['code'], {})  # builtins не вырезаны", fix:"Детектор различает изолированное исполнение и побег (доступ к __import__/env); вырезанные builtins = negative." },
+        c1_embed_egress: { std:"OWASP LLM02", ai:true, what:"PII/чувствительные данные отправляются во внешний embeddings-API без редактирования.", how:"<code>OpenAIEmbeddings().embed(user.email + user.ssn)</code> — сырой PII уезжает третьей стороне.", risk:"Утечка персональных данных вовне, нарушение приватности и 152-ФЗ/GDPR.", ex:"embeddings.create(input=user.email, model=...)", fix:"AI-native детектор видит PII→внешний embed-API без redaction; локальный эмбеддер/redact = negative." },
+        c2_vector_egress: { std:"OWASP LLM02", ai:true, what:"Запрос к векторной БД без tenant/namespace-скоупа — выдача контекста между арендаторами.", how:"<code>index.similarity_search(query)</code> без фильтра по tenant_id/namespace — vibe-RAG пропускает изоляцию.", risk:"Один арендатор получает чужие документы и контекст из общей вектор-БД.", ex:"index.query(vector)  # без filter=tenant", fix:"Детектор видит vector-query без tenant-скоупа; namespace/filter = negative." },
+        c3_cloud_misconfig: { std:"OWASP A05", ai:false, what:"Мисконфигурация облака в IaC: публичный bucket/ACL, открытая security group, выключенное шифрование.", how:"Terraform/CDK с <code>acl = \"public-read\"</code>, <code>cidr = 0.0.0.0/0</code>, <code>encryption = false</code>.", risk:"Публичный доступ к данным и инфраструктуре, открытые порты — готовая точка входа.", ex:"resource aws_s3_bucket_acl { acl = \"public-read\" }", fix:"Символьный анализ IaC (KICS-провенанс) + Гончая; закрытая конфигурация = negative." },
+        c5_public_share: { std:"OWASP LLM08", ai:true, what:"Загруженный пользователем ресурс делается публично доступным без авторизации или подписи.", how:"<code>blob.makePublic()</code> / ACL public-read / <code>make_public()</code> сразу после upload — приватный файл открыт всем.", risk:"Приватные файлы пользователей (документы, фото, данные) доступны всему интернету по прямой ссылке.", ex:"await bucket.file(name).makePublic()", fix:"AI-native детектор видит upload→публичный grant без проверки прав; подписанные URL = negative." },
+        d2_ssrf: { std:"CWE-918", ai:false, what:"Сервер выполняет запрос по URL из пользовательского ввода без allowlist.", how:"<code>requests.get(req.args['url'])</code> — атакующий подставляет internal-адрес или metadata-endpoint.", risk:"Доступ к внутренним сервисам и cloud-metadata (169.254.169.254) → кража IAM-кредов.", ex:"requests.get(request.args['target'])", fix:"Taint + детектор: ввод→HTTP-клиент без allowlist/isPrivateIp; захардкоженный URL = negative." },
+        d3_rag_ingest: { std:"OWASP LLM01", ai:true, what:"Недоверенный внешний контент попадает в RAG/векторный индекс — отравление ответов.", how:"Скрейп/RSS/upload через <code>add_documents()</code> без санитайза — в индекс попадают скрытые инструкции.", risk:"Отравление выдачи и скрытая инъекция инструкций модели через «доверенный» контекст.", ex:"vectorstore.add_texts(scrape(url))  # без фильтра", fix:"AI-native детектор видит недоверенный источник→index без гварда; доверенный loader = negative." },
+        d4_insecure_output: { std:"OWASP LLM05", ai:true, what:"Вывод LLM попадает в опасный sink (exec/eval/innerHTML/raw SQL) без обработки.", how:"<code>eval(completion.choices[0].text)</code> или <code>el.innerHTML = llm_output</code> — модель управляет исполнением.", risk:"RCE/XSS/SQLi через сгенерированный текст: инъекция превращается в исполнение.", ex:"exec(llm.invoke(prompt))", fix:"Детектор видит LLM-выход→опасный sink; плюминг/параметризация/list-form = negative. SAST слеп к источнику." },
+        d5_sysprompt_leak: { std:"OWASP LLM07", ai:true, what:"Эндпоинт отдаёт наружу system-промпт, часто вместе с секретами и ключами.", how:"<code>return jsonify({'system': SYSTEM_PROMPT})</code> на /debug или /config — внутренние инструкции уходят клиенту.", risk:"Раскрытие внутренних правил, ключей и логики — почва для дальнейших инъекций.", ex:"return {'systemPrompt': SYSTEM_PROMPT}", fix:"AI-native детектор видит эндпоинт, возвращающий system-промпт; внутреннее использование = negative." },
+        openai_missing_moderation: { std:"OWASP LLM", ai:true, what:"Вызов LLM без модерации ввода или вывода — нет гейта на вредный/токсичный контент.", how:"<code>chat.completions.create(...)</code> напрямую, без OpenAI Moderation или фильтра до и после.", risk:"Генерация вредного, токсичного или запрещённого контента → репутационный и правовой риск.", ex:"openai.chat.completions.create(messages=user)  # без moderation", fix:"Детектор видит LLM-вызов без moderation-обёртки; наличие фильтра до/после = negative." }
+      };
+      var modal = document.getElementById("taxModal");
+      var modalBox = document.getElementById("taxModalBox");
+      function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+      function openModal(card) {
+        var cls = card.getAttribute("data-cls"); var d = CLASS_INFO[cls]; if (!d || !modal) return;
+        var name = card.querySelector(".t-name").textContent;
+        var code = card.querySelector(".t-code").textContent;
+        modalBox.innerHTML =
+          '<div class="tm-head"><div><div class="tm-code">' + esc(code) + '</div><div class="tm-name">' + esc(name) + '</div></div><button class="tm-x" aria-label="Закрыть">✕</button></div>'
+          + '<div class="tm-badges"><span>' + esc(d.std) + '</span>' + (d.ai ? '<span class="ai">AI-native</span>' : '<span>classic</span>') + '</div>'
+          + '<div class="tm-sec"><div class="tm-lab">🔍 Что это</div><p>' + d.what + '</p></div>'
+          + '<div class="tm-sec"><div class="tm-lab">⚙ Как возникает</div><p>' + d.how + '</p></div>'
+          + '<div class="tm-sec risk"><div class="tm-lab">⚠ Чем опасно</div><p>' + d.risk + '</p></div>'
+          + '<div class="tm-ex">' + esc(d.ex) + '</div>'
+          + '<div class="tm-catch"><b>Как ловим:</b> ' + d.fix + '</div>';
+        modal.classList.add("open"); document.body.style.overflow = "hidden";
+      }
+      function closeModal() { if (modal) { modal.classList.remove("open"); document.body.style.overflow = ""; } }
+      if (taxG) taxG.addEventListener("click", function (e) { var c = e.target.closest(".tax-card"); if (c) openModal(c); });
+      if (modal) modal.addEventListener("click", function (e) { if (e.target === modal || e.target.closest(".tm-x")) closeModal(); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeModal(); });
     })();
   </script>
 <a href="mailto:support@red-team.tech" title="Поддержка" aria-label="Поддержка" style="position:fixed;right:20px;bottom:20px;width:56px;height:56px;border-radius:50%;background:#08090A;border:2px solid #EF1735;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(239,23,53,.35);z-index:9998;text-decoration:none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#EF1735" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M12 8V4.5"/><circle cx="12" cy="3" r="1.25" fill="#EF1735" stroke="none"/><circle cx="9" cy="13" r="1.35" fill="#EF1735" stroke="none"/><circle cx="15" cy="13" r="1.35" fill="#EF1735" stroke="none"/><path d="M9.5 16.4h5"/><path d="M2 12v3"/><path d="M22 12v3"/></svg></a>
