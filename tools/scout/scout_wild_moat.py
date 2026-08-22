@@ -41,6 +41,13 @@ QUERIES = {
                         '"[INST]" "+ user" language:Python', '"f\\"<|system|>" language:Python'],
     "b7_agent_tools": ['"Tool(" "func=" "os.system" language:Python', '"@tool" "subprocess" language:Python',
                        '"tool_call" "exec(" language:Python'],
+    "b1_missing_rls": ['"CREATE TABLE" "REFERENCES" "user_id" language:PLpgSQL', '"createClient" ".from(" "SUPABASE" language:TypeScript',
+                       '"CREATE TABLE" "public." "auth.users" language:SQL', '"supabase.from(" ".select(" language:JavaScript',
+                       '"prisma.$queryRawUnsafe" language:TypeScript'],
+    "b2c_route_no_auth": ['"@app.route" "methods=[\'POST\']" -"login_required" -"current_user" language:Python',
+                          '"router.post(" -"auth" -"authenticate" -"middleware" language:JavaScript',
+                          '"@router.post" -"Depends" language:Python', '"app.delete(" -"auth" -"requireAuth" language:JavaScript',
+                          '"router.put(" -"authorize" -"isAuthenticated" language:JavaScript'],
 }
 
 
