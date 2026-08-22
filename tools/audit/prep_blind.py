@@ -7,7 +7,7 @@
 import json, sys, os, re, hashlib, glob, collections
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CAND = os.path.join(ROOT, "data", "bench", "wild_moat_candidates.jsonl")
+CAND = os.environ.get("CAND_FILE") or os.path.join(ROOT, "data", "bench", "wild_moat_candidates.jsonl")
 OUT_DIR = os.path.join(ROOT, "data", "audit", "blindzones")
 IDMAP = os.path.join(ROOT, "data", "audit", "blindzones_idmap.json")
 BATCH = 15

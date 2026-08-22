@@ -27,28 +27,33 @@ QUERIES = {
                           '"exec(" "__builtins__" language:Python'],
     "b3_service_role_client": ['"VITE_" "SERVICE_ROLE" language:JavaScript', '"REACT_APP_" "SERVICE_ROLE"',
                                '"NEXT_PUBLIC" "SERVICE_ROLE_KEY" "createClient"', '"import.meta.env" "SERVICE_ROLE"'],
-    "d5_sysprompt_leak": ['"jsonify" "SYSTEM_PROMPT" language:Python', '"return" "SYSTEM_PROMPT" language:Python',
-                          '"res.send" "systemPrompt" language:JavaScript', '"json" "system_prompt" "debug" language:Python',
-                          '"messages[0]" "content" "return" language:Python', '"return" "self.system_prompt" language:Python',
-                          '"res.json" "systemPrompt" language:JavaScript', '"/debug" "prompt" "jsonify" language:Python'],
+    # ДРУГИЕ углы (A/B 22.08 дал 0 REAL — sink утечки не был виден): целим эндпоинт, ОТДАЮЩИЙ system-промпт наружу.
+    "d5_sysprompt_leak": ['"return jsonify(" "system_prompt" language:Python', '"@app.get" "system_prompt" "return" language:Python',
+                          '"res.json({" "systemPrompt" language:JavaScript', '"app.get(\'/config\'" "prompt" language:JavaScript',
+                          '"return {" "\\"system_prompt\\":" language:Python', '"jsonify(prompt=" language:Python',
+                          '"@router.get" "return" "system_prompt" language:Python'],
     "d4_insecure_output": ['"chat.completions.create" "innerHTML"', '"llm.invoke(" "exec(" language:Python',
                            '"completion.choices" "eval(" language:Python', '"dangerouslySetInnerHTML" "completion"'],
     "b5_prompt_injection": ['"role" "system" "f\\"" "{user" language:Python', '"SYSTEM_PROMPT +" "input" language:Python',
                             '"role" "system" "content" "{user_input}" language:Python', '"system" "content" "+ req.body" language:JavaScript'],
-    "c5_public_share": ['".makePublic()" "upload" language:JavaScript', '"makePublic" "req.file" language:JavaScript',
-                        '".upload(" "public" "user" language:JavaScript', '"setPublic(true)" "upload"',
-                        '"ACL" "public-read" "putObject" language:JavaScript', '"public-read" "upload" language:Python',
-                        '"getDownloadURL" "uploadBytes" language:JavaScript', '"predefinedAcl" "publicRead" language:Python'],
+    # РЕОРДЕР по judge-yield (A/B 22.08): makePublic 52% REAL, ACL public-read 8%; getDownloadURL/predefinedAcl = 0 REAL (сняты).
+    # + сиблинги того же явного public-grant семейства (GCS-python/boto3/варианты) под большой кап.
+    "c5_public_share": ['".makePublic()" "upload" language:JavaScript', '"ACL" "public-read" "putObject" language:JavaScript',
+                        '".make_public()" "blob" language:Python', '"ACL=\'public-read\'" "put_object" language:Python',
+                        '"acl" "public-read" "upload" language:JavaScript', '"blob.make_public" language:Python',
+                        '"putObject" "ACL: \'public-read\'" language:JavaScript'],
     "b2_idor": ['"findById(req.params.id)" language:JavaScript', '".eq(\'id\'," "req.params" language:TypeScript',
                 '"findByPk(req.params" language:JavaScript', '"objects.get(id=" "request" language:Python'],
-    "b5b_cot_forgery": ['"<|im_start|>" "request" language:Python', '"<thinking>" "user_input" "split" language:Python',
-                        '"[INST]" "+ user" language:Python', '"f\\"<|system|>" language:Python',
-                        '"<<SYS>>" "user" language:Python', '"###" "system" "input" language:Python',
-                        '"<|im_start|>system" ".format(" language:Python'],
-    "b7_agent_tools": ['"Tool(" "func=" "os.system" language:Python', '"@tool" "subprocess" language:Python',
-                       '"tool_call" "exec(" language:Python', '"initialize_agent" "tools" language:Python',
-                       '"create_react_agent" "Tool" language:Python', '"ShellTool()" language:Python',
-                       '"@tool" "def" "os." language:Python'],
+    # ДРУГИЕ углы (A/B 22.08 = 0 REAL): целим ИНТЕРПОЛЯЦИЮ юзер-ввода прямо в роль/CoT-разделитель (f-string/+).
+    "b5b_cot_forgery": ['"f\\"<|im_start|>user" language:Python', '"\'<|im_start|>\' +" language:Python',
+                        '"prompt +=" "<|im_start|>" language:Python', '"<|im_start|>user\\n{" language:Python',
+                        '"f\'<|im_start|>{" language:Python', '"[INST] {user" language:Python',
+                        '"<<SYS>>\\n" "+ user" language:Python'],
+    # ДРУГИЕ углы (A/B 22.08 = 0 REAL): целим tool-функцию, ЯВНО исполняющую в опасный sink (subprocess/eval внутри @tool/Tool).
+    "b7_agent_tools": ['"@tool" "def" "subprocess.run" language:Python', '"Tool(" "func=" "subprocess" language:Python',
+                       '"@tool" "def" "eval(" language:Python', '"StructuredTool.from_function" "os.system" language:Python',
+                       '"PythonREPLTool()" language:Python', '"@tool" "os.popen" language:Python',
+                       '"Tool(" "lambda" "os.system" language:Python'],
     "b1_missing_rls": ['"CREATE TABLE" "REFERENCES" "user_id" language:PLpgSQL', '"createClient" ".from(" "SUPABASE" language:TypeScript',
                        '"CREATE TABLE" "public." "auth.users" language:SQL', '"supabase.from(" ".select(" language:JavaScript',
                        '"prisma.$queryRawUnsafe" language:TypeScript'],
@@ -62,7 +67,14 @@ QUERIES = {
 def gh(url, token):
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}",
                                                "Accept": "application/vnd.github+json", "User-Agent": "rt-scout"})
-    return json.loads(urllib.request.urlopen(req, timeout=30).read())
+    last = None
+    for attempt in range(3):   # ретрай на IncompleteRead/сетевые обрывы (резали yield)
+        try:
+            return json.loads(urllib.request.urlopen(req, timeout=30).read())
+        except Exception as e:
+            last = e
+            time.sleep(2 + 2 * attempt)
+    raise last
 
 
 def norm(v):
