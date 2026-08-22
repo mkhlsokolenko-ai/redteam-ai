@@ -20,7 +20,9 @@ SSHO = ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", 
 CFG = dict(HOUND_BASE=os.environ.get("HOUND_BASE", "Qwen/Qwen2.5-Coder-3B-Instruct"),
            EPOCHS=os.environ.get("EPOCHS", "3"), LORA_R=os.environ.get("LORA_R", "16"),
            LORA_ALPHA=os.environ.get("LORA_ALPHA", "32"),
-           OUT=os.environ.get("OUT", "data/models/hound-clean-3b"))
+           OUT=os.environ.get("OUT", "data/models/hound-clean-3b"),
+           TRAIN_FILE=os.environ.get("TRAIN_FILE", "data/training/surface_clean_train.jsonl"),
+           VAL_FILE=os.environ.get("VAL_FILE", "data/training/surface_clean_val.jsonl"))
 
 
 def log(m): print(f"[rent {time.strftime('%H:%M:%S')}] {m}", flush=True)
@@ -60,8 +62,11 @@ def main():
     log(f"БОКС ГОТОВ: {host}:{port} (id {inst})")
 
     log("ship: tools + чистый surface-корпус...")
-    tar = subprocess.Popen(["tar", "czf", "-", "--exclude=__pycache__", "tools",
-                            "data/training/surface_clean_train.jsonl", "data/training/surface_clean_val.jsonl"],
+    ship = ["tools", "data/training/surface_clean_train.jsonl", "data/training/surface_clean_val.jsonl"]
+    for f in (CFG["TRAIN_FILE"], CFG["VAL_FILE"]):
+        if f not in ship and os.path.exists(os.path.join(ROOT, f)):
+            ship.append(f)
+    tar = subprocess.Popen(["tar", "czf", "-", "--exclude=__pycache__"] + ship,
                            cwd=ROOT, stdout=subprocess.PIPE)
     p = subprocess.Popen(["ssh"] + SSHO + ["-i", BOX_KEY, "-p", str(port), f"root@{host}",
                           "mkdir -p /root/RedTeam && tar xzf - -C /root/RedTeam"], stdin=tar.stdout)

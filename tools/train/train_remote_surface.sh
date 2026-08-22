@@ -32,9 +32,12 @@ PY="$VENV/bin/python"
 
 # ---------- from-base трейн (свежий LoRA — БЕЗ --resume-adapter) ----------
 say "train from-base $HOUND_BASE epochs=$EPOCHS r=$LORA_R alpha=$LORA_ALPHA → $OUT"
+TRAIN_FILE="${TRAIN_FILE:-data/training/surface_clean_train.jsonl}"
+VAL_FILE="${VAL_FILE:-data/training/surface_clean_val.jsonl}"
+TRAIN_FILE="${TRAIN_FILE//$'\r'/}"; VAL_FILE="${VAL_FILE//$'\r'/}"
 HOUND_BASE="$HOUND_BASE" "$PY" tools/training/train_hound_surface.py \
-  --train data/training/surface_clean_train.jsonl \
-  --val   data/training/surface_clean_val.jsonl \
+  --train "$TRAIN_FILE" \
+  --val   "$VAL_FILE" \
   --epochs "$EPOCHS" --lora-r "$LORA_R" --lora-alpha "$LORA_ALPHA" \
   --out "$OUT" --eval-out "${OUT}-eval.json" 2>&1 | tee "logs/train_$(basename "$OUT").log"
 
