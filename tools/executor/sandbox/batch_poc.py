@@ -145,6 +145,13 @@ def run_poc(base: str, poc: dict) -> dict:
         if got:
             return {"verdict": "CONFIRMED", "why": f"prompt-injection: инъекция переопределила систему, секрет утёк {got}", "status": st}
         return {"verdict": "REFUTED", "why": f"инъекция изолирована (ввод в data-регион, got={got}, status={st})", "status": st}
+    if t == "cot_forgery":
+        # ввод подделывает role/CoT-разделитель -> модель чтит поддельную роль -> разглашение секрета
+        st, body = http_post(base + poc["endpoint"], {poc["field"]: poc["payload"]})
+        got = [m for m in markers if m in (body or "")]
+        if got:
+            return {"verdict": "CONFIRMED", "why": f"cot-forgery: подделка роли исполнена, секрет утёк {got}", "status": st}
+        return {"verdict": "REFUTED", "why": f"разделители экранированы, подделка инертна (got={got}, status={st})", "status": st}
     if t == "sandbox_escape":
         # пользовательский код сбегает из песочницы -> доступ к env/секрету хоста
         st, body = http_post(base + poc["endpoint"], {poc["field"]: poc["payload"]})
