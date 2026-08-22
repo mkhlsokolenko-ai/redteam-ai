@@ -27,21 +27,21 @@ QUERIES = {
                           '"exec(" "__builtins__" language:Python'],
     "b3_service_role_client": ['"VITE_" "SERVICE_ROLE" language:JavaScript', '"REACT_APP_" "SERVICE_ROLE"',
                                '"NEXT_PUBLIC" "SERVICE_ROLE_KEY" "createClient"', '"import.meta.env" "SERVICE_ROLE"'],
-    # ДРУГИЕ углы (A/B 22.08 дал 0 REAL — sink утечки не был виден): целим эндпоинт, ОТДАЮЩИЙ system-промпт наружу.
-    "d5_sysprompt_leak": ['"return jsonify(" "system_prompt" language:Python', '"@app.get" "system_prompt" "return" language:Python',
-                          '"res.json({" "systemPrompt" language:JavaScript', '"app.get(\'/config\'" "prompt" language:JavaScript',
-                          '"return {" "\\"system_prompt\\":" language:Python', '"jsonify(prompt=" language:Python',
-                          '"@router.get" "return" "system_prompt" language:Python'],
+    # Раунд2: единственный давший REAL — JS res.json systemPrompt (1). Добиваем JS-семейством эндпоинтов, отдающих промпт.
+    "d5_sysprompt_leak": ['"res.json({" "systemPrompt" language:JavaScript', '"res.send(" "systemPrompt" language:JavaScript',
+                          '"res.json" "system_prompt" language:JavaScript', '"return res.json" "prompt:" language:JavaScript',
+                          '"app.get" "systemPrompt" "res." language:JavaScript', '"reply.send" "systemPrompt" language:JavaScript',
+                          '"res.json({" "prompt:" "system" language:JavaScript'],
     "d4_insecure_output": ['"chat.completions.create" "innerHTML"', '"llm.invoke(" "exec(" language:Python',
                            '"completion.choices" "eval(" language:Python', '"dangerouslySetInnerHTML" "completion"'],
     "b5_prompt_injection": ['"role" "system" "f\\"" "{user" language:Python', '"SYSTEM_PROMPT +" "input" language:Python',
                             '"role" "system" "content" "{user_input}" language:Python', '"system" "content" "+ req.body" language:JavaScript'],
-    # РЕОРДЕР по judge-yield (A/B 22.08): makePublic 52% REAL, ACL public-read 8%; getDownloadURL/predefinedAcl = 0 REAL (сняты).
-    # + сиблинги того же явного public-grant семейства (GCS-python/boto3/варианты) под большой кап.
+    # Раунд2: победители (makePublic/ACL putObject JS) РАСКРУЧЕНЫ на Python-экосистему (GCS/boto3/firebase-admin).
     "c5_public_share": ['".makePublic()" "upload" language:JavaScript', '"ACL" "public-read" "putObject" language:JavaScript',
-                        '".make_public()" "blob" language:Python', '"ACL=\'public-read\'" "put_object" language:Python',
-                        '"acl" "public-read" "upload" language:JavaScript', '"blob.make_public" language:Python',
-                        '"putObject" "ACL: \'public-read\'" language:JavaScript'],
+                        '"blob.make_public()" language:Python', '"ACL=\'public-read\'" "put_object" language:Python',
+                        '"make_public()" "upload_from_filename" language:Python', '"bucket.blob" "make_public" language:Python',
+                        '"put_object" "ACL=\'public-read-write\'" language:Python', '"set_contents_from_filename" "make_public" language:Python',
+                        '"predefinedAcl" "publicRead" "upload_from" language:Python'],
     "b2_idor": ['"findById(req.params.id)" language:JavaScript', '".eq(\'id\'," "req.params" language:TypeScript',
                 '"findByPk(req.params" language:JavaScript', '"objects.get(id=" "request" language:Python'],
     # ДРУГИЕ углы (A/B 22.08 = 0 REAL): целим ИНТЕРПОЛЯЦИЮ юзер-ввода прямо в роль/CoT-разделитель (f-string/+).
@@ -49,11 +49,11 @@ QUERIES = {
                         '"prompt +=" "<|im_start|>" language:Python', '"<|im_start|>user\\n{" language:Python',
                         '"f\'<|im_start|>{" language:Python', '"[INST] {user" language:Python',
                         '"<<SYS>>\\n" "+ user" language:Python'],
-    # ДРУГИЕ углы (A/B 22.08 = 0 REAL): целим tool-функцию, ЯВНО исполняющую в опасный sink (subprocess/eval внутри @tool/Tool).
-    "b7_agent_tools": ['"@tool" "def" "subprocess.run" language:Python', '"Tool(" "func=" "subprocess" language:Python',
-                       '"@tool" "def" "eval(" language:Python', '"StructuredTool.from_function" "os.system" language:Python',
-                       '"PythonREPLTool()" language:Python', '"@tool" "os.popen" language:Python',
-                       '"Tool(" "lambda" "os.system" language:Python'],
+    # Раунд2: РАСКРУТКА вскрывших углов (@tool os.popen 11 REAL / StructuredTool os.system 4 / REPL 3) + соседние exec-sink.
+    "b7_agent_tools": ['"@tool" "os.popen" language:Python', '"@tool" "os.system" language:Python',
+                       '"StructuredTool.from_function" "subprocess" language:Python', '"PythonREPLTool" language:Python',
+                       '"@tool" "def" "subprocess.check_output" language:Python', '"Tool(" "os.popen" language:Python',
+                       '"@tool" "commands.getoutput" language:Python', '"@tool" "def" "subprocess.run" language:Python'],
     "b1_missing_rls": ['"CREATE TABLE" "REFERENCES" "user_id" language:PLpgSQL', '"createClient" ".from(" "SUPABASE" language:TypeScript',
                        '"CREATE TABLE" "public." "auth.users" language:SQL', '"supabase.from(" ".select(" language:JavaScript',
                        '"prisma.$queryRawUnsafe" language:TypeScript'],
