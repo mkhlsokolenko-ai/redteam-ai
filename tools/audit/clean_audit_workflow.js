@@ -66,11 +66,8 @@ function judgePrompt(file, cls, def) {
 
 // Хардкод dir+counts (большой args мангается при сериализации в фон-таск → args строкой не парсится).
 // Регенерируется из prep: python -c "import json,collections,os; ..." — тут снимок 21.08 (свип 6235/6235, 3811 keep).
-const DIR = "C:/Users/Михаил Соколенко/Desktop/RedTeam/data/audit/full"
-const COUNTS = { a3_sqli: 10, a5_cmdi: 9, "agent-unbounded-loop-python": 1, b1_missing_rls: 74, b2_idor: 2,
-  b2c_route_no_auth: 9, b3_service_role_client: 12, b5_prompt_injection: 10, b5b_cot_forgery: 10, b7_agent_tools: 10,
-  b8_sandbox_escape: 10, c1_embed_egress: 10, c2_vector_egress: 9, c3_cloud_misconfig: 15, c5_public_share: 10,
-  d2_ssrf: 36, d3_rag_ingest: 13, d4_insecure_output: 4, d5_sysprompt_leak: 10, "langchain-dangerous-exec-python": 1 }
+const DIR = "C:/Users/Михаил Соколенко/Desktop/RedTeam/data/audit/blindzones"
+const COUNTS = { b1_missing_rls: 6, b2c_route_no_auth: 6 }
 let batches = []
 let A = args
 if (typeof A === "string") { try { A = JSON.parse(A) } catch (e) { A = null } }
