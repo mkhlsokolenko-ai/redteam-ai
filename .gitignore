@@ -131,3 +131,6 @@ data/provenance/semgrep-rules/
 data/provenance/checkov/
 data/provenance/codeql/
 data/mutant/pool/
+_ref_offline.html
+data/audit/pilot_*.jsonl
+data/bench/wild_moat_candidates.jsonl
