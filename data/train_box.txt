@@ -1,1 +1,1 @@
-ssh3.vast.ai 39088 48399089 data/models/hound-clean-v2-3b
+ssh7.vast.ai 11716 48401717 data/models/hound-clean-v2-7b

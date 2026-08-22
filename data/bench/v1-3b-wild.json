@@ -1,0 +1,161 @@
+{
+  "tag": "v1-3b-wild",
+  "adapter": "data/models/hound-clean-3b",
+  "eval": "data/bench/wild_moat_bench_surface.jsonl",
+  "n": 54,
+  "exact_match": 0.222,
+  "macro_F1_all": 0.098,
+  "macro_F1_ai_native": 0.129,
+  "macro_F1_classic": 0.0,
+  "thin_F1": {
+    "b8_sandbox_escape": 0.0,
+    "c3_cloud_misconfig": 0.0,
+    "d4_insecure_output": 0.0
+  },
+  "per_class": {
+    "b2c_route_no_auth": {
+      "tp": 0,
+      "fp": 4,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b3_service_role_client": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 2,
+      "P": 1.0,
+      "R": 0.75,
+      "F1": 0.857
+    },
+    "b5_prompt_injection": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 8,
+      "P": 0.5,
+      "R": 0.111,
+      "F1": 0.182
+    },
+    "b5_sysprompt_leak": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b5b_cot_forgery": {
+      "tp": 0,
+      "fp": 4,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b7_agent_tools": {
+      "tp": 0,
+      "fp": 13,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b8_sandbox_escape": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 13,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c1_embed_egress": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 5,
+      "P": 0.5,
+      "R": 0.167,
+      "F1": 0.25
+    },
+    "c2_vector_egress": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c5_public_share": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d2_insecure_output": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d2_rag_ingest": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d2_ssrf": {
+      "tp": 0,
+      "fp": 3,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d3_data_injection": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d3_rag_ingest": {
+      "tp": 4,
+      "fp": 2,
+      "fn": 7,
+      "P": 0.667,
+      "R": 0.364,
+      "F1": 0.471
+    },
+    "d4_insecure_output": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 7,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d5_insecure_output": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d5_sysprompt_injection": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    }
+  }
+}

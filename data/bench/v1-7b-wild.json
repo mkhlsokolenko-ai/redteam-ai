@@ -1,0 +1,129 @@
+{
+  "tag": "v1-7b-wild",
+  "adapter": "data/models/hound-clean-7b",
+  "eval": "data/bench/wild_moat_bench_surface.jsonl",
+  "n": 54,
+  "exact_match": 0.37,
+  "macro_F1_all": 0.175,
+  "macro_F1_ai_native": 0.243,
+  "macro_F1_classic": 0.0,
+  "thin_F1": {
+    "b8_sandbox_escape": 0.0,
+    "c3_cloud_misconfig": 0.0,
+    "d4_insecure_output": 0.25
+  },
+  "per_class": {
+    "b1_missing_rls": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b2c_route_no_auth": {
+      "tp": 0,
+      "fp": 7,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b2c_route_to_shell": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b3_service_role_client": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    },
+    "b5_prompt_injection": {
+      "tp": 4,
+      "fp": 3,
+      "fn": 5,
+      "P": 0.571,
+      "R": 0.444,
+      "F1": 0.5
+    },
+    "b5b_cot_forgery": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b7_agent_tools": {
+      "tp": 0,
+      "fp": 10,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b8_sandbox_escape": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 13,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c1_embed_egress": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c1_rag_ingest": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d3_rag_ingest": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 5,
+      "P": 1.0,
+      "R": 0.545,
+      "F1": 0.706
+    },
+    "d4_insecure_output": {
+      "tp": 2,
+      "fp": 7,
+      "fn": 5,
+      "P": 0.222,
+      "R": 0.286,
+      "F1": 0.25
+    },
+    "d5_rag_ingest": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d5_sysprompt_injection": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    }
+  }
+}

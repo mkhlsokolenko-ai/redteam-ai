@@ -1,0 +1,97 @@
+{
+  "tag": "v2-7b-wild",
+  "adapter": "data/models/hound-clean-v2-7b",
+  "eval": "data/bench/wild_moat_bench_surface.jsonl",
+  "n": 54,
+  "exact_match": 0.741,
+  "macro_F1_all": 0.453,
+  "macro_F1_ai_native": 0.734,
+  "macro_F1_classic": 0.0,
+  "thin_F1": {
+    "b8_sandbox_escape": 0.963,
+    "c3_cloud_misconfig": 0.0,
+    "d4_insecure_output": 0.533
+  },
+  "per_class": {
+    "b2c_route_no_auth": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b3_service_role_client": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 2,
+      "P": 1.0,
+      "R": 0.75,
+      "F1": 0.857
+    },
+    "b5_prompt_injection": {
+      "tp": 6,
+      "fp": 3,
+      "fn": 3,
+      "P": 0.667,
+      "R": 0.667,
+      "F1": 0.667
+    },
+    "b8_sandbox_escape": {
+      "tp": 13,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.929,
+      "R": 1.0,
+      "F1": 0.963
+    },
+    "c1_embed_egress": {
+      "tp": 4,
+      "fp": 1,
+      "fn": 2,
+      "P": 0.8,
+      "R": 0.667,
+      "F1": 0.727
+    },
+    "c5_embed_egress": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c5_env_client_side": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d3_rag_ingest": {
+      "tp": 7,
+      "fp": 0,
+      "fn": 4,
+      "P": 1.0,
+      "R": 0.636,
+      "F1": 0.778
+    },
+    "d4_insecure_output": {
+      "tp": 4,
+      "fp": 4,
+      "fn": 3,
+      "P": 0.5,
+      "R": 0.571,
+      "F1": 0.533
+    },
+    "rag_ingest": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    }
+  }
+}

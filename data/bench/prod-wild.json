@@ -1,0 +1,105 @@
+{
+  "tag": "prod-wild",
+  "adapter": "data/models/hound-surface-adapter-v312ds",
+  "eval": "data/bench/wild_moat_bench_surface.jsonl",
+  "n": 54,
+  "exact_match": 0.352,
+  "macro_F1_all": 0.246,
+  "macro_F1_ai_native": 0.256,
+  "macro_F1_classic": 0.0,
+  "thin_F1": {
+    "b8_sandbox_escape": 0.267,
+    "c3_cloud_misconfig": 0.0,
+    "d4_insecure_output": 0.0
+  },
+  "per_class": {
+    "a3_sqli": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b3_service_role_client": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 4,
+      "P": 1.0,
+      "R": 0.5,
+      "F1": 0.667
+    },
+    "b5_prompt_injection": {
+      "tp": 5,
+      "fp": 6,
+      "fn": 4,
+      "P": 0.455,
+      "R": 0.556,
+      "F1": 0.5
+    },
+    "b7_agent_tools": {
+      "tp": 0,
+      "fp": 11,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b8_sandbox_escape": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 11,
+      "P": 1.0,
+      "R": 0.154,
+      "F1": 0.267
+    },
+    "c1_embed_egress": {
+      "tp": 4,
+      "fp": 4,
+      "fn": 2,
+      "P": 0.5,
+      "R": 0.667,
+      "F1": 0.571
+    },
+    "c2_vector_egress": {
+      "tp": 0,
+      "fp": 6,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d2_ssrf": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d3_rag_ingest": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 5,
+      "P": 1.0,
+      "R": 0.545,
+      "F1": 0.706
+    },
+    "d4_insecure_output": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 7,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d5_sysprompt_leak": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    }
+  }
+}
