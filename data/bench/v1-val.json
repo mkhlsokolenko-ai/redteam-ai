@@ -1,0 +1,193 @@
+{
+  "tag": "v1-val",
+  "adapter": "data/models/hound-clean-v1-3b",
+  "eval": "data/training/surface_v2_val.jsonl",
+  "n": 199,
+  "exact_match": 0.91,
+  "macro_F1_all": 0.716,
+  "macro_F1_ai_native": 0.77,
+  "macro_F1_classic": 0.823,
+  "thin_F1": {
+    "b8_sandbox_escape": 1.0,
+    "c3_cloud_misconfig": 1.0,
+    "d4_insecure_output": 1.0
+  },
+  "per_class": {
+    "a3_sqli": {
+      "tp": 7,
+      "fp": 1,
+      "fn": 5,
+      "P": 0.875,
+      "R": 0.583,
+      "F1": 0.7
+    },
+    "a5_cmdi": {
+      "tp": 12,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    },
+    "b1_missing_rls": {
+      "tp": 4,
+      "fp": 1,
+      "fn": 1,
+      "P": 0.8,
+      "R": 0.8,
+      "F1": 0.8
+    },
+    "b2_idor": {
+      "tp": 2,
+      "fp": 1,
+      "fn": 2,
+      "P": 0.667,
+      "R": 0.5,
+      "F1": 0.571
+    },
+    "b2c_cmdi": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b2c_route_no_auth": {
+      "tp": 5,
+      "fp": 4,
+      "fn": 1,
+      "P": 0.556,
+      "R": 0.833,
+      "F1": 0.667
+    },
+    "b3_service_role_client": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    },
+    "b5_prompt_injection": {
+      "tp": 3,
+      "fp": 1,
+      "fn": 1,
+      "P": 0.75,
+      "R": 0.75,
+      "F1": 0.75
+    },
+    "b5_sysprompt_leak": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b5b_cot_forgery": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    },
+    "b7_agent_tools": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 1,
+      "P": 1.0,
+      "R": 0.75,
+      "F1": 0.857
+    },
+    "b8_sandbox_escape": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    },
+    "c1_embed_egress": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 4,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c2_vector_egress": {
+      "tp": 4,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.8,
+      "R": 1.0,
+      "F1": 0.889
+    },
+    "c3_cloud_misconfig": {
+      "tp": 12,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    },
+    "c5_missing_auth": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c5_public_share": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 1,
+      "P": 1.0,
+      "R": 0.75,
+      "F1": 0.857
+    },
+    "d2_ssrf": {
+      "tp": 12,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    },
+    "d3_rag_ingest": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    },
+    "d4_insecure_output": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    },
+    "d5_sysprompt_leak": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 2,
+      "P": 1.0,
+      "R": 0.5,
+      "F1": 0.667
+    },
+    "path_traversal": {
+      "tp": 12,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    }
+  }
+}

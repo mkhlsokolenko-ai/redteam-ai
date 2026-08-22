@@ -1,0 +1,81 @@
+{
+  "tag": "v2-wild",
+  "adapter": "data/models/hound-clean-v2-3b",
+  "eval": "data/bench/wild_moat_bench_surface.jsonl",
+  "n": 54,
+  "exact_match": 0.778,
+  "macro_F1_all": 0.561,
+  "macro_F1_ai_native": 0.698,
+  "macro_F1_classic": 0.0,
+  "thin_F1": {
+    "b8_sandbox_escape": 0.929,
+    "c3_cloud_misconfig": 0.0,
+    "d4_insecure_output": 0.714
+  },
+  "per_class": {
+    "b3_service_role_client": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    },
+    "b5_prompt_injection": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 6,
+      "P": 1.0,
+      "R": 0.333,
+      "F1": 0.5
+    },
+    "b5b_cot_forgery": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b8_sandbox_escape": {
+      "tp": 13,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.867,
+      "R": 1.0,
+      "F1": 0.929
+    },
+    "c1_embed_egress": {
+      "tp": 3,
+      "fp": 2,
+      "fn": 3,
+      "P": 0.6,
+      "R": 0.5,
+      "F1": 0.545
+    },
+    "d2_ssrf": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d3_rag_ingest": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 1,
+      "P": 0.714,
+      "R": 0.909,
+      "F1": 0.8
+    },
+    "d4_insecure_output": {
+      "tp": 5,
+      "fp": 2,
+      "fn": 2,
+      "P": 0.714,
+      "R": 0.714,
+      "F1": 0.714
+    }
+  }
+}
