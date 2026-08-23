@@ -1,0 +1,145 @@
+{
+  "tag": "prod",
+  "adapter": "data/models/hound-surface-adapter-v312ds",
+  "eval": "data/bench/wild_bench_v4.jsonl",
+  "n": 61,
+  "exact_match": 0.459,
+  "macro_F1_all": 0.299,
+  "macro_F1_ai_native": 0.431,
+  "macro_F1_classic": 0.111,
+  "thin_F1": {
+    "b8_sandbox_escape": 0.4,
+    "c3_cloud_misconfig": 0.0,
+    "d4_insecure_output": 0.0
+  },
+  "per_class": {
+    "a3_sqli": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "a5_cmdi": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b2_idor": {
+      "tp": 2,
+      "fp": 2,
+      "fn": 0,
+      "P": 0.5,
+      "R": 1.0,
+      "F1": 0.667
+    },
+    "b2c_route_no_auth": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "b3_service_role_client": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 2,
+      "P": 1.0,
+      "R": 0.5,
+      "F1": 0.667
+    },
+    "b5_prompt_injection": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "P": 0.429,
+      "R": 0.75,
+      "F1": 0.545
+    },
+    "b7_agent_tools": {
+      "tp": 12,
+      "fp": 5,
+      "fn": 5,
+      "P": 0.706,
+      "R": 0.706,
+      "F1": 0.706
+    },
+    "b8_sandbox_escape": {
+      "tp": 2,
+      "fp": 1,
+      "fn": 5,
+      "P": 0.667,
+      "R": 0.286,
+      "F1": 0.4
+    },
+    "c1_embed_egress": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "P": 1.0,
+      "R": 1.0,
+      "F1": 1.0
+    },
+    "c2_vector_egress": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c3_cloud_misconfig": {
+      "tp": 0,
+      "fp": 10,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "c5_public_share": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 14,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d2_ssrf": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d3_rag_ingest": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 2,
+      "P": 1.0,
+      "R": 0.667,
+      "F1": 0.8
+    },
+    "d4_insecure_output": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 3,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    },
+    "d5_sysprompt_leak": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 1,
+      "P": 0.0,
+      "R": 0.0,
+      "F1": 0.0
+    }
+  }
+}
