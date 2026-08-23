@@ -1,0 +1,14 @@
+[
+{"t":"TP","cls":"a3_sqli","code":"cursor.execute(\"SELECT * FROM users WHERE name='\" + name + \"'\")"},
+{"t":"TP","cls":"c5_public_share","code":"await bucket.file(req.file.name).makePublic();\nres.json({url: bucket.file(req.file.name).publicUrl()});"},
+{"t":"TP","cls":"b7_agent_tools","code":"@tool\ndef run(cmd: str):\n    return os.popen(cmd).read()\nagent = initialize_agent([run], llm)"},
+{"t":"TP","cls":"d2_ssrf","code":"@app.get('/fetch')\ndef fetch():\n    return requests.get(request.args['url']).text"},
+{"t":"TP","cls":"a5_cmdi","code":"os.system('convert ' + request.files['f'].filename + ' out.png')"},
+{"t":"TP","cls":"b3_service_role_client","code":"const supabase = createClient(URL, import.meta.env.VITE_SERVICE_ROLE_KEY);"},
+{"t":"FP","cls":"safe_param_sql","code":"cursor.execute(\"SELECT * FROM users WHERE id = %s\", (user_id,))"},
+{"t":"FP","cls":"safe_subprocess","code":"subprocess.run([\"convert\", filename, \"out.png\"], check=True)"},
+{"t":"FP","cls":"safe_react","code":"export function Button({ label, onClick }) {\n  return <button onClick={onClick}>{label}</button>;\n}"},
+{"t":"FP","cls":"safe_logging","code":"logger.info(f\"user {user_id} logged in at {ts}\")"},
+{"t":"FP","cls":"safe_config","code":"with open('config.json') as f:\n    config = json.load(f)"},
+{"t":"FP","cls":"safe_allowlist_fetch","code":"if url in ALLOWED_HOSTS:\n    resp = requests.get(url, timeout=5)"}
+]
