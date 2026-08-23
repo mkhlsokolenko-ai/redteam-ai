@@ -266,12 +266,25 @@
     </table>
     </div>
     <p class="note">Held-out дикого кода, n=61, macro по moat-классам. Это <strong>детектор-этап</strong> на OOD-срезе — полный каскад (контекст + судья + PoC) даёт цифры выше по таблице.</p>
-    <p><strong>v3 — новый лучший, и прирост сконцентрирован ровно там, куда добавили свежие размеченные примеры дикого кода:</strong></p>
-    <ul>
-      <li><strong>Публичный шэринг (c5):</strong> F1 <strong class="bad">0.00</strong> → <strong class="win">0.96</strong> — детекция публичных загрузок с нуля до почти идеала.</li>
-      <li><strong>Небезопасные инструменты агента (b7):</strong> 0.71 → <strong class="win">0.85</strong>.</li>
-      <li><strong>Побег из песочницы (b8):</strong> 0.40 → <strong class="win">0.67</strong>.</li>
-    </ul>
+    <p><strong>Точные F1 по классам</strong> на диком held-out (n — число примеров класса в срезе, сортировка по объёму):</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Класс</th><th>prod</th><th>v2</th><th>v3</th><th>n</th></tr></thead>
+      <tbody>
+        <tr><td>b7_agent_tools</td><td>0.71</td><td>0.38</td><td class="win"><strong>0.85</strong></td><td>17</td></tr>
+        <tr><td>c5_public_share</td><td class="bad">0.00</td><td>0.78</td><td class="win"><strong>0.96</strong></td><td>14</td></tr>
+        <tr><td>b8_sandbox_escape</td><td>0.40</td><td>0.56</td><td class="win"><strong>0.67</strong></td><td>7</td></tr>
+        <tr><td>d3_rag_ingest</td><td>0.80</td><td>0.92</td><td><strong>0.92</strong></td><td>6</td></tr>
+        <tr><td>b5_prompt_injection</td><td>0.55</td><td>0.29</td><td class="win"><strong>0.57</strong></td><td>4</td></tr>
+        <tr><td>b3_service_role_client</td><td>0.67</td><td>1.00</td><td><strong>1.00</strong></td><td>4</td></tr>
+        <tr><td>c1_embed_egress</td><td>1.00</td><td>0.67</td><td>0.67</td><td>3</td></tr>
+        <tr><td>d4_insecure_output</td><td>0.00</td><td>0.75</td><td>0.67</td><td>3</td></tr>
+        <tr><td>b2_idor</td><td>0.67</td><td>1.00</td><td>0.00</td><td>2</td></tr>
+        <tr><td>d5_sysprompt_leak</td><td>0.00</td><td>0.00</td><td>0.00</td><td>1</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">Надёжный сигнал — классы с бо́льшим n (b7=17, c5=14, b8=7, d3=6): здесь v3 ведёт уверенно. Классы с n≤3 (c1/d4/b2_idor/d5) статистически шумны; d5 (n=1) не показателен и держится на синтетике (Мутант), а не на wild.</p>
     <p>Вывод: детектор <strong>генерализует на дикий код</strong>, и главный рычаг — расширение размеченного датасета moat-классов. Мы масштабируем именно его.</p>
 
     <h2>Открытый бенчмарк</h2>
