@@ -119,8 +119,8 @@ def main():
                 ngen_apps += 1
     except FileNotFoundError:
         pass
-    # Opus genuine-safe (281): held-out ~40 → bench, rest → train
-    gsafe = json.load(open("data/bench/_safe_negs_gen.json", encoding="utf-8"))
+    # Opus genuine-safe (verify-confirmed, unescaped): held-out ~40 → bench, rest → train
+    gsafe = json.load(open("data/bench/_safe_negs_r1.json", encoding="utf-8"))
     bench_safe = []
     for i, s in enumerate(gsafe):
         code = s["code"]
