@@ -30,6 +30,12 @@ def cls_of(d):
 
 def main():
     seen = set()
+    # ИСКЛЮЧЕНИЕ большого held-out (755) — v3 обучается БЕЗ него (чистый лидерборд)
+    import os as _os
+    if _os.path.exists("data/bench/heldout_hashes.json"):
+        for h in json.load(open("data/bench/heldout_hashes.json", encoding="utf-8")):
+            seen.add(h)
+        print(f"held-out исключено: {len(seen)} хешей")
 
     # wild-позитивы: held-out ~18% репо/класс → bench TP
     wild = collections.defaultdict(lambda: collections.defaultdict(list))
@@ -69,7 +75,8 @@ def main():
 
     for row in wild_train:
         add_pos(row["code"], row["cls"])
-    POS_FILES = (["data/train/train_positives.jsonl", "data/bench/blindzones_clean_real.jsonl",
+    POS_FILES = (["data/train/train_positives.jsonl", "data/mutant/gold/_disambig_b7b8b2.jsonl",
+                  "data/bench/blindzones_clean_real.jsonl",
                   "data/train/wild_moat_train.jsonl", "data/audit/train_clean_scrape.jsonl",
                   "data/audit/pilot_seeds.jsonl", "data/provenance/codeql_seeds.jsonl",
                   "data/provenance/semgrep_seeds.jsonl", "data/provenance/checkov_seeds.jsonl"]
@@ -162,10 +169,10 @@ def main():
     n_btp = len(bench_tp) + len(cur_tp)
     n_bsafe = len(bench_safe) + len(cur_safe)
 
-    with open("data/training/surface_final_train.jsonl", "w", encoding="utf-8") as f:
+    with open("data/training/surface_v3final_train.jsonl", "w", encoding="utf-8") as f:
         for r in train:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    with open("data/training/surface_final_val.jsonl", "w", encoding="utf-8") as f:
+    with open("data/training/surface_v3final_val.jsonl", "w", encoding="utf-8") as f:
         for r in val:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     with open("data/bench/bench_proper.jsonl", "w", encoding="utf-8") as f:
