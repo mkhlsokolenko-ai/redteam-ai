@@ -12,6 +12,14 @@ from .config import settings
 
 # Каталог мок-находок (реалистичные примеры под воронку; реальный каскад вернёт то же поле-в-поле).
 _MOCK_CATALOG = [
+    {"cls": "path_traversal", "group": "Injection", "severity": "high", "confidence": "confirmed",
+     "title": "Path traversal — доступ к файлам вне разрешённого каталога", "tags": ["OWASP A01", "CWE-22"],
+     "teaser": "Пользовательский ввод попадает в путь файловой операции без нормализации.",
+     "sink": "open(userPath)", "taint_path": "req.param → path join → open/read/unlink без проверки",
+     "why": "Путь к файлу берётся из ввода без нормализации и проверки на выход за пределы каталога. Атакующий читает или пишет произвольные файлы через ../.",
+     "poc": "GET /download?f=../../etc/passwd → содержимое чужого файла",
+     "fixCode": "base = os.path.realpath(BASE_DIR); full = os.path.realpath(os.path.join(base, user_path)); assert full.startswith(base + os.sep)",
+     "fixPrompt": "Нормализуй путь через realpath и проверь, что он внутри разрешённого базового каталога; иначе верни 403."},
     {"cls": "a3_secret_leak", "group": "Config", "severity": "critical", "confidence": "confirmed",
      "title": "Утечка секрета — service_role ключ в клиентском бандле", "tags": ["OWASP A05", "CWE-522"],
      "teaser": "Сервисный ключ может попасть в браузер — RLS обходится целиком.",

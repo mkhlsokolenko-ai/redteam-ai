@@ -26,7 +26,7 @@ RULE2CLS = {
     "py/full-ssrf": "d2_ssrf",
     "py/partial-ssrf": "d2_ssrf",
     "py/sql-injection": "a3_sqli",
-    "py/path-injection": "a5_cmdi",
+    "py/path-injection": "path_traversal",
     "py/reflective-xss": "a4_xss",
     "py/unsafe-deserialization": "d4_insecure_output",
     "py/tarslip": "d4_insecure_output",
@@ -37,7 +37,7 @@ RULE2CLS = {
     "js/sql-injection": "a3_sqli",
     "js/xss": "a4_xss",
     "js/unsafe-deserialization": "d4_insecure_output",
-    "js/path-injection": "a5_cmdi",
+    "js/path-injection": "path_traversal",
 }
 
 SUITE = {
