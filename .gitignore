@@ -134,3 +134,4 @@ data/mutant/pool/
 _ref_offline.html
 data/audit/pilot_*.jsonl
 data/bench/wild_moat_candidates.jsonl
+!data/models/hound-v3final-3b/
