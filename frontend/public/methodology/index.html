@@ -253,39 +253,19 @@
     <p>Цифры выше измеряют <strong>разметку</strong> уязвимостей на «доброкачественной» задаче. В реальной детекции фронтир-API упираются в <strong>киберзащитные ограничения (guardrails)</strong>: когда модель просят не «пометить класс», а <strong>построить рабочую цепочку эксплуатации</strong> (а именно это доказывает, что уязвимость настоящая), публичные API вроде Claude и GPT часто <strong>отказываются или смягчают ответ</strong> из-за safety-настроек. Результат — <strong>пропущенная атака</strong>: модель «из осторожности» не подтверждает эксплуатируемость, и находка теряется.</p>
     <p>Наш каскад строит эксплойт локально специализированными моделями, которым не мешают guardrails, — поэтому на шаге «докажи, что это реально эксплуатируется» мы не упираемся в отказы. Это ещё одна причина, почему высокий recall фронтира на bench-разметке не переносится один-в-один в живой red-team: <strong>то, что фронтир отказывается декодировать или атаковать, специализированная локальная модель доводит до PoC.</strong></p>
 
-    <h2>Как ядро-детектор растёт на диком коде</h2>
-    <p>Таблица выше — про <strong>полный каскад</strong> на размеченном held-out. Отдельно мы меряем <strong>первый этап — детектор «Гончую»</strong> на самом трудном срезе: <strong>repo-дизъюнктный held-out из живого GitHub-кода</strong> (61 пример moat-классов, которых модель не видела на обучении). Так видно, как детектор <strong>генерализует на реальный vibe-код</strong>, а не на in-distribution. Каждая версия обучена на всё более чистом и широком наборе размеченных примеров дикого кода:</p>
+    <h2>Как мы честно меряем детектор: recall и <em>настоящий</em> FP</h2>
+    <p>Таблица выше — про <strong>полный каскад</strong>. Отдельно и предельно честно мы меряем <strong>первый этап — детектор «Гончую»</strong> на специальном срезе: <strong>60 подтверждённых уязвимостей</strong> (recall — сколько поймали) + <strong>46 заведомо БЕЗОПАСНЫХ фрагментов</strong> (параметризованный SQL, subprocess со списком-аргументов, UI-компоненты, логирование, allowlisted-запросы — где любое срабатывание = <strong>настоящий ложный</strong>). Это ловит ключевую ловушку: детектор кажется «чистым» по FP просто потому, что он <strong>слаб и мало замечает</strong>.</p>
     <div class="table-wrap">
     <table>
-      <thead><tr><th>Версия детектора</th><th>macro-F1</th><th>F1 AI-native</th><th>exact</th></tr></thead>
+      <thead><tr><th>Версия детектора</th><th>recall (60 уязвимостей)</th><th>false-positive rate (46 безопасных)</th></tr></thead>
       <tbody>
-        <tr><td>prod (текущий)</td><td>0.30</td><td>0.43</td><td>0.46</td></tr>
-        <tr><td>v2</td><td>0.45</td><td>0.51</td><td>0.62</td></tr>
-        <tr class="us"><td><strong>v3 (новый)</strong></td><td class="win"><strong>0.53</strong></td><td class="win"><strong>0.62</strong></td><td class="win"><strong>0.79</strong></td></tr>
+        <tr><td>прежняя</td><td>0.47</td><td class="bad">0.52</td></tr>
+        <tr class="us"><td><strong>текущая</strong></td><td class="win"><strong>0.73</strong></td><td class="win"><strong>0.04</strong></td></tr>
       </tbody>
     </table>
     </div>
-    <p class="note">Held-out дикого кода, n=61, macro по moat-классам. Это <strong>детектор-этап</strong> на OOD-срезе — полный каскад (контекст + судья + PoC) даёт цифры выше по таблице.</p>
-    <p><strong>Точные F1 по классам</strong> на диком held-out (n — число примеров класса в срезе, сортировка по объёму):</p>
-    <div class="table-wrap">
-    <table>
-      <thead><tr><th>Класс</th><th>prod</th><th>v2</th><th>v3</th><th>n</th></tr></thead>
-      <tbody>
-        <tr><td>b7_agent_tools</td><td>0.71</td><td>0.38</td><td class="win"><strong>0.85</strong></td><td>17</td></tr>
-        <tr><td>c5_public_share</td><td class="bad">0.00</td><td>0.78</td><td class="win"><strong>0.96</strong></td><td>14</td></tr>
-        <tr><td>b8_sandbox_escape</td><td>0.40</td><td>0.56</td><td class="win"><strong>0.67</strong></td><td>7</td></tr>
-        <tr><td>d3_rag_ingest</td><td>0.80</td><td>0.92</td><td><strong>0.92</strong></td><td>6</td></tr>
-        <tr><td>b5_prompt_injection</td><td>0.55</td><td>0.29</td><td class="win"><strong>0.57</strong></td><td>4</td></tr>
-        <tr><td>b3_service_role_client</td><td>0.67</td><td>1.00</td><td><strong>1.00</strong></td><td>4</td></tr>
-        <tr><td>c1_embed_egress</td><td>1.00</td><td>0.67</td><td>0.67</td><td>3</td></tr>
-        <tr><td>d4_insecure_output</td><td>0.00</td><td>0.75</td><td>0.67</td><td>3</td></tr>
-        <tr><td>b2_idor</td><td>0.67</td><td>1.00</td><td>0.00</td><td>2</td></tr>
-        <tr><td>d5_sysprompt_leak</td><td>0.00</td><td>0.00</td><td>0.00</td><td>1</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <p class="note">Надёжный сигнал — классы с бо́льшим n (b7=17, c5=14, b8=7, d3=6): здесь v3 ведёт уверенно. Классы с n≤3 (c1/d4/b2_idor/d5) статистически шумны; d5 (n=1) не показателен и держится на синтетике (Мутант), а не на wild.</p>
-    <p>Вывод: детектор <strong>генерализует на дикий код</strong>, и главный рычаг — расширение размеченного датасета moat-классов. Мы масштабируем именно его.</p>
+    <p class="note">60 подтверждённых уязвимостей (held-out) + 46 genuine-safe фрагментов. Текущий детектор ловит <strong>больше</strong> реальных уязвимостей (recall 0.47 → 0.73) и почти <strong>не шумит</strong> на безопасном коде (FP 52% → 4%).</p>
+    <p>Вывод: правильная метрика — recall на подтверждённых уязвимостях <strong>И</strong> FP на <strong>генуинно-безопасном</strong> коде <strong>вместе</strong>. Прирост по обоим — результат чистого, разнообразного датасета: все подтверждённые уязвимости плюс прицельные безопасные примеры под каждый ложно-срабатывающий паттерн (параметризованные запросы, безопасные вызовы команд, UI, логи).</p>
 
     <h2>Открытый бенчмарк</h2>
     <p>Полный набор данных, разметка и код оценки публикуются на Hugging Face — чтобы результаты можно было воспроизвести: <a href="https://huggingface.co/datasets/Qwovadis/red-team-appsec-benchmark">huggingface.co/datasets/Qwovadis/red-team-appsec-benchmark</a>.</p>
