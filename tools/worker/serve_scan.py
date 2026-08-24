@@ -297,8 +297,11 @@ def scan():
         _f2 = []
         for f in findings:
             blob = (str(f.get("attack_chain", "")) + " " + str(f.get("why", ""))).lower()
-            if f.get("confidence") == "uncertain" and any(m in blob for m in _NO_TAINT):
-                continue                                     # судья опроверг сам себя → выкидываем
+            if any(m in blob for m in _NO_TAINT):
+                if f.get("confidence") == "uncertain":
+                    continue                                 # судья опроверг сам себя → выкидываем
+                if f.get("confidence") == "confirmed":
+                    f["confidence"] = "uncertain"            # само-противоречие → НЕ «подтверждено», демоут
             _f2.append(f)
         findings = _f2
         # 2) Кластер ПЕРВОПРИЧИНЫ (структурно): близкие строки одного класса в одном файле = одна находка

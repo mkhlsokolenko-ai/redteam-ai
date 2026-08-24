@@ -462,11 +462,14 @@ def _render_report(scan: Scan) -> str:
     for i, f in enumerate(scan.findings, 1):
         fix = ""
         if not f.paywalled:
-            fix = (f"<div class=cap>Как эксплуатируется</div><pre>{_e(f.poc)}</pre>"
-                   f"<div class=cap>Фикс (diff)</div><pre class=add>{_e(f.fixCode)}</pre>"
-                   f"<div class=cap>Промпт для Cursor</div><pre>«{_e(f.fixPrompt)}»</pre>")
+            if f.poc:
+                fix += f"<div class=cap>Как эксплуатируется</div><pre>{_e(f.poc)}</pre>"
+            if f.fixCode:
+                fix += f"<div class=cap>Фикс (diff)</div><pre class=add>{_e(f.fixCode)}</pre>"
+            if f.fixPrompt:
+                fix += f"<div class=cap>Промпт для Cursor</div><pre>«{_e(f.fixPrompt)}»</pre>"
         rows += (f"<div class=finding><div class=fh><span class='dot {(_e(f.severity))}'></span>"
-                 f"<b>{i}. {_e(f.title)}</b><span class=conf>{'✓ подтверждено' if f.confidence=='confirmed' else '⚠ требует проверки'}</span></div>"
+                 f"<b>{i}. {_e(f.title)}</b><span class=conf>{'✓ подтверждено судьёй (статически)' if f.confidence=='confirmed' else '⚠ требует проверки'}</span></div>"
                  f"<div class=meta>{_e(f.file)}:{f.line} · severity {_e(f.severity)} · {' · '.join(_e(t) for t in (f.tags or []))}</div>"
                  f"<div class=why>{_e(f.why or f.teaser)}</div>{fix}</div>")
     dt = scan.finished_at.strftime("%d.%m.%Y %H:%M") if scan.finished_at else ""
@@ -535,7 +538,7 @@ def _render_pdf(scan: Scan) -> bytes:
         pdf.set_fill_color(r, g, b); pdf.rect(pdf.l_margin, pdf.get_y() + 1.5, 3, 3, "F")
         pdf.set_x(pdf.l_margin + 6)
         pdf.set_font("DV", "B", 12.5); pdf.set_text_color(20, 20, 20)
-        conf = "подтверждено" if f.confidence == "confirmed" else "требует проверки"
+        conf = "подтверждено судьёй (статически)" if f.confidence == "confirmed" else "требует проверки"
         st = {"fixed": " [починено]", "snoozed": " [отложено]", "false_positive": " [ложное]"}.get(f.status, "")
         pdf.multi_cell(0, 6, f"{i}. {f.title}{st}", new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("DVM", "", 9); pdf.set_text_color(120, 120, 120)

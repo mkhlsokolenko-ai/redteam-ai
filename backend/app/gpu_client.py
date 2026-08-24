@@ -20,6 +20,14 @@ _MOCK_CATALOG = [
      "poc": "GET /download?f=../../etc/passwd → содержимое чужого файла",
      "fixCode": "base = os.path.realpath(BASE_DIR); full = os.path.realpath(os.path.join(base, user_path)); assert full.startswith(base + os.sep)",
      "fixPrompt": "Нормализуй путь через realpath и проверь, что он внутри разрешённого базового каталога; иначе верни 403."},
+    {"cls": "unsafe_deserialization", "group": "Injection", "severity": "high", "confidence": "confirmed",
+     "title": "Небезопасная десериализация (pickle/yaml) — потенциальная RCE", "tags": ["OWASP A08", "CWE-502"],
+     "teaser": "Недоверенные данные десериализуются форматом, допускающим выполнение кода.",
+     "sink": "pickle.load(untrusted)", "taint_path": "req.body/upload → pickle.load / yaml.load → выполнение",
+     "why": "pickle.load (и yaml.load без SafeLoader, marshal, jsonpickle) исполняют произвольный код при десериализации. Если содержимое контролирует недоверенный источник — это RCE. Валидация формата ПЕРЕД десериализацией не спасает.",
+     "poc": "Загрузить pickle с __reduce__, вызывающим os.system — код исполнится в момент pickle.load.",
+     "fixCode": "# НЕ десериализуй недоверенное pickle. Перейди на данные без выполнения кода:\ndata = json.loads(raw)            # строгая схема\n# yaml: yaml.safe_load(raw)  (не yaml.load)",
+     "fixPrompt": "Убери pickle/непроверяемую десериализацию недоверенного ввода: перейди на JSON/MessagePack со строгой схемой (или yaml.safe_load). Валидация формата перед pickle.load НЕ делает его безопасным."},
     {"cls": "a3_secret_leak", "group": "Config", "severity": "critical", "confidence": "confirmed",
      "title": "Утечка секрета — service_role ключ в клиентском бандле", "tags": ["OWASP A05", "CWE-522"],
      "teaser": "Сервисный ключ может попасть в браузер — RLS обходится целиком.",
@@ -281,9 +289,14 @@ def _run_real(repo_url: str, tier: str, loc: int, github_token: str | None = Non
         is_pdn = cls.startswith("pdn_")
         # ПРЕДПОЧИТАЕМ богатый вывод Экзекьютера (attack_chain/why/poc/fix_prompt) каталогу —
         # каталог = фолбэк только для полей, что Экзекьютер не дал. ПДн даёт свой title/chain.
+        # Каталог-PoC/fix = ТИПОВОЙ пример класса, не привязан к этому коду. Показываем его как
+        # «КАК ЭКСПЛУАТИРУЕТСЯ» ТОЛЬКО для находок, подтверждённых судьёй (у них PoC от Экзекьютера
+        # обычно есть). Для неподтверждённых каталог-шаблон НЕ подставляем (иначе шаблонная
+        # галлюцинация — /api/docs/1042 на чужой репо). Промпт для IDE = обобщённый, оставляем.
+        _confirmed = f.get("confidence") == "confirmed"
         why = f.get("why") or meta["why"]
-        poc = f.get("poc") or meta["poc"]
-        fix_code = f.get("fix") or meta["fixCode"]
+        poc = f.get("poc") or (meta["poc"] if _confirmed else "")
+        fix_code = f.get("fix") or (meta["fixCode"] if _confirmed else "")
         fix_prompt = f.get("fix_prompt") or meta["fixPrompt"]
         teaser = (f.get("attack_chain", "")[:200] if is_pdn else (why[:160] if why else meta["teaser"]))
         findings.append({

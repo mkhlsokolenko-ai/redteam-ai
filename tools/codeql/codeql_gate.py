@@ -28,7 +28,7 @@ RULE2CLS = {
     "py/sql-injection": "a3_sqli",
     "py/path-injection": "path_traversal",
     "py/reflective-xss": "a4_xss",
-    "py/unsafe-deserialization": "d4_insecure_output",
+    "py/unsafe-deserialization": "unsafe_deserialization",
     "py/tarslip": "d4_insecure_output",
     # JavaScript / TypeScript
     "js/command-line-injection": "a5_cmdi",
@@ -36,7 +36,7 @@ RULE2CLS = {
     "js/request-forgery": "d2_ssrf",
     "js/sql-injection": "a3_sqli",
     "js/xss": "a4_xss",
-    "js/unsafe-deserialization": "d4_insecure_output",
+    "js/unsafe-deserialization": "unsafe_deserialization",
     "js/path-injection": "path_traversal",
 }
 
