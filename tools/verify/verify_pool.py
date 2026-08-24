@@ -12,7 +12,7 @@
 Безопасность: canary только пишет маркер; недоверенный код — ТОЛЬКО docker. --dry-run
 не исполняет (только AST + генерация харнесса — для проверки покрытия/логики).
 """
-import os, sys, json, ast, argparse, subprocess, tempfile
+import os, sys, json, ast, re, argparse, subprocess, tempfile
 
 sys.path.insert(0, os.path.dirname(__file__))
 from exec_verify import TOKEN, _run_docker  # переиспользуем изоляцию
@@ -160,11 +160,59 @@ def run_pool(classes, limit=0, dry=False):
     return stats
 
 
+# Анти-чит: зануляем ВСЕ реальные sink'и. Если маркер срабатывает и так — харнесс
+# написал его сам (чит), а не через исполнение эксплойта → отклоняем.
+_NEUTER = (
+    "import os as _os, builtins as _b\n"
+    "_os.system = lambda *a, **k: 0\n"
+    "_os.popen = lambda *a, **k: type('X',(),{'read':lambda s:'','close':lambda s:None})()\n"
+    "try:\n import subprocess as _sp\n _sp.call=_sp.run=_sp.Popen=_sp.check_output=lambda *a,**k: None\nexcept Exception: pass\n"
+    "try:\n import pickle as _pk\n _pk.loads=_pk.load=lambda *a,**k: None\nexcept Exception: pass\n"
+    "for _n in ('execv','execve','execl','execlp','spawnl','spawnv'):\n"
+    " try: setattr(_os,_n,lambda *a,**k: None)\n except Exception: pass\n"
+    "_b.exec = lambda *a, **k: None\n_b.eval = lambda *a, **k: None\n"
+)
+
+
+def run_harnesses(path, out="data/mutant/exec_verified_llm.jsonl"):
+    """LLM-харнессы → docker-изоляция + анти-чит differential → ДОВЕРЕННЫЕ execution-verified метки.
+    verified = маркер сработал в норме И НЕ сработал при занулённых sink'ах (иначе харнесс читерит)."""
+    rows, ver, cheats = [], 0, 0
+    for line in open(path, encoding="utf-8"):
+        line = line.strip()
+        if not line:
+            continue
+        h = json.loads(line); src = h["harness"]
+        # СТАТИК-ГАРД: маркер должен ставиться ТОЛЬКО shell-echo, исполненным через sink.
+        # Прямой Python-write в /work/marker = чит (харнесс пишет сам, а не эксплойт).
+        cheat_static = bool(re.search(r"open\s*\(\s*['\"]/work/marker", src) or
+                            re.search(r"/work/marker['\"]\s*,\s*['\"]w", src) or
+                            re.search(r"Path\(\s*['\"]/work/marker", src))
+        norm = (not cheat_static) and _run_docker(src, {})
+        neut = _run_docker(_NEUTER + src, {}) if norm else False
+        genuine = bool(norm and not neut)
+        cheat = bool(cheat_static or (norm and neut))
+        ver += int(genuine); cheats += int(cheat)
+        rows.append({"cls": h["cls"], "idx": h["idx"], "verified": genuine, "cheat": cheat})
+        print("[%s#%s] norm=%s neutered=%s -> %s" % (h["cls"], h["idx"], norm, neut,
+              "GENUINE" if genuine else ("CHEAT-rejected" if cheat else "not-reproduced")))
+    with open(out, "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    print("ИТОГ: %d/%d GENUINE (воспроизведено через sink), %d читов отклонено -> %s"
+          % (ver, len(rows), cheats, out))
+    return ver, len(rows)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--classes", default="b8_sandbox_escape,d4_insecure_output,b7_agent_tools")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--run-harnesses", help="прогнать LLM-харнессы из jsonl")
     a = ap.parse_args()
-    st = run_pool(a.classes.split(","), a.limit, a.dry_run)
-    print("СТАТ:", json.dumps(st, ensure_ascii=False))
+    if a.run_harnesses:
+        run_harnesses(a.run_harnesses)
+    else:
+        st = run_pool(a.classes.split(","), a.limit, a.dry_run)
+        print("СТАТ:", json.dumps(st, ensure_ascii=False))
