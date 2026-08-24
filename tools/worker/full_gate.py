@@ -271,7 +271,7 @@ def _recall_llm(repo_dir: str) -> list[dict]:
         return []
     items = [{"code": c[2]} for c in chunks]
     # #6: Гончая видит ВСЕ чанки (ai-native), Гемме — только классик-подмножество (меньше вызовов Геммы = быстрее).
-    gemma_idx = [i for i, c in enumerate(chunks) if _CLASSIC_INTEREST.search(c[2])]
+    gemma_idx = [] if not GEMMA_URL else [i for i, c in enumerate(chunks) if _CLASSIC_INTEREST.search(c[2])]
     gitems = [items[i] for i in gemma_idx]
 
     def _call(url, path, payload):

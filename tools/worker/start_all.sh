@@ -10,7 +10,7 @@ LOG=$ROOT/logs; mkdir -p "$LOG"
 export HOME=/root
 export PATH="/usr/local/bin:/root/.local/bin:$PATH"
 export VLLM_USE_FLASHINFER_SAMPLER=0   # без nvcc/JIT: greedy-семплинг нативный (flashinfer требует CUDA-toolkit)
-export HOUND_URL=http://127.0.0.1:8902 GEMMA_URL=http://127.0.0.1:8903 EXECUTOR_URL=http://127.0.0.1:8904
+export HOUND_URL=http://127.0.0.1:8902 GEMMA_URL= EXECUTOR_URL=http://127.0.0.1:8904
 export RECALL_ENABLE=1 CODEQL_ENABLE=1
 export RECALL_MAX_CHUNKS=${RECALL_MAX_CHUNKS:-200}   # SLA-кап: режет хвост больших репо (300→200); tunable
 export SEMGREP_BIN=$ROOT/.venv/bin/semgrep
@@ -34,11 +34,11 @@ cd $ROOT/tools/executor
 VLLM_GPU_UTIL=0.42 VLLM_MAXLEN=8192 EXECUTOR_MODE=fewshot setsid $VLLM serve_executor_vllm.py --port 8904 >"$LOG/executor.log" 2>&1 &
 wait_health http://127.0.0.1:8904/health "Экзекьютер" 200 || true
 
-echo "=== [3/4] Codestral классик-детектор vLLM-AWQ :8903 ==="
+# [ОТКЛЮЧЁН классик-детектор — v3 покрывает классику] echo "=== [3/4] Codestral классик-детектор vLLM-AWQ :8903 ==="
 cd $ROOT/tools/cascade
-GEMMA_BASE="${CLASSIC_MODEL:-TechxGenus/Codestral-22B-v0.1-AWQ}" GEMMA_QUANT=awq VLLM_EAGER=1 \
-  VLLM_GPU_UTIL=0.32 VLLM_MAXLEN=4096 setsid $VLLM serve_gemma_vllm.py --port 8903 >"$LOG/gemma.log" 2>&1 &
-wait_health http://127.0.0.1:8903/health "Codestral" 200 || true
+# [ОТКЛЮЧЁН классик-детектор — v3 покрывает классику] GEMMA_BASE="${CLASSIC_MODEL:-TechxGenus/Codestral-22B-v0.1-AWQ}" GEMMA_QUANT=awq VLLM_EAGER=1 \
+# [ОТКЛЮЧЁН классик-детектор — v3 покрывает классику]   VLLM_GPU_UTIL=0.32 VLLM_MAXLEN=4096 setsid $VLLM serve_gemma_vllm.py --port 8903 >"$LOG/gemma.log" 2>&1 &
+# [ОТКЛЮЧЁН классик-детектор — v3 покрывает классику] wait_health http://127.0.0.1:8903/health "Codestral" 200 || true
 
 echo "=== [4/4] serve_scan :8910 ==="
 cd $ROOT/tools/worker

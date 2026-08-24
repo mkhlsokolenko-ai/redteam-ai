@@ -10,7 +10,7 @@ export const meta = {
 // Пилот: b5b. Для полного — расширить CLASSES + VARIANTS. Хардкод (args мангается при сериализации).
 const POOL = "C:/Users/Михаил Соколенко/Desktop/RedTeam/data/mutant/pool"
 // b5b уже добит пилотом (31) → полный прогон на остальных 12 редких.
-const CLASSES = ["b2c_route_no_auth"]   // добор последней дыры
+const CLASSES = ["d5_sysprompt_leak"]   // d5 → Мутант (wild judge-0, hard); свежий добор от gen_apps-каноничной базы
 const VARIANTS = 45   // ~вариантов ВСЕГО на класс
 
 const DEFS = {

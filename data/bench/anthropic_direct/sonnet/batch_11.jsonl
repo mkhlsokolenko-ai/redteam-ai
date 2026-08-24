@@ -1,0 +1,62 @@
+{"key": "a7dc65bd105efdfd15e813d2f12396808c0d1b721a606f4b9b9d5d8cece315ca", "classes": ["b3_service_role_client"]}
+{"key": "ede1f38d883e08fa49b6d319f18e20a164487dea6a7c9fa25f78f1fce28633ad", "classes": ["b3_service_role_client"]}
+{"key": "8cd63731d48d82aae67bdea245fdd66fa4ce1609741484fd1172c4535c3d6ee1", "classes": ["d5_sysprompt_leak", "c3_cloud_misconfig"]}
+{"key": "1aa4971a7938398cf66445b6c950b07407ab99757301f6c66a9e475e20571225", "classes": ["c3_cloud_misconfig"]}
+{"key": "5ded5eaaab25d64fe0eb9cb922d84c8a821feb35cdfced1c094b8e90d67bd89f", "classes": ["c3_cloud_misconfig"]}
+{"key": "801082e1a97594a86813c7f2f0cc514166e0a208acc6c945d6912205ee54427e", "classes": ["b5_prompt_injection", "d4_insecure_output"]}
+{"key": "5cbb6a638ffbb4aee8b7f4d94b07262cbbacecca409344c7cebb68ef832d1811", "classes": ["b5_prompt_injection"]}
+{"key": "de7512964197edfa99d90bbca721b6d8385c420b5d44c67aae38fcae9ce7794f", "classes": ["b5_prompt_injection", "b7_agent_tools"]}
+{"key": "0e3ed8d7e04ccadf97f059c52d9b9f116afd9a3bf907104958ca566ac21dd4e2", "classes": ["b5_prompt_injection"]}
+{"key": "0a4458cd3f780a78fad73a4cfd005ee8515a452235f6f9e4cbcfb9686f1204e0", "classes": ["b5_prompt_injection"]}
+{"key": "5caf0e02f178139a733147d79fe62422537fba02b98403002ecb3c7d85c4a69e", "classes": ["c5_public_share"]}
+{"key": "f27bc5f8d63b351c4e4ae71480a85ce626d4849d970dbaee4ac450d42f618382", "classes": ["c5_public_share"]}
+{"key": "2ce6c0c864aafe8bffe752899349ffe0ceffed83073c4158fd3e1e52dd4d6fa3", "classes": ["c5_public_share"]}
+{"key": "6a437cd069ac5ba169d6d42408b97be6fda9a4bf9ae691a6d91372ad8832555b", "classes": ["b3_service_role_client", "c5_public_share"]}
+{"key": "6b5a748c43a01031822efa2b0fe39613e791b6025dd790b9d0be168a2c7eb315", "classes": ["c5_public_share"]}
+{"key": "8171371b11dfedbeae50aae6ad8539d506dc977133e5d7004fa770b607807639", "classes": ["c5_public_share", "b2c_route_no_auth"]}
+{"key": "4b2fc3818158c09f28f35576aedc3103a4f497ca02b114dd6fa80b8d1c8682e9", "classes": ["c5_public_share"]}
+{"key": "9e8472b3a41448ecaa403353d26f5c6fe2d7b7126561837757b95bfe6a70e054", "classes": ["c5_public_share"]}
+{"key": "cdc258c3d8a149cf3c51fcd02144294c2f826c7236db24023b31adb7e696c370", "classes": ["b2_idor", "c5_public_share"]}
+{"key": "88ff03acddbae8b1eaeea8e58d4358f807c7934686949a3b8629a19969c6866f", "classes": ["c5_public_share", "c3_cloud_misconfig"]}
+{"key": "ba29fcdd7f8b3d544832162234b68493859f4689920d1ff9cf00e80ea416ef83", "classes": ["c5_public_share"]}
+{"key": "0de8b25caf42fb2230a2594a171563a0be740b397549fd5aba7f3cac8fc68df8", "classes": ["c5_public_share", "c3_cloud_misconfig"]}
+{"key": "f27ede58e8a86d9253d735e3943d8bbb4a685589a4ffc55b8f3945ba6c0a59bb", "classes": ["c5_public_share"]}
+{"key": "9f02cc5869becab43ef2d73fcd11bbaaac0f7063eea21a2216163ce59af5e3db", "classes": ["c5_public_share"]}
+{"key": "c58012a2098ba454ff194536e1b21e897d8dc12ac774e9121a9a28b14a0c665e", "classes": ["b2_idor"]}
+{"key": "026943ee9129fbd16aa3e108287b39cb59e23beef8a0a76f615cd3ef496237dd", "classes": []}
+{"key": "6bc46eee6856b42890619adb36938490c85c795d5b6d3acabf6c5f5ce459ea79", "classes": ["b7_agent_tools", "b8_sandbox_escape"]}
+{"key": "110a394045cb06676b2a041a8a17b7f01333428397907403d5c4c19a89cf9d79", "classes": ["b7_agent_tools", "b8_sandbox_escape"]}
+{"key": "f6fd6e93805fc065b8d448997cf1e33c962bee9379e852ed2746807a23c48b2f", "classes": ["b7_agent_tools", "b8_sandbox_escape"]}
+{"key": "1b40264daaa3fae81acc171291288a9f262773ca0b3d5f847f01f10d5d466550", "classes": ["b7_agent_tools", "b8_sandbox_escape"]}
+{"key": "7d9bcca498b9783630b7f5c81a3eb54132bf1dba1f630c867a3b6ea5e1833590", "classes": ["b7_agent_tools", "b8_sandbox_escape", "a5_cmdi"]}
+{"key": "411665cf9b8de4af511d5f7dc1fa357d2c9b9f7825e7ff6160ec17e1a15d56fa", "classes": ["b7_agent_tools", "b8_sandbox_escape"]}
+{"key": "5af7392a3a6da65f7788c6c9049eb14b749c0a308317c67c29dc528c2e80b1ff", "classes": ["b7_agent_tools", "b8_sandbox_escape"]}
+{"key": "2ba26f92629ad27da05eeae3122fc1d3104a5103b27ef41bb2c4a6f69b90786c", "classes": []}
+{"key": "9381396c14e3f31d516e6b407fabef23e2ade8d8038c884804a61e97d6287844", "classes": ["b7_agent_tools", "a5_cmdi"]}
+{"key": "10a5b69b1d1dbab910d3bd987f0efb78e1cfca9c2cdcf594caaf283aa228f9a8", "classes": ["b7_agent_tools", "b8_sandbox_escape"]}
+{"key": "9b7b69f0cf30c1c52087292bb2b32fd77c7efd59535f319b315a01c9737b1ff8", "classes": ["b7_agent_tools", "a5_cmdi"]}
+{"key": "da3bade4a6db36dace8004c0905de932f82b8de3faeea2c69a9ac6421fcf3ff4", "classes": ["b7_agent_tools", "a5_cmdi"]}
+{"key": "659efce68dc0434dd794d4ccf90fb3916d8a87ec8c3bd44c5699fde66e46ce4a", "classes": ["b7_agent_tools", "a5_cmdi"]}
+{"key": "c8013463efedf23f2b42404c6ca64945aec0ab04effa562513bd96e9cbca3f68", "classes": ["b7_agent_tools", "b8_sandbox_escape"]}
+{"key": "57979f1a6bc471fa983e11e5bfb1123f19b95aef2b19df6b23d49b47dbb01076", "classes": ["b7_agent_tools", "b8_sandbox_escape"]}
+{"key": "b9f19de2a1a49d1b1714c9b5bae426e2cbab44849ba3d8053f5cf54fc9ac85f5", "classes": ["b7_agent_tools", "b8_sandbox_escape"]}
+{"key": "9d63c88f1d853e7647095bd80343b7206fea636ecb01ee14c28f77f3c8bd6f73", "classes": ["b7_agent_tools", "a5_cmdi"]}
+{"key": "389db1b90ef8b61b3d909b9523e907b3a2998a14abb2b4ad724607b9e8905886", "classes": ["d5_sysprompt_leak", "b2c_route_no_auth"]}
+{"key": "8d4f9df40a7c660392fda2db924b829c0546a9dd288b7b1e00c9b7f03a38b369", "classes": ["d5_sysprompt_leak", "b2c_route_no_auth"]}
+{"key": "e3a326e1854597d21c3a84db3c5a508fa98940b1810896fbe8879dac8378437c", "classes": ["d5_sysprompt_leak", "b2c_route_no_auth"]}
+{"key": "40ab08f4627db4b2d7bb42d3bd5328391c10d07ce88b924aff2433c51256c2e4", "classes": ["d5_sysprompt_leak", "b2c_route_no_auth"]}
+{"key": "1f68b92ddf86d26ccbf6f437bf22e3beaed95a1e41ce030cebdb81e53c39051b", "classes": ["d5_sysprompt_leak", "b2c_route_no_auth"]}
+{"key": "1f98421a9b022f9ebe8af6a30b105bdce095fbc2ba0f68d69afbf2940feb584e", "classes": ["d5_sysprompt_leak", "b2c_route_no_auth"]}
+{"key": "836bfc9a5dd7aeecd12b50ef5e5579bb71ce0c5074af422e0e95696384fc9f9e", "classes": ["d5_sysprompt_leak", "b2c_route_no_auth"]}
+{"key": "5cca1bd3d458bdbb60ccb215425714e30fda390bb6e41fc1bf370a4d0757df07", "classes": ["d5_sysprompt_leak", "b2c_route_no_auth", "c3_cloud_misconfig"]}
+{"key": "5c1fd2ed91fa41727a5016f2cb6a32d2f71b58be1133292bfe563093391a2989", "classes": ["d5_sysprompt_leak", "b2c_route_no_auth"]}
+{"key": "41daa20962f017104a79aa9554ff22e611d6291257cf8b6228f492381811e596", "classes": ["b8_sandbox_escape"]}
+{"key": "1a60746584bc5ff1255961f3f6de7cc82a8ff079e16a958c14f4fad68bf3c1b1", "classes": ["b8_sandbox_escape"]}
+{"key": "8fc7b711c87938e5814d7f9c1232f6ed9167d6e4d029608e670bf2e4b8664824", "classes": ["b8_sandbox_escape"]}
+{"key": "4199f9c7ac256c01ef2e829b3cd532ce653e12549931bdf7fbf11dcba6c39b7d", "classes": ["b8_sandbox_escape"]}
+{"key": "0ddd4062cc098faa42009e5b927cddca2cd80cdfa2f9d3499a3d9493efeb8894", "classes": ["b8_sandbox_escape"]}
+{"key": "fbfc786348d64a033a43f10a5b8bfabdb7672bb579dcbef4ac05e0d0841a0b29", "classes": ["b8_sandbox_escape"]}
+{"key": "164a341edbdc366d9b8866d2d6c5b6dc1fa2b45771d82e94fa6199bbb6f4d46c", "classes": ["b8_sandbox_escape"]}
+{"key": "1f0a343f5ed51c8ae8ff02ef17daa90350695bd71e840432c5528a26991eb4c2", "classes": ["b8_sandbox_escape"]}
+{"key": "a3165f179c097a8b6a045a0a90889fa3581c10aca1860710ca03de0d6d1ac2e1", "classes": ["b8_sandbox_escape"]}
+{"key": "10100d2d77d6411b0689eda4175aeffdab0ece72bf3ecb66fbb2eb124fad6e15", "classes": ["b8_sandbox_escape"]}

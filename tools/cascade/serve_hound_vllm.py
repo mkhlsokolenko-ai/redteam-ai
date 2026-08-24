@@ -13,7 +13,7 @@ from vllm import LLM, SamplingParams
 from transformers import AutoTokenizer
 
 # МЕРЖЕНАЯ модель (LoRA v312ds влита в Qwen-3B) → vLLM без LoRA/punica (не нужен C-компилятор).
-MODEL = os.environ.get("HOUND_MODEL", "/root/RedTeam/data/models/hound-merged-v312ds")
+MODEL = os.environ.get("HOUND_MODEL", "/root/RedTeam/data/models/hound-merged-v3")
 # токенайзер с chat_template берём из базовой Qwen (в мерж-дире template не сохранился)
 TOK_SRC = os.environ.get("HOUND_TOK", "Qwen/Qwen2.5-Coder-3B-Instruct")
 SYSTEM = ("Ты — детектор ПОВЕРХНОСТИ уязвимостей в vibe-coded коде. По фрагменту определи, "

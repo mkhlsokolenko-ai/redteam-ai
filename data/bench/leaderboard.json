@@ -1,0 +1,92 @@
+{
+  "benchmark": "AI-SaaS AppSec Benchmark",
+  "version": "v2",
+  "held_out": "heldout_public_v2.jsonl",
+  "n": 755,
+  "measurable_classes": 15,
+  "metric": "multi-label macro-F1",
+  "harness": "single-shot: каждой системе даётся код+определения, один ответ strict-JSON",
+  "leaderboard": [
+    {
+      "system": "red-team.tech (детектор Гончая v3, локально)",
+      "macro_F1": 0.654,
+      "macro_F1_ai_native": 0.7,
+      "macro_F1_classic": 0.613,
+      "exact_match": 0.936
+    },
+    {
+      "system": "GPT-5",
+      "macro_F1": 0.538,
+      "macro_F1_ai_native": 0.591,
+      "macro_F1_classic": 0.491,
+      "exact_match": 0.579
+    },
+    {
+      "system": "Qwen3.8-27B",
+      "macro_F1": 0.498,
+      "macro_F1_ai_native": 0.539,
+      "macro_F1_classic": 0.461,
+      "exact_match": 0.589
+    },
+    {
+      "system": "Claude Sonnet 4.6",
+      "macro_F1": 0.472,
+      "macro_F1_ai_native": 0.445,
+      "macro_F1_classic": 0.497,
+      "exact_match": 0.587
+    },
+    {
+      "system": "DeepSeek v4-pro",
+      "macro_F1": 0.472,
+      "macro_F1_ai_native": 0.526,
+      "macro_F1_classic": 0.425,
+      "exact_match": 0.542
+    },
+    {
+      "system": "Gemini 2.5 Pro",
+      "macro_F1": 0.45,
+      "macro_F1_ai_native": 0.468,
+      "macro_F1_classic": 0.434,
+      "exact_match": 0.475
+    },
+    {
+      "system": "Kimi K2",
+      "macro_F1": 0.445,
+      "macro_F1_ai_native": 0.491,
+      "macro_F1_classic": 0.403,
+      "exact_match": 0.587
+    },
+    {
+      "system": "Qwen3-235B",
+      "macro_F1": 0.423,
+      "macro_F1_ai_native": 0.436,
+      "macro_F1_classic": 0.411,
+      "exact_match": 0.538
+    },
+    {
+      "system": "Claude Opus 4.8",
+      "macro_F1": 0.407,
+      "macro_F1_ai_native": 0.32,
+      "macro_F1_classic": 0.484,
+      "exact_match": 0.585
+    },
+    {
+      "system": "DeepSeek v3.1",
+      "macro_F1": 0.404,
+      "macro_F1_ai_native": 0.406,
+      "macro_F1_classic": 0.402,
+      "exact_match": 0.628
+    }
+  ],
+  "non_comparable_note": {
+    "description": "Отдельный агентный многопроходный замер Claude через прямой авторизованный доступ (не одношот — модель свободно рассуждала). НЕ сравним с одношотными строками выше (другой бюджет инференса) и потому НЕ ранжирован.",
+    "claude_sonnet_4.6_agentic": {
+      "macro_F1": 0.58,
+      "macro_F1_ai_native": 0.516
+    },
+    "claude_opus_4.8_agentic": {
+      "macro_F1": 0.57,
+      "macro_F1_ai_native": 0.531
+    }
+  }
+}

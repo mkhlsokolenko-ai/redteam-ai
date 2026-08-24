@@ -34,7 +34,7 @@ log ">>> watchdog старт (интервал ${CHECK}с)"
 while true; do
   kill_orphans
   pgrep -f "serve_hound_vllm"     >/dev/null || { log "!! Гончая мертва → рестарт";     kill_orphans; launch_hound;     sleep 30; }
-  pgrep -f "serve_gemma_vllm"     >/dev/null || { log "!! Codestral мёртв → рестарт";    kill_orphans; launch_codestral; sleep 30; }
+  : # classic-детектор ОТКЛЮЧЁН (v3 покрывает классику) — не респавним :8903
   pgrep -f "serve_executor_vllm"  >/dev/null || { log "!! Экзекьютер мёртв → рестарт";   kill_orphans; launch_executor;  sleep 30; }
   pgrep -f "serve_scan.py"        >/dev/null || { log "!! serve_scan мёртв → рестарт";   launch_scan;                    sleep 5; }
   bash "$ROOT/tools/argus/fullsweep.sh" 2>/dev/null   # harvest-свип self-heal (DONE+running guard)
