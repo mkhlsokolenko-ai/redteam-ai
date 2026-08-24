@@ -26,18 +26,21 @@ SINK_CANARY = {
     "pickle":   "__PICKLE__",   # спец: сериализуем canary-объект
 }
 
+# Современный import-шим (find_spec/exec_module; find_module в 3.12 игнорируется).
+# Мокает ТОЛЬКО нерезолвимые модули (реальные os/json грузятся штатными finder'ами до нас).
 _IMPORT_SHIM = (
-    "import sys, types\n"
+    "import sys, types, importlib.abc, importlib.machinery\n"
     "class _Mock(types.ModuleType):\n"
     "    def __getattr__(self, n):\n"
     "        if n[:1].isupper():\n"
     "            return type(n, (), {'__init__': lambda s,*a,**k: None, '__call__': lambda s,*a,**k: '', '__getattr__': lambda s,n: (lambda *a,**k: '')})\n"
     "        return lambda *a, **k: ''\n"
-    "class _Finder:\n"
-    "    def find_module(self, name, path=None): return self\n"
-    "    def load_module(self, name):\n"
-    "        m = _Mock(name); sys.modules[name] = m; return m\n"
-    "sys.meta_path.append(_Finder())\n"
+    "class _F(importlib.abc.MetaPathFinder, importlib.abc.Loader):\n"
+    "    def find_spec(self, name, path=None, target=None):\n"
+    "        return importlib.machinery.ModuleSpec(name, self)\n"
+    "    def create_module(self, spec): return _Mock(spec.name)\n"
+    "    def exec_module(self, module): pass\n"
+    "sys.meta_path.append(_F())\n"
 )
 
 _SINK_CALLS = {  # ast: имя вызова -> тип sink

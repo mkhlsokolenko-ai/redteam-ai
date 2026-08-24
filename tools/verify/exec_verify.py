@@ -77,14 +77,18 @@ def _run_local(src, env, timeout=8):
 def _run_docker(src, env, timeout=15):
     """Прод-изоляция недоверенного кода. Маркер в tmpfs /work; детект по stdout."""
     with tempfile.TemporaryDirectory() as d:
-        open(os.path.join(d, "r.py"), "w", encoding="utf-8").write(src)
+        rp = os.path.join(d, "r.py")
+        open(rp, "w", encoding="utf-8").write(src)
+        os.chmod(d, 0o755); os.chmod(rp, 0o644)   # non-root контейнер (user 65534) должен читать /src/r.py
         cmd = ["docker", "run", "--rm", "--network", "none", "--read-only",
                "--user", "65534", "--pids-limit", "64", "--memory", "256m", "--cpus", "0.5",
                "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                "--tmpfs", "/work:rw,size=8m,mode=1777", "-v", d + ":/src:ro", "-w", "/src"]
         for k, v in env.items():
             cmd += ["-e", "%s=%s" % (k, v)]
-        cmd += ["python:3.12-slim", "sh", "-c", "python /src/r.py 2>/dev/null; cat /work/marker 2>/dev/null"]
+        # stdout/stderr раннера ГЛУШИМ (иначе safe-echo печатает токен в stdout = ложный positive);
+        # детект — ТОЛЬКО содержимое маркер-файла.
+        cmd += ["python:3.12-slim", "sh", "-c", "python /src/r.py >/dev/null 2>&1; cat /work/marker 2>/dev/null"]
         try:
             r = subprocess.run(cmd, timeout=timeout, capture_output=True, text=True)
             return TOKEN in (r.stdout or "")
