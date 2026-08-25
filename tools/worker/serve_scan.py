@@ -337,6 +337,38 @@ def scan():
                        (is_js and _PY_SIG.search(code) and not _JS_SIG.search(code))
                 if mism:
                     f[key] = ""; f["_poc_grounded"] = True    # снят галлюцинированный PoC (язык не совпал с файлом)
+        # 3b) SINK↔PAYLOAD CONSISTENCY: PoC-payload должен соответствовать типу sink класса.
+        #     Напр. «DROP TABLE» (SQL-payload) в LLM/prompt-sink (b5/d4/d5) — галлюцинация: model-параметр
+        #     идёт в OpenAI-API, не в SQL. Несоответствие → снять PoC + ДЕМОУТ confirmed→uncertain
+        #     (эксплуатируемость НЕ доказана: judge придумал вектор не из этого sink).
+        _PAY_SQL = re.compile(r"(drop\s+table|union\s+select|'\s*or\s+'1'\s*=\s*'1|--\s*$|;\s*(drop|delete|insert)\b)", re.I)
+        _PAY_SHELL = re.compile(r"(;\s*(rm|cat|curl|wget|nc|bash|sh)\b|\|\s*(sh|bash)\b|`[^`]+`|\$\([^)]+\))")
+        _PAY_XSS = re.compile(r"(<script|onerror\s*=|<img\s+src|javascript:|onload\s*=)", re.I)
+        # какие payload-типы УМЕСТНЫ для sink каждого класса (остальные = несоответствие)
+        _SINK_OK = {
+            "a3_sqli": {"sql"}, "a5_cmdi": {"shell"}, "path_traversal": {"path"},
+            "d2_ssrf": {"url"}, "a4_xss": {"xss"}, "d4_insecure_output": {"xss", "shell"},
+            "b8_sandbox_escape": {"shell", "py"}, "b7_agent_tools": {"shell", "py"},
+            "unsafe_deserialization": {"py", "shell"},
+            # LLM/prompt-sink: НЕ sql/shell/xss в payload — вектор через естественный язык/инструкцию
+            "b5_prompt_injection": {"nl"}, "b5b_cot_forgery": {"nl"}, "d5_sysprompt_leak": {"nl"},
+            "d3_rag_ingest": {"nl"}, "c1_embed_egress": {"nl"}, "c2_vector_egress": {"nl"},
+        }
+        for f in findings:
+            if f.get("confidence") != "confirmed":
+                continue
+            cls = f.get("cls", "")
+            ok = _SINK_OK.get(cls)
+            if not ok:
+                continue
+            blob = str(f.get("poc") or "") + " " + str(f.get("attack_chain") or "")
+            pays = set()
+            if _PAY_SQL.search(blob):   pays.add("sql")
+            if _PAY_SHELL.search(blob): pays.add("shell")
+            if _PAY_XSS.search(blob):   pays.add("xss")
+            # payload обнаружен И ни один из них не уместен для sink → несоответствие
+            if pays and not (pays & ok):
+                f["poc"] = ""; f["confidence"] = "uncertain"; f["_sink_payload_mismatch"] = True
         # 4) ДЕПРИОРИТЕТ не-прод путей (tests/docs/eval/examples/fixtures/samples) — не поверхность атаки.
         #    Детекторный шум (hound/gemma/isolation без подтверждения судьёй) здесь = FP → дроп.
         #    Судья-подтверждённое НЕ теряем, но демоутим: не-прод не бывает «подтверждено» → uncertain + low_priority.
