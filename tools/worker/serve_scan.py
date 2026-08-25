@@ -369,6 +369,29 @@ def scan():
             # payload обнаружен И ни один из них не уместен для sink → несоответствие
             if pays and not (pays & ok):
                 f["poc"] = ""; f["confidence"] = "uncertain"; f["_sink_payload_mismatch"] = True
+        # 3c) КЛАСС-СПЕЦИФИЧНЫЕ precision-гарды (по реальному тесту: judge overclaim на d2/b3/b2).
+        # Известные хосты API — атакующий НЕ контролирует хост → httpx/fetch к ним НЕ SSRF.
+        _CONST_HOST = re.compile(
+            r"(github\.com|api\.openai\.com|api\.groq\.com|api\.mistral\.ai|api\.anthropic\.com|"
+            r"googleapis\.com|api\.yookassa\.ru|yoomoney\.ru|api\.robokassa|api\.telegram\.org|"
+            r"huggingface\.co|api\.cohere|\.azure\.com|amazonaws\.com/[a-z0-9-]+/)", re.I)
+        # Клиентский префикс env — признак реальной достижимости ключа с клиента (b3).
+        _CLIENT_ENV = re.compile(r"(VITE_|NEXT_PUBLIC_|REACT_APP_|PUBLIC_|import\.meta\.env|process\.env\.NEXT_PUBLIC)")
+        # Server-route маркеры (Next.js/Express API) — код на СЕРВЕРЕ, ключ там серверный (не b3).
+        _SERVER_ROUTE = re.compile(r"(/api/|route\.(ts|js)|app\.(get|post|put|delete)\(|@app\.route|Depends\()")
+        # b2_idor намеренно НЕ гардим правилом: judge почти всегда пишет «владелец» в chain (overclaim
+        # неотличим от реального IDOR без анализа auth-middleware вне сниппета) → риск потерять реальные.
+        for f in findings:
+            if f.get("confidence") != "confirmed":
+                continue
+            cls = f.get("cls", ""); code = str(f.get("code") or "")
+            blob = str(f.get("poc") or "") + " " + str(f.get("attack_chain") or "") + " " + str(f.get("why") or "")
+            # (1) SSRF к константному хосту → не эксплуатируемо (хост не атакерский, атакующий не задаёт URL)
+            if cls == "d2_ssrf" and _CONST_HOST.search(code + " " + blob) and "169.254" not in blob:
+                f["poc"] = ""; f["confidence"] = "uncertain"; f["_ssrf_const_host"] = True
+            # (2) b3: ключ на server-route без клиентского префикса → серверный ключ, не достижим с клиента
+            elif cls == "b3_service_role_client" and _SERVER_ROUTE.search(code) and not _CLIENT_ENV.search(code):
+                f["poc"] = ""; f["confidence"] = "uncertain"; f["_b3_server_side"] = True
         # 4) ДЕПРИОРИТЕТ не-прод путей (tests/docs/eval/examples/fixtures/samples) — не поверхность атаки.
         #    Детекторный шум (hound/gemma/isolation без подтверждения судьёй) здесь = FP → дроп.
         #    Судья-подтверждённое НЕ теряем, но демоутим: не-прод не бывает «подтверждено» → uncertain + low_priority.

@@ -60,13 +60,13 @@ def main():
         out.append(rec)
         print(f"  [{name}] {len(finds)} находок: {by_conf.get('confirmed',0)} confirmed / "
               f"{by_conf.get('uncertain',0)} uncertain ({dt}с) classes={dict(by_cls)}", flush=True)
-    with open("data/bench/real_repo_results.json", "w", encoding="utf-8") as f:
+    with open("data/bench/real_repo_results2.json", "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     # сводка
     tot_conf = sum(r.get("confirmed", 0) for r in out)
     ok = [r for r in out if "error" not in r]
     print(f"\n=== ИТОГ: {len(ok)}/{len(out)} репо просканировано, {tot_conf} confirmed-находок всего ===", flush=True)
-    print("→ data/bench/real_repo_results.json", flush=True)
+    print("→ data/bench/real_repo_results2.json", flush=True)
 
 
 if __name__ == "__main__":
