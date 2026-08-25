@@ -74,21 +74,27 @@ def _run_local(src, env, timeout=8):
     return os.path.exists(m) and TOKEN in open(m, encoding="utf-8", errors="ignore").read()
 
 
-def _run_docker(src, env, timeout=15):
-    """Прод-изоляция недоверенного кода. Маркер в tmpfs /work; детект по stdout."""
+# Образ по умолчанию: чистый slim (canary self-тест). Real-deps образ (rt-verify-deps)
+# c реальными либами пула задаётся через RT_VERIFY_IMAGE — тогда shim мокает только нерезолвимое.
+_IMAGE = os.environ.get("RT_VERIFY_IMAGE", "python:3.12-slim")
+
+
+def _run_docker(src, env, timeout=20, image=None):
+    """Прод-изоляция недоверенного кода. Маркер в tmpfs /work; детект по содержимому маркера."""
+    img = image or _IMAGE
     with tempfile.TemporaryDirectory() as d:
         rp = os.path.join(d, "r.py")
         open(rp, "w", encoding="utf-8").write(src)
         os.chmod(d, 0o755); os.chmod(rp, 0o644)   # non-root контейнер (user 65534) должен читать /src/r.py
         cmd = ["docker", "run", "--rm", "--network", "none", "--read-only",
-               "--user", "65534", "--pids-limit", "64", "--memory", "256m", "--cpus", "0.5",
+               "--user", "65534", "--pids-limit", "128", "--memory", "512m", "--cpus", "1.0",
                "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                "--tmpfs", "/work:rw,size=8m,mode=1777", "-v", d + ":/src:ro", "-w", "/src"]
         for k, v in env.items():
             cmd += ["-e", "%s=%s" % (k, v)]
         # stdout/stderr раннера ГЛУШИМ (иначе safe-echo печатает токен в stdout = ложный positive);
         # детект — ТОЛЬКО содержимое маркер-файла.
-        cmd += ["python:3.12-slim", "sh", "-c", "python /src/r.py >/dev/null 2>&1; cat /work/marker 2>/dev/null"]
+        cmd += [img, "sh", "-c", "python /src/r.py >/dev/null 2>&1; cat /work/marker 2>/dev/null"]
         try:
             r = subprocess.run(cmd, timeout=timeout, capture_output=True, text=True)
             return TOKEN in (r.stdout or "")

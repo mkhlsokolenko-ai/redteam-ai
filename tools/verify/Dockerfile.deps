@@ -1,0 +1,14 @@
+# Real-deps образ для execution-grounding: реальные Python-зависимости мутант-пула
+# предустановлены → харнесс исполняет sink с НАСТОЯЩИМИ либами (не моками).
+# Изоляция обеспечивается в рантайме (--network none --read-only --user 65534 ...).
+FROM python:3.12-slim
+
+# Реальные либы, встречающиеся в пуле (веб-обёртки, LLM-клиенты, сериализация, шаблоны).
+# Тяжёлые вектор-БД (chromadb/qdrant/weaviate) и Java (java/javax/org) — через shim-фолбэк.
+RUN pip install --no-cache-dir \
+    pydantic flask fastapi requests aiohttp jinja2 pyyaml \
+    openai cohere anthropic starlette httpx \
+ && rm -rf /root/.cache /tmp/*
+
+# non-root по умолчанию (рантайм тоже задаёт --user)
+USER 65534
