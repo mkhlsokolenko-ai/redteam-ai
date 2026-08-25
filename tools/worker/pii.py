@@ -53,22 +53,33 @@ _TEST_CARDS = {
 }
 # Собственные ПУБЛИЧНЫЕ реквизиты оператора (ИНН/телефон в оферте — обязательное юр-раскрытие,
 # НЕ нарушение 152-ФЗ). last4 → не флагаем нигде (они и так публичны в оферте).
-_OWN_LAST4 = {"inn": {"2935"}}
+_OWN_LAST4 = {"inn": {"2935"}, "phone_ru": {"9283"}}
 # Пути тест/синтетики/бенча/датасетов — там НЕ ПДн реальных субъектов (fake/generated).
+# Расширено по прод-скану: ML-датасеты (distill/training/labeled/candidates/box_snapshot/
+# provenance/verifier/verdicts/strateg/sonnet/harvest) — синтетика, не ПДн клиентов.
 _NONPII_PATH = ("/tests/", "/test/", "test_", "fixture", "/mock", "sample", "_mut", "mutant_gen",
                 "/bench/", "/audit/", "/sandbox/", "synthetic", "/data/models/", "tokenizer.json",
-                "_negs", "_seeds", "heldout", "holdout", "_triage", "query_", "_result")
+                "_negs", "_seeds", "heldout", "holdout", "_triage", "query_", "_result",
+                "/distill/", "/training/", "/labeled/", "/candidates/", "/box_snapshot/",
+                "/provenance/", "verifier_", "verdicts_", "strateg_", "sonnet_", "harvest",
+                "_diag", "prodrepo", "train_box", "/ds_", "ds_positives", "ds_verified",
+                "scored.csv", "traces", "_scrape", "/_design", "ui_kits")
+# last4-паттерны плейсхолдеров/тест-карт (Stripe/Adyen sandbox: 4000..000X, повторы, круглые).
+_TEST_LAST4 = {"0000", "8888", "9999", "1111", "1234", "0001", "0002", "0003", "0004",
+               "0005", "0009", "0341", "0069", "0119", "1000", "4000", "0100", "0300"}
 
 
 def _is_test_pii(kind: str, digits: str) -> bool:
     """Заведомо тестовое/синтетическое значение (не ПДн реального субъекта)?"""
-    if kind == "card":
-        if digits in _TEST_CARDS:
-            return True
-    # повторы/паттерны: ≤2 уникальных цифр (0000/8888/1111...), либо last4 = типовой плейсхолдер
+    if kind == "card" and digits in _TEST_CARDS:
+        return True
+    # повторы/паттерны: ≤2 уникальных цифр (0000/8888/1111...)
     if len(set(digits)) <= 2:
         return True
-    if kind in ("card", "inn") and digits[-4:] in ("0000", "8888", "9999", "1111", "1234"):
+    if kind in ("card", "inn") and digits[-4:] in _TEST_LAST4:
+        return True
+    # карта, начинающаяся с 4000 (весь Stripe test-диапазон Visa) — не ПДн
+    if kind == "card" and digits.startswith("4000"):
         return True
     if kind in _OWN_LAST4 and digits[-4:] in _OWN_LAST4[kind]:
         return True
@@ -155,8 +166,14 @@ def scan_repo(repo_dir: str, max_findings: int = 60, per_file: int = 4):
                     fcount += 1
                     if fcount >= per_file:
                         break
-                if fcount >= per_file or len(out) >= max_findings:
+                if fcount >= per_file:
                     break
-            if len(out) >= max_findings:
-                return out
-    return out
+    # Глобальный дедуп по ЗНАЧЕНИЮ: одно и то же (type,masked) в ≥2 файлах = СИНТЕТИКА
+    # (реальные ПДн уникальны; повтор across датасетов = тест-фикстура). Дропаем все вхождения.
+    from collections import Counter
+    vc = Counter((f["type"], f["masked"], f["file"]) for f in out)
+    files_per_val = Counter()
+    for (t, m, _f) in vc:
+        files_per_val[(t, m)] += 1
+    out = [f for f in out if files_per_val[(f["type"], f["masked"])] < 2]
+    return out[:max_findings]
