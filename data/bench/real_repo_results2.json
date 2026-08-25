@@ -1,0 +1,174 @@
+[
+ {
+  "repo": "Vulnerable-Flask-App",
+  "sec": 52.1,
+  "total": 14,
+  "confirmed": 3,
+  "uncertain": 11,
+  "static": 0,
+  "confirmed_by_cls": {
+   "a5_cmdi": 2,
+   "b2_idor": 1
+  }
+ },
+ {
+  "repo": "dvpwa",
+  "sec": 52.3,
+  "total": 12,
+  "confirmed": 1,
+  "uncertain": 11,
+  "static": 0,
+  "confirmed_by_cls": {
+   "d4_insecure_output": 1
+  }
+ },
+ {
+  "repo": "command-injection-app",
+  "error": "HTTP Error 400: BAD REQUEST",
+  "sec": 0.1
+ },
+ {
+  "repo": "dvna",
+  "sec": 37.9,
+  "total": 21,
+  "confirmed": 7,
+  "uncertain": 14,
+  "static": 0,
+  "confirmed_by_cls": {
+   "a3_sqli": 1,
+   "a5_cmdi": 1,
+   "b2_idor": 3,
+   "d2_ssrf": 1,
+   "d3_rag_ingest": 1
+  }
+ },
+ {
+  "repo": "railsgoat",
+  "sec": 62.8,
+  "total": 30,
+  "confirmed": 3,
+  "uncertain": 27,
+  "static": 0,
+  "confirmed_by_cls": {
+   "b2_idor": 1,
+   "d4_insecure_output": 1,
+   "js/bad-tag-filter": 1
+  }
+ },
+ {
+  "repo": "dvws-node",
+  "sec": 71.2,
+  "total": 42,
+  "confirmed": 20,
+  "uncertain": 22,
+  "static": 0,
+  "confirmed_by_cls": {
+   "a3_sqli": 4,
+   "a5_cmdi": 2,
+   "b2_idor": 4,
+   "b5_prompt_injection": 1,
+   "c3_cloud_misconfig": 2,
+   "d2_ssrf": 3,
+   "d3_rag_ingest": 2,
+   "d4_insecure_output": 2
+  }
+ },
+ {
+  "repo": "DVWA",
+  "sec": 27.8,
+  "total": 0,
+  "confirmed": 0,
+  "uncertain": 0,
+  "static": 0,
+  "confirmed_by_cls": {}
+ },
+ {
+  "repo": "langchain",
+  "sec": 252.1,
+  "total": 1011,
+  "confirmed": 1,
+  "uncertain": 1010,
+  "static": 0,
+  "confirmed_by_cls": {
+   "openai-missing-moderation": 1
+  }
+ },
+ {
+  "repo": "llama_index",
+  "sec": 220.2,
+  "total": 222,
+  "confirmed": 2,
+  "uncertain": 220,
+  "static": 0,
+  "confirmed_by_cls": {
+   "d4_insecure_output": 1,
+   "openai-missing-moderation": 1
+  }
+ },
+ {
+  "repo": "privateGPT",
+  "sec": 59.8,
+  "total": 42,
+  "confirmed": 0,
+  "uncertain": 42,
+  "static": 0,
+  "confirmed_by_cls": {}
+ },
+ {
+  "repo": "localGPT",
+  "sec": 52.0,
+  "total": 24,
+  "confirmed": 0,
+  "uncertain": 24,
+  "static": 0,
+  "confirmed_by_cls": {}
+ },
+ {
+  "repo": "AutoGPT",
+  "sec": 146.4,
+  "total": 151,
+  "confirmed": 5,
+  "uncertain": 146,
+  "static": 0,
+  "confirmed_by_cls": {
+   "b8_sandbox_escape": 4,
+   "openai-missing-moderation": 1
+  }
+ },
+ {
+  "repo": "AgentGPT",
+  "sec": 40.6,
+  "total": 46,
+  "confirmed": 2,
+  "uncertain": 44,
+  "static": 0,
+  "confirmed_by_cls": {
+   "b3_service_role_client": 1,
+   "d2_ssrf": 1
+  }
+ },
+ {
+  "repo": "chatbot-ui",
+  "sec": 37.4,
+  "total": 50,
+  "confirmed": 9,
+  "uncertain": 41,
+  "static": 0,
+  "confirmed_by_cls": {
+   "b3_service_role_client": 3,
+   "b5_prompt_injection": 1,
+   "d2_ssrf": 2,
+   "d3_rag_ingest": 2,
+   "d4_insecure_output": 1
+  }
+ },
+ {
+  "repo": "LibreChat",
+  "sec": 46.9,
+  "total": 37,
+  "confirmed": 0,
+  "uncertain": 37,
+  "static": 0,
+  "confirmed_by_cls": {}
+ }
+]
