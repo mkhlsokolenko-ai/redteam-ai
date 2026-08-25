@@ -43,6 +43,38 @@ def _inn(num: str) -> bool:
     return False
 
 
+# ── FP-фильтры (по прод-скану: масс-FP на test-картах/юр-раскрытии/дублях) ──
+# Известные тестовые номера карт (Stripe/Visa/MC/Amex sandbox) — проходят Luhn, но НЕ ПДн.
+_TEST_CARDS = {
+    "4111111111111111", "4242424242424242", "4012888888881881", "4000000000000002",
+    "5555555555554444", "5105105105105100", "2223003122003222", "5200828282828210",
+    "378282246310005", "371449635398431", "6011111111111117", "30569309025904",
+    "3566002020360505", "6200000000000005",
+}
+# Собственные ПУБЛИЧНЫЕ реквизиты оператора (ИНН/телефон в оферте — обязательное юр-раскрытие,
+# НЕ нарушение 152-ФЗ). last4 → не флагаем нигде (они и так публичны в оферте).
+_OWN_LAST4 = {"inn": {"2935"}}
+# Пути тест/синтетики/бенча/датасетов — там НЕ ПДн реальных субъектов (fake/generated).
+_NONPII_PATH = ("/tests/", "/test/", "test_", "fixture", "/mock", "sample", "_mut", "mutant_gen",
+                "/bench/", "/audit/", "/sandbox/", "synthetic", "/data/models/", "tokenizer.json",
+                "_negs", "_seeds", "heldout", "holdout", "_triage", "query_", "_result")
+
+
+def _is_test_pii(kind: str, digits: str) -> bool:
+    """Заведомо тестовое/синтетическое значение (не ПДн реального субъекта)?"""
+    if kind == "card":
+        if digits in _TEST_CARDS:
+            return True
+    # повторы/паттерны: ≤2 уникальных цифр (0000/8888/1111...), либо last4 = типовой плейсхолдер
+    if len(set(digits)) <= 2:
+        return True
+    if kind in ("card", "inn") and digits[-4:] in ("0000", "8888", "9999", "1111", "1234"):
+        return True
+    if kind in _OWN_LAST4 and digits[-4:] in _OWN_LAST4[kind]:
+        return True
+    return False
+
+
 # Границы (?<![A-Za-z0-9]) / (?![A-Za-z0-9]) — чтобы НЕ матчить внутри API-ключей/хешей/токенов (FP).
 _B, _E = r"(?<![A-Za-z0-9])", r"(?![A-Za-z0-9])"
 _RECOGNIZERS = [
@@ -74,6 +106,8 @@ def scan_text(text: str):
             val = m.group()
             if validator and not validator(val):
                 continue
+            if _is_test_pii(kind, re.sub(r"\D", "", val)):
+                continue                                    # тест/синтетика/собственные реквизиты → не ПДн
             taken.append(span)
             out.append({"type": kind, "masked": _mask(kind, val)})
     return out
@@ -85,7 +119,7 @@ _TYPE_RU = {"snils": "СНИЛС", "inn": "ИНН", "card": "банковска�
 
 def scan_repo(repo_dir: str, max_findings: int = 60, per_file: int = 4):
     """Найти ПДн (152-ФЗ) в текстовых файлах репо. Значения МАСКИРУЮТСЯ. Возвращает finding-dict'ы."""
-    out = []
+    out, _seen = [], set()
     for root, dirs, files in os.walk(repo_dir):
         dirs[:] = [d for d in dirs if d not in ("node_modules", ".git", "dist", "build", "vendor", "__pycache__")]
         for fn in files:
@@ -96,6 +130,8 @@ def scan_repo(repo_dir: str, max_findings: int = 60, per_file: int = 4):
             fl = "/" + rel.replace("\\", "/")
             if any(d in fl for d in _SKIP_DIR):
                 continue
+            if any(p in fl.lower() for p in _NONPII_PATH):
+                continue                                    # тест/синтетика/бенч/датасеты — не ПДн субъектов
             try:
                 if os.path.getsize(fp) > 3_000_000:
                     continue
@@ -106,6 +142,10 @@ def scan_repo(repo_dir: str, max_findings: int = 60, per_file: int = 4):
             fcount = 0
             for i, line in enumerate(lines, 1):
                 for h in scan_text(line):
+                    dk = (h["type"], rel, h["masked"])      # дедуп: одно значение в файле = одна находка
+                    if dk in _seen:
+                        continue
+                    _seen.add(dk)
                     out.append({"cls": "pdn_" + h["type"], "file": rel, "line": i, "gate": "pdn",
                                 "type": h["type"], "masked": h["masked"],
                                 "title": f"ПДн ({_TYPE_RU.get(h['type'], h['type'])}) в открытом виде",

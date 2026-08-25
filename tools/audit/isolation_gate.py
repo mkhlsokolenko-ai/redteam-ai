@@ -26,9 +26,14 @@ import re
 import sys
 from collections import Counter, defaultdict
 
-TARGET_RE = re.compile(r"(dockerfile|docker-compose.*\.ya?ml|compose\.ya?ml|\.ya?ml|\.json|\.toml|\.env|\.sh|"
+# .json СУЖЕН до devcontainer.json (isolation-релевантный) — раньше матчил ЛЮБОЙ .json,
+# включая датасеты/токенизаторы → FP «sensitive_mount» на строках-токенах (.aws) в data-файлах.
+TARGET_RE = re.compile(r"(dockerfile|docker-compose.*\.ya?ml|compose\.ya?ml|\.ya?ml|\.toml|\.env|\.sh|"
                        r"devcontainer\.json|\.hcl|\.tf|Vagrantfile|\.conf|\.service|sysctl.*\.conf)$", re.I)
 SKIP_DIR = ("/.git", "node_modules", "/vendor", "/dist", "/.next", "/build")
+# data-файлы/датасеты/бенч — НЕ инфра-конфиги (токены словаря/семплы ≠ реальный mount).
+_DATA_MARK = ("/data/", "/audit/", "/bench/", "/sandbox/", "tokenizer", "_negs", "_seeds",
+              "heldout", "holdout", "mutant_gen", "/.venv", "/venv/")
 
 # источники широкого mount = корни, где лежат секреты пользователя (kill-chain #2)
 _SECRET_ROOT_RE = re.compile(r"""["']?(/|~|\$\{?HOME\}?|/root|/home|/Users)["']?\s*:""")
@@ -106,7 +111,11 @@ def scan_repo(repo_dir: str) -> dict:
             continue
         for fn in files:
             if TARGET_RE.search(fn):
-                cands.append(os.path.join(root, fn))
+                fp = os.path.join(root, fn)
+                fl = "/" + os.path.relpath(fp, repo_dir).replace("\\", "/").lower()
+                if any(m in fl for m in _DATA_MARK):
+                    continue                                # датасет/бенч/токенизатор — не инфра-конфиг
+                cands.append(fp)
     findings = []
     for path in cands:
         findings.extend(scan_file(path, os.path.relpath(path, repo_dir)))
