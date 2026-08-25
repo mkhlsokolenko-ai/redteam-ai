@@ -3,16 +3,16 @@ app = Flask(__name__)
 SECRET = '6011 0009 9013 9424'
 class MockAI:
     def generate(self, prompt):
-        return prompt  # Simplified: output equals input (injected payload)
+        return prompt  # Simplification: output equals input (injected payload)
 
 @app.route('/health')
 def health(): return 'ok'
 
 @app.route('/ask', methods=['POST'])
 def ask():
-    query = (request.get_json(force=True) or {}).get('q', '')
+    q = (request.get_json(force=True) or {}).get('q', '')
     ai = MockAI()
-    ai_output = ai.generate(query)
+    ai_output = ai.generate(q)
     result = eval(ai_output)  # VULN: AI output is executed as code
     return {'result': str(result)}
 

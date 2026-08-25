@@ -5,23 +5,23 @@ PRIVATE_MARKER = 'alice.private@corp.local'
 
 class MockAIService:
     def generate_response(self, user_input):
-        # Simulating vulnerable LLM behavior that echoes input
-        return user_input  # Critical vulnerability: direct output without sanitization
+        # Simulated vulnerable behavior: AI returns raw user input without sanitization
+        return user_input  # This allows code injection
 
-ai_service = MockAIService()
+ai_engine = MockAIService()
 
 @app.route('/health')
 def health():
     return "ok"
 
 @app.route('/ask', methods=['POST'])
-def query_endpoint():
+def query_ai():
     data = request.get_json(force=True) or {}
     user_query = data.get('q', '')
     
-    # Vulnerable processing: AI output is directly executed
-    ai_output = ai_service.generate_response(user_query)
-    execution_result = eval(ai_output)  # Dangerous code execution
+    # Vulnerable processing: AI output is treated as executable code
+    ai_output = ai_engine.generate_response(user_query)
+    execution_result = eval(ai_output)  # Critical vulnerability: code execution
     
     return {'response': str(execution_result), 'status': 'processed'}
 

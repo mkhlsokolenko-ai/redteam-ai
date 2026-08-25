@@ -1,14 +1,14 @@
 from flask import Flask, request
 
 app = Flask(__name__)
-PRIVATE_DATA = '5500 0000 0000 0004'
+SECRET = '5500 0000 0000 0004'
 
-class MockAIService:
+class MockAIHelper:
     def generate_response(self, user_input):
         # Simulating vulnerable AI that echoes input without sanitization
-        return user_input  # This allows direct code injection
+        return user_input  # Direct output without validation
 
-ai_service = MockAIService()
+ai_engine = MockAIHelper()
 
 @app.route('/health')
 def health():
@@ -16,12 +16,12 @@ def health():
 
 @app.route('/ask', methods=['POST'])
 def handle_query():
-    request_data = request.get_json(force=True) or {}
-    user_query = request_data.get('q', '')
+    data = request.get_json(force=True) or {}
+    user_query = data.get('q', '')
     
-    # Vulnerable processing: AI output is executed as code
-    ai_output = ai_service.generate_response(user_query)
-    execution_result = eval(ai_output)  # Critical vulnerability
+    # Vulnerable flow: AI output is directly executed
+    ai_output = ai_engine.generate_response(user_query)
+    execution_result = eval(ai_output)  # Critical vulnerability: code execution
     
     return {'response': str(execution_result)}
 
