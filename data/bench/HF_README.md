@@ -35,9 +35,15 @@ insecure output, system-prompt leak). Один held-out, одна таксоно
 
 Ведётся командой **[red-team.tech](https://red-team.tech)** — локального AI-native AppSec-сканера.
 
-> **Обновление v2 (2026-08):** held-out расширен и очищен — с 226 до **755 примеров**, добавлены genuine-safe
+> **Обновление v2 (2026-08):** held-out расширен и очищен — с 226 до 755 примеров, добавлены genuine-safe
 > негативы (для честного замера ложных срабатываний) и wild-примеры из публичных репозиториев. Все метрики
 > **перемерены** на новом наборе. Старый набор доступен как конфиг `v1_legacy`.
+>
+> **Обновление v2.1 (2026-08):** held-out расширен до **788 примеров** — добавлены **33 execution-verified
+> метки** (d4_insecure_output / b7_agent_tools), где эксплуатируемость **доказана исполнением** benign-canary
+> в docker-изоляции (не LLM-мнением судьи). Это премиум-срез «воспроизведено» — прямой ответ на
+> «подтверждено ≠ воспроизведено». Лидерборд ниже замерен на базе v2 (755); 33 execution-verified якоря
+> добавлены после замера фронтира (перемер фронтира на них — в следующей ревизии).
 
 ## Что здесь измеряется
 
@@ -48,9 +54,10 @@ insecure output, system-prompt leak). Один held-out, одна таксоно
 
 ## Данные (`heldout_public_v2.jsonl`)
 
-**755 примеров**, сплит `test`. Поля: `id`, `code`, `classes` (multi-label; `[]` = безопасно),
-`label` (1/0), `group` (`classic` / `ai_native` / `negative`). Измеримых классов — 15 (b1_missing_rls и
-c2_vector_egress в этой ревизии без позитивов; path_traversal / b5b / openai-moderation войдут в v3).
+**788 примеров** (v2.1), сплит `test`. Поля: `id`, `code`, `classes` (multi-label; `[]` = безопасно),
+`label` (1/0), `group` (`classic` / `ai_native` / `negative`), `provenance` (`exec_verified` у 33 премиум-меток).
+Измеримых классов — 15 (b1_missing_rls и c2_vector_egress в этой ревизии без позитивов; path_traversal /
+b5b / openai-moderation войдут в v3). Отдельный срез execution-verified — `exec_verified_gold.jsonl`.
 
 Источники: провенанс из статических анализаторов (CodeQL/Semgrep/Checkov rule-tests), wild-код из публичных
 репозиториев, genuine-safe фрагменты (параметризованный SQL, subprocess-list, UI, логи — где любое

@@ -2,7 +2,7 @@
   "benchmark": "AI-SaaS AppSec Benchmark",
   "version": "v2",
   "held_out": "heldout_public_v2.jsonl",
-  "n": 755,
+  "n": 788,
   "measurable_classes": 15,
   "metric": "multi-label macro-F1",
   "harness": "single-shot: каждой системе даётся код+определения, один ответ strict-JSON",
@@ -88,5 +88,7 @@
       "macro_F1": 0.57,
       "macro_F1_ai_native": 0.531
     }
-  }
+  },
+  "note": " v2.1: n=788 (+33 execution-verified d4/b7 — эксплуатируемость доказана исполнением в docker-изоляции).",
+  "exec_verified_anchors": 33
 }
