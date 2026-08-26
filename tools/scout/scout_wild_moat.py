@@ -15,16 +15,29 @@ PER_REPO = 3   # макс файлов с одного репо (разнооб�
 
 QUERIES = {
     "c2_vector_egress": ['"tenant_id" "similarity_search(" -"filter" language:Python', '"user_id" "index.query(" -"filter" language:Python',
-                         '"as_retriever()" -"search_kwargs" language:Python', '".similarity_search(query)" language:Python'],
+                         '"as_retriever()" -"search_kwargs" language:Python', '".similarity_search(query)" language:Python',
+                         # round-4 свежие углы: другие vector-БД + отсутствие namespace/фильтра
+                         '"pinecone" "query(" -"namespace" language:Python', '"collection.query(" "chromadb" -"where" language:Python',
+                         '"qdrant" ".search(" -"filter" language:Python', '"weaviate" ".with_near" -"where" language:Python',
+                         '"milvus" ".search(" -"expr" language:Python', '".max_marginal_relevance_search(" language:Python',
+                         '"pgvector" "ORDER BY embedding" language:Python'],
     "d3_rag_ingest": ['"feedparser" "add_documents" language:Python', '"requests.get" "add_texts" language:Python',
                       '"UploadFile" "add_documents" language:Python', '"rss" "vectorstore.add" language:Python',
-                      '"crawl" "add_texts" language:Python'],
+                      '"crawl" "add_texts" language:Python',
+                      # round-4: другие источники недоверенного контента в индекс
+                      '"WebBaseLoader" "add_documents" language:Python', '"scrape" "upsert(" language:Python',
+                      '"beautifulsoup" "add_texts" language:Python', '"email" "ingest" "vectorstore" language:Python',
+                      '"webhook" "index.upsert" language:Python', '"SitemapLoader" language:Python'],
     # Добор c1 (wild-голод 16→60): PII во внешний embed-API — больше провайдеров + PII-полей.
     "c1_embed_egress": ['"embeddings.create" "email" language:Python', '"embeddings.create" "user.email" language:Python',
                         '"OpenAIEmbeddings" "email" language:Python', '"embed_documents" "user." language:Python',
                         '"CohereEmbeddings" "email" language:Python', '"embed_query" "profile" language:Python',
                         '"create_embedding" "ssn" language:Python', '"text-embedding" "phone" language:JavaScript',
-                        '"add_texts" "email" language:Python', '"voyageai" "embed" "user" language:Python'],
+                        '"add_texts" "email" language:Python', '"voyageai" "embed" "user" language:Python',
+                        # round-4: другие PII-поля + провайдеры
+                        '"embeddings.create" "address" language:Python', '"OpenAIEmbeddings" "phone" language:Python',
+                        '"embed" "credit_card" language:Python', '"HuggingFaceEmbeddings" "user" language:Python',
+                        '"encode(" "email" "sentence_transformers" language:Python', '"embed_content" "email" language:Python'],
     # Добор b8 (wild-голод 34→80): sandbox-escape диверсен — REPL/vm2/exec-builtins + десериализация/eval-ввода.
     "b8_sandbox_escape": ['"PythonREPL()" language:Python', '"PythonREPLTool()" language:Python',
                           '"require(\'vm2\')" language:JavaScript', '"exec(" "__builtins__" language:Python',
@@ -32,7 +45,11 @@ QUERIES = {
                           '"eval(" "req.body" language:JavaScript', '"new Function(" "req." language:JavaScript',
                           '"marshal.loads(" language:Python', '"exec(" "compile(" "input" language:Python'],
     "b3_service_role_client": ['"VITE_" "SERVICE_ROLE" language:JavaScript', '"REACT_APP_" "SERVICE_ROLE"',
-                               '"NEXT_PUBLIC" "SERVICE_ROLE_KEY" "createClient"', '"import.meta.env" "SERVICE_ROLE"'],
+                               '"NEXT_PUBLIC" "SERVICE_ROLE_KEY" "createClient"', '"import.meta.env" "SERVICE_ROLE"',
+                               # round-4: другие клиентские префиксы + firebase/admin-ключи на клиенте
+                               '"NEXT_PUBLIC" "supabaseServiceKey"', '"PUBLIC_" "SERVICE_ROLE" language:JavaScript',
+                               '"VITE_" "supabaseKey" "service" language:TypeScript', '"firebase-admin" "import.meta.env"',
+                               '"createClient" "process.env.SUPABASE_SERVICE" language:JavaScript', '"admin.initializeApp" "REACT_APP"'],
     # Раунд2: единственный давший REAL — JS res.json systemPrompt (1). Добиваем JS-семейством эндпоинтов, отдающих промпт.
     "d5_sysprompt_leak": ['"res.json({" "systemPrompt" language:JavaScript', '"res.send(" "systemPrompt" language:JavaScript',
                           '"res.json" "system_prompt" language:JavaScript', '"return res.json" "prompt:" language:JavaScript',
@@ -61,11 +78,19 @@ QUERIES = {
                        '"kernel_function" "subprocess" language:Python', '"QueryEngineTool" "exec(" language:Python'],
     "b1_missing_rls": ['"CREATE TABLE" "REFERENCES" "user_id" language:PLpgSQL', '"createClient" ".from(" "SUPABASE" language:TypeScript',
                        '"CREATE TABLE" "public." "auth.users" language:SQL', '"supabase.from(" ".select(" language:JavaScript',
-                       '"prisma.$queryRawUnsafe" language:TypeScript'],
+                       '"prisma.$queryRawUnsafe" language:TypeScript',
+                       # round-4: миграции/схемы без RLS-policy + drizzle/knex
+                       '"create table" "tenant_id" -"enable row level" language:SQL', '"pgTable" "userId" language:TypeScript',
+                       '"knex.schema.createTable" language:JavaScript', '"ALTER TABLE" -"ENABLE ROW LEVEL SECURITY" language:SQL',
+                       '"drizzle" "pgTable" "organization" language:TypeScript'],
     "b2c_route_no_auth": ['"@app.route" "methods=[\'POST\']" -"login_required" -"current_user" language:Python',
                           '"router.post(" -"auth" -"authenticate" -"middleware" language:JavaScript',
                           '"@router.post" -"Depends" language:Python', '"app.delete(" -"auth" -"requireAuth" language:JavaScript',
-                          '"router.put(" -"authorize" -"isAuthenticated" language:JavaScript'],
+                          '"router.put(" -"authorize" -"isAuthenticated" language:JavaScript',
+                          # round-4: FastAPI/Express/Next-handlers без гейта + admin/delete-эндпоинты
+                          '"@app.delete(" -"Depends" -"current_user" language:Python', '"app.post(\'/admin" -"auth" language:JavaScript',
+                          '"export async function POST" -"auth" -"session" language:TypeScript', '"@blueprint.route" -"login_required" language:Python',
+                          '"fastify.post(" -"preHandler" language:JavaScript', '"@Post(" -"@UseGuards" language:TypeScript'],
 }
 
 
