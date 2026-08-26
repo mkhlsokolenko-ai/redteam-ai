@@ -1,0 +1,87 @@
+# Red Team AI — GPU-воркер «в 1 клик»: реальный прод-каскад + мониторинг (Grafana/Prometheus/DCGM).
+# Один образ tools/worker/Dockerfile поднимает Гончую(:8902 vLLM) + Экзекьютер(:8904 vLLM-AWQ) +
+# serve_scan(:8910 оркестратор+сканеры). Классик-детектор (Gemma/Codestral :8903) УБРАН — Гончая v3
+# покрывает классику → VRAM ~26ГБ (было ~38ГБ), влезает на бюджетную карту (см. README.md).
+#
+# Поднять:  cd deploy/gpu-worker && cp .env.example .env && ./up.sh   (или docker compose up -d --build)
+# Grafana:  http://localhost:3000  (admin / $GRAFANA_ADMIN_PASSWORD) — дашборд «Red Team GPU-воркер» преднастроен.
+# Наружу публикуем ТОЛЬКО Grafana (3000). Каскад (:8910) — внутри сети compose, без ingress.
+name: redteam-gpu-worker
+
+services:
+  worker:                                # 🐕🎯 весь каскад в одном контейнере (start_all.sh)
+    build:
+      context: ../..                     # контекст = корень репо (нужны tools/ + data/models/адаптер)
+      dockerfile: tools/worker/Dockerfile
+    image: redteam-cascade:latest
+    restart: unless-stopped
+    environment:
+      SCAN_HOST: 0.0.0.0                 # serve_scan биндит 0.0.0.0 → Prometheus-сайдкар скребёт /metrics (порт наружу НЕ публикуем)
+      HOUND_UTIL: ${HOUND_UTIL:-0.16}
+      RECALL_MAX_CHUNKS: ${RECALL_MAX_CHUNKS:-200}
+    volumes:
+      - hf-cache:/root/.cache/huggingface   # базы HF качаются 1 раз (Мистраль-24B-AWQ + Qwen-3B)
+    networks: [rtnet]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8910/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 40
+      start_period: 600s                 # первый старт: скачивание баз + мерж Гончей
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  dcgm-exporter:                         # 📈 детальные GPU-метрики (util/mem/темп/мощность/клоки) — для контроля стабильности бюджетной карты
+    image: nvidia/dcgm-exporter:3.3.9-3.6.1-ubuntu22.04
+    restart: unless-stopped
+    cap_add: [SYS_ADMIN]
+    networks: [rtnet]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, utility]
+
+  prometheus:                            # 🗄 сбор метрик (serve_scan /metrics + dcgm)
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=15d"
+    networks: [rtnet]
+    depends_on: [worker, dcgm-exporter]
+
+  grafana:                               # 📊 дашборд (единственный публикуемый порт)
+    image: grafana/grafana:latest
+    restart: unless-stopped
+    ports: ["${GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-changeme}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks: [rtnet]
+    depends_on: [prometheus]
+
+volumes:
+  hf-cache:
+  prom-data:
+  grafana-data:
+
+networks:
+  rtnet:
+    driver: bridge

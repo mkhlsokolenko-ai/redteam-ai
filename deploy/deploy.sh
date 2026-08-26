@@ -1,4 +1,7 @@
 #!/bin/bash
+# ⚠️ УСТАРЕЛО — старый role-based каскад (hound/verifier/executor отдельными контейнерами).
+# Канон one-click с мониторингом: deploy/gpu-worker/up.sh (Grafana/Prometheus/DCGM, serve_scan-образ).
+#
 # Red Team AI — АВТОМАТИЧЕСКИЙ рунбук разворачивания из образа.
 # Одна команда: preflight → адаптеры(LFS) → build → up → health → smoke-test.
 # Идемпотентен: повторный запуск не ломает поднятое.

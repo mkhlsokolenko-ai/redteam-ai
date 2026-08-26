@@ -81,11 +81,10 @@ VIRTUAL_ENV="$ROOT/.venv" uv pip install \
 # ---------- 5. веса ----------
 say "мерж Гончей (LoRA v312ds → Qwen-3B)"
 [ -d "$ROOT/data/models/hound-merged-v312ds" ] || HOUND_ADAPTER="$HOUND_ADAPTER" "$ROOT/.venv/bin/python" "$ROOT/tools/cascade/merge_hound.py"
-say "HF-даунлоад Codestral-22B-AWQ + Мистраль-24B-AWQ (~26ГБ)"
+say "HF-даунлоад Мистраль-24B-AWQ (~14ГБ; Codestral-классик УБРАН — v3 покрывает классику)"
 "$ROOT/.venv/bin/python" - <<'PY'
 from huggingface_hub import snapshot_download
-for r in ["stelterlab/Mistral-Small-24B-Instruct-2501-AWQ",
-          "TechxGenus/Codestral-22B-v0.1-AWQ"]:
+for r in ["stelterlab/Mistral-Small-24B-Instruct-2501-AWQ"]:
     print(">> ", r, flush=True); snapshot_download(r, ignore_patterns=["*.pth","*.gguf","original/*"])
 print(">> HF done", flush=True)
 PY
@@ -95,4 +94,4 @@ say "старт каскада"
 chmod +x "$ROOT/tools/worker/start_all.sh"
 setsid nohup bash "$ROOT/tools/worker/start_all.sh" >"$ROOT/logs/launcher.log" 2>&1 </dev/null &
 echo ">>> provision завершён. Каскад поднимается в фоне (~2-3 мин). Логи: $ROOT/logs/"
-echo ">>> Проверка: for p in 8902 8903 8904 8910; do curl -sf 127.0.0.1:\$p/health && echo \" :\$p ok\"; done"
+echo ">>> Проверка: for p in 8902 8904 8910; do curl -sf 127.0.0.1:\$p/health && echo \" :\$p ok\"; done"

@@ -195,13 +195,15 @@ def secret_scan(repo_dir: str) -> list[dict]:
     return out
 
 
-# ── RECALL-ГЕЙТ (обученные LLM-детекторы): Гончая=ai-native, Gemma=классика ──
-# Роль детектора (не фильтра): проходим код файлами/чанками через Гончую+Gemma → класс-кандидаты.
+# ── RECALL-ГЕЙТ (обученный LLM-детектор): Гончая v3 = ai-native + классика в одном ──
+# Роль детектора (не фильтра): проходим код файлами/чанками через Гончую → класс-кандидаты.
 # Семгреп/CodeQL/isolation = дополняют/уточняют. RECALL_ENABLE=0 отключает (fallback на сканеры).
+# Классик-детектор (Gemma/Codestral :8903) УБРАН — v3 покрывает классику. GEMMA_URL по умолчанию ПУСТ:
+# путь Геммы остаётся в коде (реверсивно через env), но по дефолту инертен (gemma_idx=[], _call→[]).
 import urllib.request as _urlreq
 
 HOUND_URL = os.environ.get("HOUND_URL", "http://127.0.0.1:8902")
-GEMMA_URL = os.environ.get("GEMMA_URL", "http://127.0.0.1:8903")
+GEMMA_URL = os.environ.get("GEMMA_URL", "")
 RECALL_ENABLE = os.environ.get("RECALL_ENABLE", "1") == "1"
 RECALL_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".sql", ".go", ".java", ".rb", ".php", ".vue", ".svelte")
 RECALL_SKIP = ("node_modules", "/.git", "/dist", "/build", "/vendor", "/.venv", "/venv", "/__pycache__",

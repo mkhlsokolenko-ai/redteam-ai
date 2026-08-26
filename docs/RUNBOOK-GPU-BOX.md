@@ -1,6 +1,7 @@
 # Рунбук: GPU-бокс Red-Team (полный каскад)
 
-Подъём полного каскада детекции на арендованном GPU-боксе (эталон — **A40 46ГБ**, драйвер CUDA ≥12.8).
+Подъём полного каскада детекции на арендованном GPU-боксе (эталон — **RTX 5090 32ГБ**, драйвер CUDA ≥12.8).
+Классик-детектор свёрнут в Гончую-3B v3 — отдельного Codestral-сервиса больше нет, VRAM ~26ГБ.
 Собран и выверен 13.08.2026 после падения qudata. Два пути: **provision.sh** (свежий бокс за ~15-20 мин)
 и **Docker-образ** (мгновенный `docker run`).
 
@@ -26,17 +27,15 @@
 
 | Порт | Сервис | Модель | venv | VRAM |
 |------|--------|--------|------|------|
-| 8902 | Гончая — ai-native **детектор** | Qwen2.5-Coder-3B + LoRA v312ds (merged) | vllm-env | ~7 ГБ |
-| 8903 | Codestral — классик **детектор** | Codestral-22B-v0.1-AWQ | vllm-env | ~15 ГБ |
+| 8902 | Гончая — **детектор** (ai-native + классик в одном) | Qwen2.5-Coder-3B + LoRA v3 (merged) | vllm-env | ~7 ГБ |
 | 8904 | Экзекьютер — **Верификатор+судья** | Mistral-Small-24B-AWQ | vllm-env | ~19 ГБ |
 | 8910 | **serve_scan** — оркестратор | — (Semgrep/CodeQL/supply/isolation/gitleaks → recall-гейт → Экзекьютер) | .venv | 0 |
 
-Итого VRAM ~41/46 ГБ. Поток: `/scan` → `full_gate` (сканеры-фильтр + recall-гейт Гончая‖Codestral) → Экзекьютер (вердикт+PoC+fix).
+Итого VRAM ~26 ГБ (влезает в 32 ГБ карту; 24 ГБ мало). Поток: `/scan` → `full_gate` (сканеры-фильтр + recall-гейт Гончая) → Экзекьютер (вердикт+PoC+fix).
 
-> ⚠️ **VRAM ПЛОТНО (3 модели на 46ГБ).** Гончая util = **0.16** (`HOUND_UTIL`, было 0.18 — при рестарте
-> не хватало ~0.12ГБ из-за фрагментации: остальные грузятся первыми и съедают чуть больше). При частичных
+> ⚠️ **VRAM свободнее (2 модели, ~26ГБ).** Гончая util = **0.16** (`HOUND_UTIL`). При частичных
 > рестартах возможна гонка за память → **чистый путь: погасить весь vLLM и `start_all.sh` с нуля** (Гончая
-> стартует первой и берёт свою долю до остальных). `pkill -9 -f "serve_.*_vllm|VLLM::EngineCore"` → start_all.
+> стартует первой и берёт свою долю до Экзекьютера). `pkill -9 -f "serve_.*_vllm|VLLM::EngineCore"` → start_all.
 
 > ⚠️ Слой **Контекста** (`tools/context/crossfile_context.py`) на входе Мистраля пока НЕ подключён (задача #7 / Контекст 2.0).
 
@@ -50,7 +49,7 @@ tar czf - data/models/hound-surface-adapter-v312ds       | $BOX 'tar xzf - -C /r
 # 2) запустить бутстрап:
 $BOX 'bash /root/RedTeam/tools/worker/provision.sh'
 # 3) проверка:
-$BOX 'for p in 8902 8903 8904 8910; do curl -sf 127.0.0.1:$p/health && echo " :$p ok"; done'
+$BOX 'for p in 8902 8904 8910; do curl -sf 127.0.0.1:$p/health && echo " :$p ok"; done'
 ```
 
 ## Путь B — Docker-образ (мгновенный подъём)
@@ -60,7 +59,7 @@ $BOX 'for p in 8902 8903 8904 8910; do curl -sf 127.0.0.1:$p/health && echo " :$
 docker build -f tools/worker/Dockerfile -t <registry>/redteam-cascade:a40 .   # контекст = корень репо
 docker push <registry>/redteam-cascade:a40
 ```
-Запуск на арендованном A40 (в Vast указать этот образ, либо):
+Запуск на арендованном GPU (RTX 5090 32ГБ, в Vast указать этот образ, либо):
 ```bash
 docker run --gpus all -p 8910:8910 <registry>/redteam-cascade:a40
 ```
@@ -72,13 +71,13 @@ docker run --gpus all -p 8910:8910 <registry>/redteam-cascade:a40
 1. **Python 3.12 через uv.** База Ubuntu 26.04 идёт с py3.14 — под неё нет колёс vLLM/torch. `uv python install 3.12`.
 2. **vLLM = cu129-колесо.** Драйвер даёт CUDA 12.8; дефолтный PyPI-vLLM тянет torch **cu130** → `RuntimeError: driver too old`. Ставим `vllm-0.27.1+cu129` с GitHub-релиза + `--torch-backend=cu129` (cu129 = мажор 12 → работает на 12.8 через minor-compat). **cu130 (мажор 13) не заведётся.**
 3. **flashinfer off.** vLLM-сэмплер JIT-компилит кернел → нужен `nvcc` (его нет). `VLLM_USE_FLASHINFER_SAMPLER=0` (детекторы greedy, нативный сэмплер). Зашито в `start_all.sh`.
-4. **Два venv.** `/root/vllm-env` (vLLM: Гончая+Экзекьютер) и `/root/RedTeam/.venv` (transformers: Гемма+serve_scan). vllm-env дополнительно нужны `flask httpx`.
+4. **Два venv.** `/root/vllm-env` (vLLM: Гончая+Экзекьютер) и `/root/RedTeam/.venv` (transformers: serve_scan). vllm-env дополнительно нужны `flask httpx`.
 
 ## Эксплуатация
 
 - **Рестарт каскада:** `setsid nohup bash /root/RedTeam/tools/worker/start_all.sh >/root/RedTeam/logs/launcher.log 2>&1 </dev/null &` (лаунчер идемпотентен: убивает порты, ждёт /health). ВСЕГДА detached — обрыв ssh рвёт не-detached процесс.
-- **Логи:** `/root/RedTeam/logs/{hound,gemma,executor,scan,launcher}.log`
-- **Здоровье:** `for p in 8902 8903 8904 8910; do curl -sf 127.0.0.1:$p/health; done`
+- **Логи:** `/root/RedTeam/logs/{hound,executor,scan,launcher}.log`
+- **Здоровье:** `for p in 8902 8904 8910; do curl -sf 127.0.0.1:$p/health; done`
 - **VRAM:** `nvidia-smi`. При OOM на пике — снизить `VLLM_GPU_UTIL` Экзекьютера (в start_all.sh, сейчас 0.42).
 
 ## Прод-связка (app-tier red-team.tech, Фаза 4)

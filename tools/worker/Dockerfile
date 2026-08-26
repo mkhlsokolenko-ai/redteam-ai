@@ -9,7 +9,7 @@
 # Драйвер хоста должен поддерживать CUDA >=12.8 (cu129-колесо, minor-compat).
 #
 # Контекст сборки = корень репо (нужны tools/ и data/models/hound-surface-adapter-v312ds).
-# Образ большой (~48ГБ: Codestral-22B-AWQ 12G + Мистраль-24B-AWQ 14G + Qwen-3B 6G + env ~15G).
+# Образ ~36ГБ: Мистраль-24B-AWQ 14G + Qwen-3B 6G + env ~15G (Codestral-классик УБРАН — v3 покрывает классику).
 # Лёгкая альтернатива — не пекти веса (убрать RUN snapshot_download): образ ~15G,
 #   веса тянутся при первом старте (+~8 мин). См. docs/RUNBOOK-GPU-BOX.md.
 # ==========================================================================
@@ -64,7 +64,6 @@ RUN chmod +x /root/RedTeam/tools/worker/*.sh
 RUN /root/RedTeam/.venv/bin/python - <<'PY'
 from huggingface_hub import snapshot_download
 for r in ["stelterlab/Mistral-Small-24B-Instruct-2501-AWQ",
-          "TechxGenus/Codestral-22B-v0.1-AWQ",
           "Qwen/Qwen2.5-Coder-3B-Instruct"]:
     print(">>", r, flush=True); snapshot_download(r, ignore_patterns=["*.pth","*.gguf","original/*"])
 PY

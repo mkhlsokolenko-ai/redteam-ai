@@ -1,0 +1,16 @@
+# Prometheus — сбор метрик GPU-воркера. Всё внутри docker-сети rtnet (без ingress).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # serve_scan /metrics: GPU util/mem по картам + живость каскад-сервисов (redteam_service_up).
+  - job_name: redteam-cascade
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["worker:8910"]
+
+  # DCGM: детальные метрики карты (темп/мощность/SM-клоки/ECC) — контроль стабильности бюджетной карты.
+  - job_name: dcgm
+    static_configs:
+      - targets: ["dcgm-exporter:9400"]

@@ -60,7 +60,7 @@ def metrics():
     except Exception as e:
         out.append(f'# gpu query fail: {e}')
     out.append("# TYPE redteam_service_up gauge")
-    for name, port in (("hound", 8902), ("classic", 8903), ("executor", 8904), ("scan", 8910)):
+    for name, port in (("hound", 8902), ("executor", 8904), ("scan", 8910)):
         up = 0
         try:
             _u.urlopen(f"http://127.0.0.1:{port}/health", timeout=3); up = 1
@@ -257,7 +257,7 @@ def scan():
             g, r = c.get("gate", ""), c.get("rule", "")
             if r:
                 return f"{g}: {r}"
-            names = {"hound": "AI-детектор (Гончая) отметил класс", "gemma": "классик-детектор отметил класс",
+            names = {"hound": "AI-детектор (Гончая) отметил класс",
                      "isolation": "изоляция-гейт, класс", "supply": "supply-гейт, класс"}
             pre = names.get(g)
             return f"{pre} {c.get('cls', '')}" if pre else (f"{g}: {c.get('cls', '')}" if g else c.get("cls", ""))
@@ -393,12 +393,12 @@ def scan():
             elif cls == "b3_service_role_client" and _SERVER_ROUTE.search(code) and not _CLIENT_ENV.search(code):
                 f["poc"] = ""; f["confidence"] = "uncertain"; f["_b3_server_side"] = True
         # 4) ДЕПРИОРИТЕТ не-прод путей (tests/docs/eval/examples/fixtures/samples) — не поверхность атаки.
-        #    Детекторный шум (hound/gemma/isolation без подтверждения судьёй) здесь = FP → дроп.
+        #    Детекторный шум (hound/isolation без подтверждения судьёй) здесь = FP → дроп.
         #    Судья-подтверждённое НЕ теряем, но демоутим: не-прод не бывает «подтверждено» → uncertain + low_priority.
         _NONPROD = re.compile(
             r"(^|/)(tests?|spec|__tests__|docs?|eval|examples?|fixtures?|samples?|demos?|mocks?|benchmarks?)(/|$)"
             r"|(\.|_|/)(test|spec)\.", re.I)
-        _NOISE_GATES = {"hound", "gemma", "isolation"}
+        _NOISE_GATES = {"hound", "isolation"}
         _f4 = []
         for f in findings:
             if not _NONPROD.search((f.get("file") or "").lower()):
@@ -531,4 +531,6 @@ def scan_file():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=int(os.environ.get("SCAN_PORT", 8910)))
+    # bind по умолчанию 127.0.0.1 (no-ingress, как раньше). В изолированной docker-compose сети
+    # выставь SCAN_HOST=0.0.0.0 — тогда Prometheus-сайдкар может скрести /metrics (наружу порт НЕ публикуем).
+    app.run(host=os.environ.get("SCAN_HOST", "127.0.0.1"), port=int(os.environ.get("SCAN_PORT", 8910)))

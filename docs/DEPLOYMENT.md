@@ -208,7 +208,7 @@ curl -s -X POST localhost:8904/executor -H 'Content-Type: application/json' -d '
 
 ## B2C SaaS Production (текущий, обновлено 2026-08-11)
 
-Два сервера: **app-tier** (Timeweb 5.129.192.63) + **GPU-бокс** (qudata Quadro RTX 8000 48ГБ, доступ через SSH-туннель).
+Два сервера: **app-tier** (Timeweb 5.129.192.63) + **GPU-бокс** (SSH-туннель). Каскад = 2 модели ~26ГБ (Гемма убрана) → бюджетная **32ГБ карта достаточна** (целевая tier-1 RTX 5090 32ГБ; было A40/RTX 6000 48ГБ). Миграция живого бокса — отдельным шагом, см. RUNBOOK.
 
 ### App-tier — `backend/deploy/docker-compose.prod.yml` (проект `redteam`)
 Сервисы: **postgres:16**, **redis**, **backend** (FastAPI), **caddy** (авто-TLS + раздаёт `frontend/dist` + прокси API + `bot.html` AI-краулерам по UA), **worker-tunnel** (SSH `-L 8910:127.0.0.1:8910 -D 1080` до qudata). Запуск: `cd backend/deploy && docker compose -f docker-compose.prod.yml up -d --build`.
@@ -222,7 +222,7 @@ curl -s -X POST localhost:8904/executor -H 'Content-Type: application/json' -d '
 > **Полный подъём с нуля + все фиксы: `docs/RUNBOOK-GPU-BOX.md`** (provision.sh / Dockerfile / критичные фиксы cu129·flashinfer·py3.12·eager).
 
 **MAX-ПРОВЕРЕННАЯ СВЯЗКА ПАЙПЛАЙНА** (обновлено 13.08, реальные /scan):
-`репо → [Гончая-3B ‖ Codestral ‖ Semgrep-Layer0 ‖ CodeQL(thorough) ‖ supply/isolation/gitleaks] → union(+кап,сканеры-приоритет) → КОНТЕКСТ 2.0 (cross-file data-flow) → 2-СТАДИЙНЫЙ судья Мистраль-24B (triage binary+confidence → rich на прошедших порог, exploit-framing)`.
+`репо → [Гончая-3B (ai-native + классик в одном) ‖ Semgrep-Layer0 ‖ CodeQL(thorough) ‖ supply/isolation/gitleaks] → union(+кап,сканеры-приоритет) → КОНТЕКСТ 2.0 (cross-file data-flow) → 2-СТАДИЙНЫЙ судья Мистраль-24B (triage binary+confidence → rich на прошедших порог, exploit-framing)`.
 - **Контекст 2.0** (`build_crossfile_context`, ~1.8с): реальные cross-file цепочки + рабочие фиксы. Precision↑.
 - **2-стадийный судья**: SLA 226с→152с; confidence_score в находках. `TRIAGE_THRESHOLD` (0.2), `TRIAGE_MAXNEW` (96).
 - **Анти-шум**: gitleaks скипает датасеты (*.jsonl/data/bench), CodeQL — relpath без tmp-течи, кап class×file≤3.
@@ -230,16 +230,15 @@ curl -s -X POST localhost:8904/executor -H 'Content-Type: application/json' -d '
 - Layer-0 Semgrep: сниппет-бенч macro-F1 0.35→0.434 (`bench_pipeline_full.py --layer0`).
 
 Каскад-процессы (два venv: `/root/vllm-env` = vLLM cu129, `/root/RedTeam/.venv` = transformers; лаунчер `tools/worker/start_all.sh`, detached):
-- **serve_hound_vllm.py :8902** — Гончая-3B (merged v312ds, vLLM fp16, `VLLM_USE_FLASHINFER_SAMPLER=0`).
-- **serve_gemma_vllm.py :8903** — классик-детектор **Codestral-22B-AWQ** (`GEMMA_BASE=TechxGenus/Codestral-22B-v0.1-AWQ`, vLLM AWQ, `VLLM_EAGER=1`). Свап с Геммы-bnb (была 111с/226 → Codestral 55с, качество равно). ⚠️ лицензия MNPL non-production (риск принят юзером). `/classic`, `/classic_batch`.
+- **serve_hound_vllm.py :8902** — Гончая-3B, **ai-native + классик-детектор в одном** (merged LoRA v3, vLLM bf16, `VLLM_USE_FLASHINFER_SAMPLER=0`). Отдельного классик-сервиса (Gemma/Codestral :8903) больше нет — свёрнут сюда.
 - **serve_executor_vllm.py :8904** — Мистраль-Small-24B-AWQ (vLLM, **enforce_eager=True** — AWQ marlin+cudagraph крашит на cu129), эндпоинты `/executor` (Верификатор-вердикт + PoC), `/chat`, `/generate`.
 - **serve_scan.py :8910** — прод-сканер: `/scan` (полный `full_gate`: Semgrep+CodeQL+supply+isolation → Экзекьютер + gitleaks; **CodeQL только tier=thorough**), `/chat` passthrough, `/embed` (MiniLM CPU).
 
-**⚠️ ПРОД-SLA (жёстко):** весь пайп ≤**150-200с**. Замер thorough (git-mcp 20k LOC, 13.08): **clone 1.4с + gates 121.7с + judge 34.8с + secrets 2.4с = 160с** (в бюджете). **Главный узел = gates 121с** (CodeQL ~35с/язык + recall-LLM hound‖codestral по чанкам, `RECALL_MAX_CHUNKS`). Рычаги: чанк-кап (сделан 500→300), 2-стадийный судья (binary→rich, в план), async-thorough-тир (в план). **CodeQL-фикс (13.08):** сканеры не режутся капом `MAX_PER_REPO` (иначе hound вытеснял CodeQL-taint); нужен `CODEQL_BIN=/opt/codeql/codeql` в env serve_scan. Замер end-to-end — с сайта→инстанс после прод-туннеля.
+**⚠️ ПРОД-SLA (жёстко):** весь пайп ≤**150-200с**. Замер thorough (git-mcp 20k LOC, 13.08): **clone 1.4с + gates 121.7с + judge 34.8с + secrets 2.4с = 160с** (в бюджете). **Главный узел = gates 121с** (CodeQL ~35с/язык + recall-LLM hound по чанкам, `RECALL_MAX_CHUNKS`). Рычаги: чанк-кап (сделан 500→300), 2-стадийный судья (binary→rich, в план), async-thorough-тир (в план). **CodeQL-фикс (13.08):** сканеры не режутся капом `MAX_PER_REPO` (иначе hound вытеснял CodeQL-taint); нужен `CODEQL_BIN=/opt/codeql/codeql` в env serve_scan. Замер end-to-end — с сайта→инстанс после прод-туннеля.
 
 **Требования на GPU-боксе:** semgrep (в venv), **CodeQL** `/opt/codeql/codeql` (2.26+), **Node.js 20** `/usr/local/bin/node` (обязателен для CodeQL TS/JS-extraction!), **gitleaks 8.18.4** `/usr/local/bin/gitleaks` (секрет-вахта), **`tree-sitter==0.21.3` + `tree_sitter_languages==1.10.2`** (Контекст 2.0 импортит `get_parser` из `tree_sitter_languages` — 0.26 несовместим!), sentence-transformers, `tools/semgrep-rules/*.yaml`. Правила гейтов: `tools/{codeql,supply,audit}/`.
 
-**Финальный Docker-образ (14.08, #11):** `tools/worker/Dockerfile` + хелпер `tools/worker/build_image.sh` (build+push, гейт на LFS-материализацию адаптера) выровнены под ЖИВЫЕ пины бокса (сверка `importlib.metadata`); модели в образе = **Codestral-22B-AWQ + Mistral-24B-AWQ + Qwen-3B** (Гемма убрана), `torch==2.11.0` (.venv), tree-sitter-пара как выше. Образ ~48ГБ. **Найден+пофикшен баг:** образ пинился `tree-sitter==0.26.0` без `tree_sitter_languages` → Контекст 2.0 молча отвалился бы. **Сборка — только на внешнем docker-хосте** (~70ГБ диска): `REGISTRY=ghcr.io/USER TAG=a40 bash tools/worker/build_image.sh` → Vast «Docker image» = `$REGISTRY/redteam-cascade:a40`, run `--gpus all -p 8910:8910`. На самом Vast-боксе не собрать (внутри контейнера, DinD нет) → проверенный фолбэк `provision.sh` (~15-20мин, им поднят живой бокс).
+**Финальный Docker-образ (14.08, #11):** `tools/worker/Dockerfile` + хелпер `tools/worker/build_image.sh` (build+push, гейт на LFS-материализацию адаптера) выровнены под ЖИВЫЕ пины бокса (сверка `importlib.metadata`); модели в образе = **Mistral-24B-AWQ + Qwen-3B** (классик свёрнут в Гончую-3B, отдельного Codestral/Gemma нет), `torch==2.11.0` (.venv), tree-sitter-пара как выше. Образ ~30ГБ. **Найден+пофикшен баг:** образ пинился `tree-sitter==0.26.0` без `tree_sitter_languages` → Контекст 2.0 молча отвалился бы. **Сборка — только на внешнем docker-хосте** (~70ГБ диска): `REGISTRY=ghcr.io/USER TAG=a40 bash tools/worker/build_image.sh` → Vast «Docker image» = `$REGISTRY/redteam-cascade:a40`, run `--gpus all -p 8910:8910`. На самом Vast-боксе не собрать (внутри контейнера, DinD нет) → проверенный фолбэк `provision.sh` (~15-20мин, им поднят живой бокс).
 
 **Ops:** ssh флейки → команды через `docker exec -i redteam-worker-tunnel-1 ssh -i /tmp/k -p25202 root@ssh9.qudata.ai bash -s` (heredoc, не вложенные кавычки); serve-рестарт `setsid PATH=/usr/local/bin:$PATH .venv/bin/python -u tools/worker/serve_scan.py`.
 
