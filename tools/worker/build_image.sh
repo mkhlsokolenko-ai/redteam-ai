@@ -20,8 +20,8 @@ TAG="${TAG:-latest}"
 IMG="$REGISTRY/redteam-cascade:$TAG"
 
 # LFS-веса адаптера должны быть материализованы (не pointer-файлы)
-if [ ! -s data/models/hound-clean-3b/adapter_model.safetensors ] || \
-   head -c 40 data/models/hound-clean-3b/adapter_model.safetensors | grep -q "git-lfs"; then
+if [ ! -s data/models/hound-v3final-3b/adapter_model.safetensors ] || \
+   head -c 40 data/models/hound-v3final-3b/adapter_model.safetensors | grep -q "git-lfs"; then
   echo "!! адаптер = LFS-указатель. Сначала: git lfs pull"; exit 1
 fi
 

@@ -36,12 +36,12 @@ set -a; . ./.env; set +a
 say "3/6 Адаптеры (LoRA, git-LFS)"
 if command -v git-lfs >/dev/null; then
   ( cd "$ROOT" && git lfs install --local >/dev/null 2>&1 || true
-    git lfs pull --include "data/models/${HOUND_ADAPTER_DIR:-hound-clean-3b}/*,data/models/${VERIFIER_ADAPTER_DIR:-verifier-8b-adapter}/*" 2>/dev/null || git lfs pull )
+    git lfs pull --include "data/models/${HOUND_ADAPTER_DIR:-hound-v3final-3b}/*,data/models/${VERIFIER_ADAPTER_DIR:-verifier-8b-adapter}/*" 2>/dev/null || git lfs pull )
   echo "  адаптеры подтянуты"
 else
   echo "  ВНИМАНИЕ: git-lfs не найден — убедись, что data/models/*/adapter_model.safetensors не LFS-указатели"
 fi
-for d in "${HOUND_ADAPTER_DIR:-hound-clean-3b}" "${VERIFIER_ADAPTER_DIR:-verifier-8b-adapter}"; do
+for d in "${HOUND_ADAPTER_DIR:-hound-v3final-3b}" "${VERIFIER_ADAPTER_DIR:-verifier-8b-adapter}"; do
   f="$ROOT/data/models/$d/adapter_model.safetensors"
   [ -f "$f" ] || die "нет адаптера $f (git lfs pull?)"
   [ "$(stat -c%s "$f" 2>/dev/null || stat -f%z "$f")" -gt 100000 ] || die "$f похоже LFS-указатель (git lfs pull)"

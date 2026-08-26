@@ -42,7 +42,7 @@ say(){ printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 die(){ printf '\033[1;31mОШИБКА: %s\033[0m\n' "$*" >&2; exit 1; }
 
 [ -f "$BOX_KEY" ] || die "нет ключа бокса $BOX_KEY"
-[ -f data/models/hound-clean-3b/adapter_model.safetensors ] || die "нет адаптера Гончей v3 (git lfs pull)"
+[ -f data/models/hound-v3final-3b/adapter_model.safetensors ] || die "нет адаптера Гончей v3 (git lfs pull)"
 
 say "0/6 Проверка связи + СВОБОДНОЙ VRAM (шаренный/зомби GPU → OOM на мерже)"
 $BOX 'echo ok; nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader' || die "бокс недоступен"
@@ -51,7 +51,7 @@ FREE=$($BOX 'nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits' 2
 
 say "1/6 Заливка кода + адаптера"
 tar czf - --exclude=__pycache__ --exclude='sandbox/gen' tools | $BOX 'mkdir -p /root/RedTeam && tar xzf - -C /root/RedTeam'
-tar czf - data/models/hound-clean-3b | $BOX 'tar xzf - -C /root/RedTeam'
+tar czf - data/models/hound-v3final-3b | $BOX 'tar xzf - -C /root/RedTeam'
 echo "  код+адаптер на боксе"
 
 say "2/6 Секрет доркинга + durable-маховик (.easm_secret)"

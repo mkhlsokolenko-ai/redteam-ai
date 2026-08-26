@@ -7,7 +7,7 @@
 # Пред-условие: код проекта уже лежит в $ROOT (tools/ + data/models/<adapter>).
 #   Оператор заливает их перед запуском (из локали):
 #     tar czf - --exclude=__pycache__ tools | ssh BOX 'mkdir -p /root/RedTeam && tar xzf - -C /root/RedTeam'
-#     tar czf - data/models/hound-clean-3b | ssh BOX 'tar xzf - -C /root/RedTeam'
+#     tar czf - data/models/hound-v3final-3b | ssh BOX 'tar xzf - -C /root/RedTeam'
 #   (либо GIT_URL=... GITHUB_TOKEN=... — тогда склонирует сам).
 #
 # Запуск:  bash /root/RedTeam/tools/worker/provision.sh
@@ -18,7 +18,7 @@ export DEBIAN_FRONTEND=noninteractive
 export PATH="/root/.local/bin:/usr/local/bin:$PATH"
 export HF_HUB_DISABLE_XET=1 HF_HUB_ENABLE_HF_TRANSFER=0   # Xet-протокол HF флакает («File reconstruction error») → классическая надёжная скачка
 ROOT="${ROOT:-/root/RedTeam}"
-HOUND_ADAPTER="${HOUND_ADAPTER:-$ROOT/data/models/hound-clean-3b}"   # прод v3 (v312ds снят 24.08)
+HOUND_ADAPTER="${HOUND_ADAPTER:-$ROOT/data/models/hound-v3final-3b}"   # прод v3final (промоут 26.08)
 
 # --- пины (сняты с рабочего A40 13.08.2026) ---
 VLLM_WHL="https://github.com/vllm-project/vllm/releases/download/v0.27.1/vllm-0.27.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl"
@@ -79,7 +79,7 @@ VIRTUAL_ENV="$ROOT/.venv" uv pip install \
 "$ROOT/.venv/bin/python" -c "import torch,transformers,bitsandbytes;assert torch.cuda.is_available();print('.venv OK',transformers.__version__)"
 
 # ---------- 5. веса ----------
-say "мерж Гончей (прод v3: hound-clean-3b → Qwen-3B → hound-merged-v3)"
+say "мерж Гончей (прод v3final: hound-v3final-3b → Qwen-3B → hound-merged-v3)"
 [ -d "$ROOT/data/models/hound-merged-v3" ] || HOUND_ADAPTER="$HOUND_ADAPTER" "$ROOT/.venv/bin/python" "$ROOT/tools/cascade/merge_hound.py"
 say "HF-даунлоад Мистраль-24B-AWQ (~14ГБ; Codestral-классик УБРАН — v3 покрывает классику)"
 "$ROOT/.venv/bin/python" - <<'PY'
