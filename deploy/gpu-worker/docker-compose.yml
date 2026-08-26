@@ -49,7 +49,19 @@ services:
               count: all
               capabilities: [gpu, utility]
 
-  prometheus:                            # 🗄 сбор метрик (serve_scan /metrics + dcgm)
+  hf-exporter:                           # 📥 downloads HF-датасета → Prometheus (stdlib, TTL-кэш)
+    image: python:3.12-slim
+    restart: unless-stopped
+    environment:
+      HF_DATASETS: ${HF_DATASETS:-Qwovadis/red-team-appsec-benchmark}
+      HF_TTL_SEC: ${HF_TTL_SEC:-3600}
+      PORT: "9101"
+    volumes:
+      - ./hf_exporter:/app:ro
+    command: ["python", "/app/hf_exporter.py"]
+    networks: [rtnet]
+
+  prometheus:                            # 🗄 сбор метрик (serve_scan /metrics + dcgm + hf)
     image: prom/prometheus:latest
     restart: unless-stopped
     volumes:
@@ -59,7 +71,7 @@ services:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.retention.time=15d"
     networks: [rtnet]
-    depends_on: [worker, dcgm-exporter]
+    depends_on: [worker, dcgm-exporter, hf-exporter]
 
   grafana:                               # 📊 дашборд (единственный публикуемый порт)
     image: grafana/grafana:latest

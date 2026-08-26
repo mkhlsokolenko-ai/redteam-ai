@@ -14,3 +14,9 @@ scrape_configs:
   - job_name: dcgm
     static_configs:
       - targets: ["dcgm-exporter:9400"]
+
+  # HF-датасет: downloads/likes публичного бенча (TTL-кэш в экспортере → HF-rate-limit не бьём).
+  - job_name: hf-dataset
+    scrape_interval: 5m
+    static_configs:
+      - targets: ["hf-exporter:9101"]

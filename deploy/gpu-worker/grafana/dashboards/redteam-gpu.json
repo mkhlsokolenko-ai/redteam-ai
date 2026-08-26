@@ -75,6 +75,32 @@
         { "expr": "DCGM_FI_DEV_POWER_USAGE", "legendFormat": "gpu {{gpu}}", "refId": "A" }
       ],
       "fieldConfig": { "defaults": { "unit": "watt", "min": 0 } }
+    },
+    {
+      "id": 6,
+      "title": "HF датасет — downloads (last month)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "hf_dataset_downloads", "legendFormat": "{{repo}}", "refId": "A" },
+        { "expr": "hf_dataset_downloads_all_time", "legendFormat": "{{repo}} (all-time)", "refId": "B" },
+        { "expr": "hf_dataset_likes", "legendFormat": "{{repo}} likes", "refId": "C" }
+      ],
+      "options": { "colorMode": "value", "graphMode": "area", "textMode": "value_and_name" },
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "steps": [ { "color": "blue", "value": null } ] } } }
+    },
+    {
+      "id": 7,
+      "title": "HF downloads — динамика по времени",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 16, "x": 8, "y": 21 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "hf_dataset_downloads", "legendFormat": "downloads/мес — {{repo}}", "refId": "A" },
+        { "expr": "hf_dataset_downloads_all_time", "legendFormat": "all-time — {{repo}}", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "line", "lineInterpolation": "stepAfter", "fillOpacity": 10 } } }
     }
   ]
 }
