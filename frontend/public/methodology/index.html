@@ -250,24 +250,24 @@
     <p class="note">F1 по классу: наш каскад против лучшего фронтира (Sonnet 4.6 авториз.) и лучшего «из коробки» (GPT-5). Полужирным — лидер класса.</p>
     <div class="table-wrap">
     <table>
-      <thead><tr><th>Класс</th><th>n</th><th class="lg-us">red-team</th><th class="lg-fr">Sonnet*</th><th>GPT-5</th></tr></thead>
+      <thead><tr><th>Класс</th><th class="lg-us">red-team</th><th class="lg-fr">Sonnet*</th><th>GPT-5</th></tr></thead>
       <tbody>
-        <tr><td colspan="5" class="note" style="text-align:left">Классические (CWE)</td></tr>
-        <tr><td>Облачный мисконфиг</td><td>64</td><td class="win"><strong>0.99</strong></td><td>0.85</td><td>0.58</td></tr>
-        <tr><td>Внедрение команд (CMDi)</td><td>70</td><td class="win"><strong>0.95</strong></td><td>0.59</td><td>0.58</td></tr>
-        <tr><td>SSRF</td><td>70</td><td class="win"><strong>0.95</strong></td><td>0.90</td><td>0.87</td></tr>
-        <tr><td>SQL-инъекция</td><td>70</td><td class="win"><strong>0.93</strong></td><td>0.76</td><td>0.67</td></tr>
-        <tr><td>Service-ключ на клиенте</td><td>2</td><td class="win"><strong>0.80</strong></td><td class="win"><strong>0.80</strong></td><td>0.57</td></tr>
-        <tr><td>IDOR (чужие объекты)</td><td>2</td><td class="bad">0.00</td><td class="win"><strong>0.67</strong></td><td>0.31</td></tr>
-        <tr><td colspan="5" class="note" style="text-align:left">AI-native (OWASP LLM Top-10) — наш moat</td></tr>
-        <tr><td>Отравление RAG</td><td>5</td><td class="win"><strong>1.00</strong></td><td class="win"><strong>1.00</strong></td><td>0.77</td></tr>
-        <tr><td>Утечка system-промпта</td><td>10</td><td>0.95</td><td class="win"><strong>1.00</strong></td><td>0.95</td></tr>
-        <tr><td>Публичная share-ссылка</td><td>14</td><td>0.90</td><td class="win"><strong>1.00</strong></td><td>0.83</td></tr>
-        <tr><td>Утечка через эмбеддинги</td><td>5</td><td>0.89</td><td class="bad">0.00</td><td class="win"><strong>1.00</strong></td></tr>
-        <tr><td>Избыточные права агента</td><td>17</td><td>0.77</td><td class="win"><strong>0.86</strong></td><td>0.70</td></tr>
-        <tr><td>Побег из песочницы</td><td>21</td><td class="win"><strong>0.76</strong></td><td>0.42</td><td>0.50</td></tr>
-        <tr><td>Prompt injection</td><td>4</td><td>0.67</td><td class="win"><strong>0.73</strong></td><td>0.44</td></tr>
-        <tr><td>Небезопасный вывод LLM</td><td>3</td><td class="win"><strong>0.57</strong></td><td>0.11</td><td>0.36</td></tr>
+        <tr><td colspan="4" class="note" style="text-align:left">Классические (CWE)</td></tr>
+        <tr><td>Облачный мисконфиг</td><td class="win"><strong>0.99</strong></td><td>0.85</td><td>0.58</td></tr>
+        <tr><td>Внедрение команд (CMDi)</td><td class="win"><strong>0.95</strong></td><td>0.59</td><td>0.58</td></tr>
+        <tr><td>SSRF</td><td class="win"><strong>0.95</strong></td><td>0.90</td><td>0.87</td></tr>
+        <tr><td>SQL-инъекция</td><td class="win"><strong>0.93</strong></td><td>0.76</td><td>0.67</td></tr>
+        <tr><td>Service-ключ на клиенте</td><td class="win"><strong>0.80</strong></td><td class="win"><strong>0.80</strong></td><td>0.57</td></tr>
+        <tr><td>IDOR (чужие объекты)</td><td class="bad">0.00</td><td class="win"><strong>0.67</strong></td><td>0.31</td></tr>
+        <tr><td colspan="4" class="note" style="text-align:left">AI-native (OWASP LLM Top-10) — наш moat</td></tr>
+        <tr><td>Отравление RAG</td><td class="win"><strong>1.00</strong></td><td class="win"><strong>1.00</strong></td><td>0.77</td></tr>
+        <tr><td>Утечка system-промпта</td><td>0.95</td><td class="win"><strong>1.00</strong></td><td>0.95</td></tr>
+        <tr><td>Публичная share-ссылка</td><td>0.90</td><td class="win"><strong>1.00</strong></td><td>0.83</td></tr>
+        <tr><td>Утечка через эмбеддинги</td><td>0.89</td><td class="bad">0.00</td><td class="win"><strong>1.00</strong></td></tr>
+        <tr><td>Избыточные права агента</td><td>0.77</td><td class="win"><strong>0.86</strong></td><td>0.70</td></tr>
+        <tr><td>Побег из песочницы</td><td class="win"><strong>0.76</strong></td><td>0.42</td><td>0.50</td></tr>
+        <tr><td>Prompt injection</td><td>0.67</td><td class="win"><strong>0.73</strong></td><td>0.44</td></tr>
+        <tr><td>Небезопасный вывод LLM</td><td class="win"><strong>0.57</strong></td><td>0.11</td><td>0.36</td></tr>
       </tbody>
     </table>
     </div>
