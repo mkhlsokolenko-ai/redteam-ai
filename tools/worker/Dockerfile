@@ -57,7 +57,7 @@ RUN uv venv --python 3.12 /root/RedTeam/.venv && \
 
 # --- 5. код + адаптер ---
 COPY tools/ /root/RedTeam/tools/
-COPY data/models/hound-surface-adapter-v312ds/ /root/RedTeam/data/models/hound-surface-adapter-v312ds/
+COPY data/models/hound-clean-3b/ /root/RedTeam/data/models/hound-clean-3b/   # прод v3 (мержится в hound-merged-v3 на старте)
 RUN chmod +x /root/RedTeam/tools/worker/*.sh
 
 # --- 6. веса (без GPU: снапшоты HF + база Qwen для мержа/токенайзера) ---

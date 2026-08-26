@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-🐕 ГОНЧАЯ-3B на vLLM+LoRA — recall-детектор AI-native (surface). Тот же адаптер v312ds (r=32),
-но движок vLLM (continuous batching) вместо HF → кратно быстрее в recall-гейте.
+🐕 ГОНЧАЯ-3B на vLLM+LoRA — recall-детектор (ai-native + классик в одном, surface). Прод = merged v3
+(из адаптера hound-clean-3b; v312ds снят 24.08). Движок vLLM (continuous batching) → кратно быстрее.
 Эндпоинты 1-в-1 с serve_hound.py: /health, /surface {code}, /surface_batch {items:[{code}]}.
 
 Запуск (изолир. vLLM venv): /root/vllm-env/bin/python serve_hound_vllm.py --port 8902
@@ -12,7 +12,7 @@ from flask import Flask, request, jsonify
 from vllm import LLM, SamplingParams
 from transformers import AutoTokenizer
 
-# МЕРЖЕНАЯ модель (LoRA v312ds влита в Qwen-3B) → vLLM без LoRA/punica (не нужен C-компилятор).
+# МЕРЖЕНАЯ модель (прод v3: адаптер hound-clean-3b влит в Qwen-3B) → vLLM без LoRA/punica.
 MODEL = os.environ.get("HOUND_MODEL", "/root/RedTeam/data/models/hound-merged-v3")
 # токенайзер с chat_template берём из базовой Qwen (в мерж-дире template не сохранился)
 TOK_SRC = os.environ.get("HOUND_TOK", "Qwen/Qwen2.5-Coder-3B-Instruct")

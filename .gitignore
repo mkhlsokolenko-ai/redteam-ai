@@ -75,6 +75,9 @@ data/models/*
 !data/models/hound-surface-adapter/
 !data/models/hound-surface-adapter-v3/
 !data/models/hound-surface-adapter-v311/
+# прод-детектор v3 (hound-clean-3b → мерж в hound-merged-v3); был SPOF — вне git до 26.08
+!data/models/hound-clean-3b/
+!data/models/hound-clean-3b-eval.json
 !data/models/strateg-32b-adapter/
 !data/models/verifier-8b-adapter/
 !data/models/eval-v2.json
@@ -135,3 +138,4 @@ _ref_offline.html
 data/audit/pilot_*.jsonl
 data/bench/wild_moat_candidates.jsonl
 !data/models/hound-v3final-3b/
+!data/models/hound-v3final-3b-eval.json
