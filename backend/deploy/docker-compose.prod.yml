@@ -72,6 +72,18 @@ services:
     volumes:
       - /:/host:ro,rslave
 
+  # HF-downloads экспортер: публичные метрики датасета-бенчмарка → Prometheus (stdlib, TTL-кэш, без токена)
+  hf-exporter:
+    image: python:3.12-slim
+    restart: unless-stopped
+    environment:
+      HF_DATASETS: ${HF_DATASETS:-Qwovadis/red-team-appsec-benchmark}
+      HF_TTL_SEC: ${HF_TTL_SEC:-3600}
+      PORT: "9101"
+    volumes:
+      - ./hf_exporter:/app:ro
+    command: ["python", "/app/hf_exporter.py"]
+
   prometheus:
     image: prom/prometheus:latest
     restart: unless-stopped
@@ -83,6 +95,7 @@ services:
       - "--storage.tsdb.retention.time=15d"
     depends_on:
       - backend
+      - hf-exporter
 
   grafana:
     image: grafana/grafana:latest
