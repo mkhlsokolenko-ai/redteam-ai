@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from .config import settings
 from .db import init_db
-from . import auth, billing, robokassa, scans, domains, github, gitlab, yandex, repos, stats, admin, support, support_chat, github_app, telegram_routes, metrics, internal
+from . import auth, billing, robokassa, scans, domains, github, gitlab, yandex, google, repos, stats, admin, support, support_chat, github_app, telegram_routes, metrics, internal
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -49,6 +49,7 @@ app.include_router(domains.router)
 app.include_router(github.router)
 app.include_router(gitlab.router)
 app.include_router(yandex.router)
+app.include_router(google.router)
 app.include_router(repos.router)
 app.include_router(stats.router)
 app.include_router(admin.router)

@@ -93,6 +93,11 @@ class Settings(BaseSettings):
     yandex_client_id: str = ""
     yandex_client_secret: str = ""
 
+    # Google OAuth (только вход). Cloud Console → Credentials → OAuth client (Web),
+    # redirect_uri {base_url}/auth/google/callback, scopes openid email profile.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
     # GitLab OAuth (вход + список проектов). App: gitlab.com → Preferences → Applications,
     # redirect_uri {base_url}/auth/gitlab/callback, scopes read_user read_api read_repository.
     gitlab_client_id: str = ""

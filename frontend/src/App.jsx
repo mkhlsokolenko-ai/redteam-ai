@@ -45,6 +45,8 @@ export default function App() {
         track("signup"); postAuth = "repos"; window.history.replaceState({}, "", "/");
       } else if (p.get("yandex") === "connected") {
         track("signup"); postAuth = "repos"; window.history.replaceState({}, "", "/");
+      } else if (p.get("google") === "connected") {
+        track("signup"); postAuth = "repos"; window.history.replaceState({}, "", "/");
       } else if (p.get("topup") === "done") {
         postAuth = "account"; window.history.replaceState({}, "", "/");
       }
