@@ -24,14 +24,25 @@ wait_health(){ local url=$1 name=$2 tries=${3:-120}; for i in $(seq 1 "$tries");
 
 for p in 8902 8904 8910; do kill_port $p; done
 
+# Авто-раскладка VRAM: vLLM util — доля от ВСЕЙ карты, поэтому под 32ГБ и 48ГБ нужны разные доли.
+# Каскад ~26-27ГБ абсолютных (Мистраль-24B-AWQ ~19 + Гончая-3B ~7). На 48ГБ доли щедрые (больше KV),
+# на 32ГБ ужимаем (Мистраль 0.58*32≈18.6, Гончая 0.20*32≈6.4 → ~25ГБ vLLM + ~3ГБ overhead, запас ~3ГБ).
+VRAM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -dc '0-9')
+if [ "${VRAM_MB:-0}" -lt 40000 ]; then
+  AUTO_HOUND_UTIL=0.20; AUTO_EXEC_UTIL=0.58   # 32ГБ-класс (RTX 5090 и т.п.)
+else
+  AUTO_HOUND_UTIL=0.16; AUTO_EXEC_UTIL=0.42   # 48ГБ-класс (RTX 6000 Ada / A40)
+fi
+echo "=== VRAM ${VRAM_MB}MB → Гончая util=${HOUND_UTIL:-$AUTO_HOUND_UTIL} Экзекьютер util=${EXEC_UTIL:-$AUTO_EXEC_UTIL} ==="
+
 echo "=== [1/3] Гончая vLLM :8902 ==="
 cd $ROOT/tools/cascade
-VLLM_GPU_UTIL=${HOUND_UTIL:-0.16} VLLM_MAXLEN=2048 setsid $VLLM serve_hound_vllm.py --port 8902 >"$LOG/hound.log" 2>&1 &
+VLLM_GPU_UTIL=${HOUND_UTIL:-$AUTO_HOUND_UTIL} VLLM_MAXLEN=2048 setsid $VLLM serve_hound_vllm.py --port 8902 >"$LOG/hound.log" 2>&1 &
 wait_health http://127.0.0.1:8902/health "Гончая" 160 || true
 
 echo "=== [2/3] Экзекьютер vLLM-AWQ :8904 ==="
 cd $ROOT/tools/executor
-VLLM_GPU_UTIL=0.42 VLLM_MAXLEN=8192 EXECUTOR_MODE=fewshot setsid $VLLM serve_executor_vllm.py --port 8904 >"$LOG/executor.log" 2>&1 &
+VLLM_GPU_UTIL=${EXEC_UTIL:-$AUTO_EXEC_UTIL} VLLM_MAXLEN=8192 EXECUTOR_MODE=fewshot setsid $VLLM serve_executor_vllm.py --port 8904 >"$LOG/executor.log" 2>&1 &
 wait_health http://127.0.0.1:8904/health "Экзекьютер" 200 || true
 
 # Классик-детектор (Codestral/Гемма :8903) УБРАН из каскада — Гончая v3 покрывает классику. Не поднимаем.

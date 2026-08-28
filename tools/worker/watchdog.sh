@@ -19,8 +19,12 @@ export GITLEAKS_BIN=/usr/local/bin/gitleaks CODEQL_BIN=/opt/codeql/codeql
 
 log(){ echo "$(date +%H:%M:%S) $*"; }
 
-launch_hound(){ cd $ROOT/tools/cascade; VLLM_GPU_UTIL=${HOUND_UTIL:-0.16} VLLM_MAXLEN=2048 setsid nohup $VLLM serve_hound_vllm.py --port 8902 >"$LOG/hound.log" 2>&1 </dev/null & }
-launch_executor(){ cd $ROOT/tools/executor; VLLM_GPU_UTIL=0.42 VLLM_MAXLEN=8192 EXECUTOR_MODE=fewshot EXECUTOR_EAGER=1 setsid nohup $VLLM serve_executor_vllm.py --port 8904 >"$LOG/executor.log" 2>&1 </dev/null & }
+# Авто-раскладка VRAM (как в start_all.sh): под 32ГБ доли выше (util = доля от всей карты).
+VRAM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -dc '0-9')
+if [ "${VRAM_MB:-0}" -lt 40000 ]; then AUTO_HOUND_UTIL=0.20; AUTO_EXEC_UTIL=0.58; else AUTO_HOUND_UTIL=0.16; AUTO_EXEC_UTIL=0.42; fi
+
+launch_hound(){ cd $ROOT/tools/cascade; VLLM_GPU_UTIL=${HOUND_UTIL:-$AUTO_HOUND_UTIL} VLLM_MAXLEN=2048 setsid nohup $VLLM serve_hound_vllm.py --port 8902 >"$LOG/hound.log" 2>&1 </dev/null & }
+launch_executor(){ cd $ROOT/tools/executor; VLLM_GPU_UTIL=${EXEC_UTIL:-$AUTO_EXEC_UTIL} VLLM_MAXLEN=8192 EXECUTOR_MODE=fewshot EXECUTOR_EAGER=1 setsid nohup $VLLM serve_executor_vllm.py --port 8904 >"$LOG/executor.log" 2>&1 </dev/null & }
 launch_scan(){ cd $ROOT/tools/worker; setsid nohup $VENV serve_scan.py >"$LOG/scan.log" 2>&1 </dev/null & }
 
 kill_orphans(){

@@ -47,7 +47,7 @@ die(){ printf '\033[1;31mОШИБКА: %s\033[0m\n' "$*" >&2; exit 1; }
 say "0/6 Проверка связи + СВОБОДНОЙ VRAM (шаренный/зомби GPU → OOM на мерже)"
 $BOX 'echo ok; nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader' || die "бокс недоступен"
 FREE=$($BOX 'nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits' 2>/dev/null | tr -dc '0-9')
-[ "${FREE:-0}" -ge 40000 ] || die "свободно ${FREE:-0}MiB < 40GB — шаренный GPU (gpu_frac<1) или зомби. Возьми dedicated (gpu_frac=1), не провижу."
+[ "${FREE:-0}" -ge 28000 ] || die "свободно ${FREE:-0}MiB < 28GB — каскаду ~26-27ГБ мало (шаренный GPU gpu_frac<1 или зомби). Возьми dedicated (gpu_frac=1), не провижу."
 
 say "1/6 Заливка кода + адаптера"
 tar czf - --exclude=__pycache__ --exclude='sandbox/gen' tools | $BOX 'mkdir -p /root/RedTeam && tar xzf - -C /root/RedTeam'
@@ -67,16 +67,16 @@ chmod 600 /root/RedTeam/.easm_secret"
 say "3/6 provision.sh (detached; uv+vLLM+модели+мерж+подъём ~15-20 мин)"
 $BOX 'mkdir -p /root/RedTeam/logs; setsid nohup bash /root/RedTeam/tools/worker/provision.sh >/root/RedTeam/logs/provision.log 2>&1 </dev/null & echo "  provision PID $!"'
 
-say "4/6 Ожидание health 8902/8903/8904/8910 (до ~30 мин)"
+say "4/6 Ожидание health 8902/8904/8910 (до ~30 мин; классик :8903 убран — Гончая v3final)"
 ok=0
 for i in $(seq 1 180); do
-  up=$($BOX 'n=0; for p in 8902 8903 8904 8910; do curl -sf 127.0.0.1:$p/health >/dev/null 2>&1 && n=$((n+1)); done; echo $n' 2>/dev/null || echo 0)
-  printf "\r  поднято сервисов: %s/4  (попытка %s)   " "$up" "$i"
-  [ "$up" = 4 ] && { ok=1; echo; break; }
+  up=$($BOX 'n=0; for p in 8902 8904 8910; do curl -sf 127.0.0.1:$p/health >/dev/null 2>&1 && n=$((n+1)); done; echo $n' 2>/dev/null || echo 0)
+  printf "\r  поднято сервисов: %s/3  (попытка %s)   " "$up" "$i"
+  [ "$up" = 3 ] && { ok=1; echo; break; }
   sleep 10
 done
 [ "$ok" = 1 ] || { echo; $BOX 'tail -30 /root/RedTeam/logs/provision.log'; die "каскад не поднялся — см. лог выше"; }
-echo "  ✅ каскад поднят (8902 Гончая · 8903 Codestral · 8904 Экзекьютер · 8910 serve_scan)"
+echo "  ✅ каскад поднят (8902 Гончая-v3final · 8904 Экзекьютер · 8910 serve_scan)"
 
 say "4.5/6 Крон ежедневного харвеста (02-06 MSK) — восстановить на новом боксе"
 $BOX 'apt-get install -y -qq cron >/dev/null 2>&1; service cron start 2>/dev/null
